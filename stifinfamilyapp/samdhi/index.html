@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    <title>SAMDHI - THE FADING CONNECTION</title>
+    <style>
+
+        #focus-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 2000;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        #menu-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999 !important;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+
+        .overlay-menu {
+            position: fixed;
+            top: 0;
+            right: -350px;
+            width: 320px;
+            height: 100vh;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border-left: 1px solid rgba(255,255,255,0.2);
+            transition: right 0.3s ease;
+            z-index: 99999 !important;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .overlay-menu.active {
+            right: 0;
+        }
+
+        .focus-mode .left-col,
+        .focus-mode .right-col {
+            display: none;
+        }
+
+        .focus-mode .center-col {
+            width: 100%;
+        }
+
+        .mobile-mode .left-col,
+        .mobile-mode .right-col {
+            display: none;
+        }
+
+        .mobile-mode .center-col {
+            width: 100%;
+            height: 100vh;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+            touch-action: none;
+        }
+
+        :root {
+            --cosmos-bg: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 40%, #020617 100%);
+            --text-main: #f8fafc;
+            --glass-bg: rgba(15, 23, 42, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --glow-color: #38bdf8;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --gold: #f59e0b;
+        }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--cosmos-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; color: var(--text-main);
+        }
+
+        .stars {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #eee, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 40px 70px, #fff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 50px 160px, #ddd, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 90px 40px, #fff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 130px 80px, #fff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 200px 200px;
+            animation: twinkle 5s infinite;
+            opacity: 0.4; z-index: 1; pointer-events: none;
+        }
+        @keyframes twinkle { 0% { opacity: 0.2; } 50% { opacity: 0.5; } 100% { opacity: 0.2; } }
+
+        .dashboard {
+            position: relative; z-index: 10;
+            display: flex; justify-content: space-between; align-items: stretch;
+            height: 100vh; width: 100vw; box-sizing: border-box;
+            padding: 0 !important;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.02);
+            padding: 20px; display: flex; flex-direction: column;
+        }
+
+        .panel-title {
+            font-size: 14px; letter-spacing: 3px; text-transform: uppercase;
+            color: var(--glow-color); border-bottom: 1px dashed var(--glass-border);
+            padding-bottom: 10px; margin-top: 0; margin-bottom: 15px; font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .side-col {
+            width: 320px; min-width: 320px; 
+            display: flex; flex-direction: column; gap: 20px;
+            overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth;
+        }
+        .side-col::-webkit-scrollbar { width: 6px; }
+        .side-col::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px;}
+        .side-col::-webkit-scrollbar-thumb { background: var(--glow-color); border-radius: 4px;}
+
+        .profile-card { text-align: center; flex-shrink: 0; }
+        .avatar-box { width: 80px; height: 80px; background: rgba(0,0,0,0.5); border: 2px solid var(--gold); border-radius: 50%; margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; font-size: 40px; box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); transition: transform 0.3s;}
+        .avatar-box:hover { transform: scale(1.05); cursor: pointer; }
+        .player-name { font-size: 20px; font-weight: bold; margin: 0; color: #fff; }
+        .badge-element { display: inline-block; background: rgba(245, 158, 11, 0.2); color: var(--gold); padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; margin-top: 5px; border: 1px solid var(--gold); letter-spacing: 1px;}
+        
+        .level-box { margin-top: 20px; text-align: left; font-size: 12px; color: #cbd5e1; flex-shrink: 0;}
+        .exp-bar-bg { width: 100%; height: 8px; background: #0f172a; border-radius: 4px; margin-top: 5px; border: 1px solid #333;}
+        .exp-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); border-radius: 4px; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5); transition: width 0.4s ease;}
+        
+        .inventory-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 5px; margin-top: 25px; margin-bottom: 10px; }
+        .inventory-header h3 { font-size: 13px; color: var(--glow-color); margin: 0; }
+        .btn-outline { background: rgba(56, 189, 248, 0.1); border: 1px solid var(--glow-color); color: var(--glow-color); font-size: 10px; font-weight: bold; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: 0.2s; }
+        .btn-outline:hover { background: var(--glow-color); color: #000; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5); }
+        
+        .inventory-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex-shrink: 0;}
+        .inv-slot { background: rgba(0,0,0,0.4); border: 1px solid #333; border-radius: 8px; padding: 12px; text-align: center; cursor: pointer; transition: 0.2s;}
+        .inv-slot:hover { border-color: var(--glow-color); background: rgba(56, 189, 248, 0.1); transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.5);}
+        .inv-icon { font-size: 24px; margin-bottom: 5px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));}
+        .inv-amt { font-weight: bold; font-size: 15px; color: #fff;}
+
+        .center-col {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .title-modal {
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border); border-radius: 15px;
+            padding: 15px 40px; text-align: center; margin-bottom: 20px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5); pointer-events: none; z-index: 30;
+        }
+        .title-modal h1 { margin: 0; font-size: 28px; letter-spacing: 6px; background: linear-gradient(90deg, #38bdf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .title-modal p { margin: 5px 0 0 0; color: #cbd5e1; font-size: 11px; letter-spacing: 4px; }
+
+        .map-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 5;
+        }
+        .map-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            animation: float-map 4s ease-in-out infinite alternate;
+        }
+        .map-wrapper img {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            top: 0;
+            left: 0;
+        }
+        
+        .svg-overlay {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+        
+        @keyframes float-map { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
+        
+        .island-poly { pointer-events: auto; fill: rgba(255, 255, 255, 0); stroke: rgba(255, 255, 255, 0); stroke-width: 4; cursor: pointer; transition: all 0.3s ease; }
+        .island-poly:hover { fill: rgba(255, 255, 255, 0.2); stroke: var(--glow-color); filter: drop-shadow(0 0 20px var(--glow-color)); }
+        .poly-maindra:hover { --glow-color: #3b82f6; }
+        .poly-narakta:hover { --glow-color: #ef4444; }
+        .poly-khava:hover { --glow-color: #22c55e; }
+        .poly-hadidra:hover { --glow-color: #a0aec0; }
+        .poly-vayurah:hover { --glow-color: #e2e8f0; }
+        .poly-ardhaqal:hover { --glow-color: #eab308; }
+
+        .instruction {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); padding: 10px 25px; border-radius: 20px;
+            border: 1px solid var(--glow-color); color: var(--glow-color); z-index: 30;
+            font-size: 13px; font-weight: bold; letter-spacing: 2px; pointer-events: none;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+
+        .sos-panel { border-color: rgba(239, 68, 68, 0.4); box-shadow: 0 0 20px rgba(239, 68, 68, 0.1); flex-shrink: 0;}
+        .sos-panel .panel-title { color: var(--danger); border-bottom-color: rgba(239, 68, 68, 0.3); display: flex; align-items: center; gap: 8px;}
+        .dot-blink { width: 10px; height: 10px; background: var(--danger); border-radius: 50%; animation: blink 1s infinite; box-shadow: 0 0 10px var(--danger);}
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .sos-card { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); padding: 15px; border-radius: 10px; }
+        .sos-card p { margin: 0 0 15px 0; font-size: 13px; line-height: 1.5; color: #fca5a5;}
+        
+        .btn-teleport { width: 100%; background: var(--danger); color: white; border: none; padding: 12px; border-radius: 6px; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.3s; letter-spacing: 1px; text-transform: uppercase;}
+        .btn-teleport:hover { background: #dc2626; box-shadow: 0 0 15px var(--danger); transform: translateY(-2px);}
+
+        .aliansi-panel { flex: 1; display: flex; flex-direction: column; min-height: 0;}
+        .friend-list { max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 5px; margin-bottom: 15px;}
+        .friend-list::-webkit-scrollbar { width: 6px; }
+        .friend-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px;}
+        
+        .friend-item { background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s;}
+        .friend-item:hover { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.3); transform: translateX(3px);}
+        .f-info { display: flex; flex-direction: column; gap: 4px; }
+        .f-name { font-weight: bold; font-size: 14px; color: #fff; display: flex; align-items: center; gap: 6px;}
+        .f-lvl { font-size: 11px; color: #94a3b8; }
+        .f-actions { display: flex; gap: 6px; }
+        .btn-f { background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border); color: #fff; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; font-size: 14px;}
+        .btn-f:hover { background: rgba(255,255,255,0.2); transform: translateY(-2px);}
+        .btn-f.invite:hover { background: rgba(34, 197, 94, 0.3); border-color: var(--success); color: var(--success); box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);}
+
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .online { background: var(--success); box-shadow: 0 0 5px var(--success);}
+        .offline { background: #64748b; }
+
+        .chat-section { flex: 1; display: flex; flex-direction: column; min-height: 200px; border-top: 1px dashed var(--glass-border); padding-top: 15px;}
+        .chat-box { flex: 1; background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 10px; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; font-size: 13px; }
+        .chat-box::-webkit-scrollbar { width: 6px; }
+        .chat-box::-webkit-scrollbar-thumb { background: var(--glow-color); border-radius: 4px;}
+        
+        .chat-msg { line-height: 1.4; word-wrap: break-word;}
+        .chat-msg .time { color: #64748b; font-size: 11px; margin-right: 6px; font-family: monospace;}
+        .chat-msg .sender { font-weight: bold; cursor: pointer; transition: color 0.2s;}
+        .chat-msg .sender:hover { text-decoration: underline; color: #fff;}
+        .chat-msg.global .sender { color: #eab308; }
+        .chat-msg.system .sender { color: var(--glow-color); }
+        .chat-msg.me .sender { color: var(--success); }
+        .chat-msg .text { color: #e2e8f0; }
+
+        .chat-input-area { display: flex; gap: 8px; }
+        .chat-input-area input { 
+            flex: 1; background: rgba(0,0,0,0.6); border: 1px solid var(--glass-border); 
+            color: #fff; padding: 10px 12px; border-radius: 6px; font-size: 13px;
+            font-family: inherit; transition: border-color 0.3s;
+        }
+        .chat-input-area input:focus { outline: none; border-color: var(--glow-color); background: rgba(0,0,0,0.8);}
+        .chat-input-area button { background: var(--glow-color); color: #000; border: none; padding: 0 18px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .chat-input-area button:hover { background: #7dd3fc; box-shadow: 0 0 15px rgba(56,189,248,0.5); transform: translateY(-1px);}
+
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            z-index: 999; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        
+        .inventory-modal {
+            background: var(--glass-bg); border: 2px solid var(--glow-color);
+            border-radius: 15px; width: 90%; max-width: 900px; max-height: 85vh;
+            display: flex; flex-direction: column; padding: 25px;
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.2), inset 0 0 20px rgba(0,0,0,0.8);
+            transform: scale(0.95); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-overlay.active .inventory-modal { transform: scale(1); }
+        
+        .inv-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--glass-border); padding-bottom: 15px; margin-bottom: 20px; }
+        .inv-header h2 { margin: 0; color: var(--glow-color); letter-spacing: 3px; font-size: 20px; text-transform: uppercase;}
+        
+        .btn-close { background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; font-family: 'Courier New', monospace; letter-spacing: 1px;}
+        .btn-close:hover { background: var(--danger); color: #fff; box-shadow: 0 0 15px var(--danger); }
+        
+        .inv-scroll-area { overflow-y: auto; padding-right: 15px; }
+        .inv-scroll-area::-webkit-scrollbar { width: 8px; }
+        .inv-scroll-area::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px;}
+        .inv-scroll-area::-webkit-scrollbar-thumb { background: var(--glow-color); border-radius: 4px; }
+        
+        .inv-category { font-size: 13px; font-weight: bold; color: var(--gold); border-bottom: 1px solid #333; margin: 20px 0 15px 0; padding-bottom: 8px; text-transform: uppercase; letter-spacing: 2px;}
+        .inv-full-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        
+        .inv-item-card { background: rgba(0,0,0,0.5); border: 1px solid #333; border-radius: 10px; padding: 15px 10px; text-align: center; position: relative; transition: 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;}
+        .inv-item-card:hover { border-color: var(--glow-color); transform: translateY(-4px); background: rgba(56, 189, 248, 0.08); box-shadow: 0 8px 20px rgba(0,0,0,0.4);}
+        .inv-item-card.rare:hover { border-color: #c084fc; box-shadow: 0 8px 20px rgba(192, 132, 252, 0.3); background: rgba(192, 132, 252, 0.08);}
+        .inv-item-card.core:hover { border-color: var(--danger); box-shadow: 0 8px 20px rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);}
+        .inv-item-card.gear:hover { border-color: var(--success); box-shadow: 0 8px 20px rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.08);}
+        
+        .item-icon { font-size: 32px; margin-bottom: 10px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6)); transition: transform 0.2s;}
+        .inv-item-card:hover .item-icon { transform: scale(1.1); }
+        .item-qty { position: absolute; top: -8px; right: -8px; background: var(--glow-color); color: #000; font-weight: 900; font-size: 12px; padding: 3px 8px; border-radius: 12px; border: 2px solid #000; box-shadow: 0 2px 5px rgba(0,0,0,0.5);}
+        .rare .item-qty { background: #c084fc; }
+        .core .item-qty { background: var(--danger); color: #fff; }
+        .gear .item-qty { background: var(--success); color: #000; }
+        .item-name { font-size: 11px; color: #cbd5e1; word-wrap: break-word; line-height: 1.3; font-weight: 500;}
+
+        .warp-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, #000 0%, #020617 100%); z-index: 9999; pointer-events: none; opacity: 0; transition: opacity 0.6s ease-in; display: flex; justify-content: center; align-items: center; flex-direction: column;}
+        .warp-overlay.active { opacity: 1; pointer-events: all; }
+        .warp-ring { width: 180px; height: 180px; border: 4px solid transparent; border-top-color: var(--glow-color); border-bottom-color: #c084fc; border-radius: 50%; animation: spin 1s linear infinite; filter: drop-shadow(0 0 20px rgba(56, 189, 248, 0.5));}
+        .warp-text { margin-top: 30px; color: #fff; font-weight: bold; letter-spacing: 6px; font-size: 16px; animation: pulseText 1s infinite alternate; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes pulseText { 0% { opacity: 0.5; } 100% { opacity: 1; filter: drop-shadow(0 0 10px #fff); } }
+
+        @media (max-width: 900px) {
+            .left-col,
+            .right-col {
+                display: none !important;
+            }
+            .center-col {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw !important;
+                height: 100vh !important;
+                z-index: 10;
+            }
+            .title-modal,
+            .instruction {
+                z-index: 20;
+            }
+        }
+
+        .island-poly { transition: all 0.3s ease; }
+        .island-poly:hover { transform: scale(1.02); }
+
+    </style>
+</head>
+<body>
+
+    <button id="focus-btn" onclick="toggleFocus()">🎮</button>
+    <button id="menu-btn" onclick="toggleMenu()">☰ MENU</button>
+
+    <div id="warp-overlay" class="warp-overlay">
+        <div class="warp-ring"></div>
+        <div class="warp-text" id="warp-msg">MEMULAI PERJALANAN...</div>
+    </div>
+
+    <div class="stars"></div>
+
+    <div class="dashboard">
+        
+        <div id="menu" class="overlay-menu">
+            <h2 class="panel-title">📡 DATA KOMANDAN</h2>
+            <div class="profile-card">
+                <div class="avatar-box" title="Lihat Profil Lengkap">🥷</div>
+                <p class="player-name" id="player-name">Komandan</p>
+                <div class="badge-element">🪨 Pengembara Bebas</div>
+            </div>
+
+            <div class="level-box">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <strong id="level-text">Level 1</strong> <span id="exp-text">0% EXP</span>
+                </div>
+                <div class="exp-bar-bg">
+                    <div class="exp-bar-fill" id="exp-bar"></div>
+                </div>
+            </div>
+
+            <div class="inventory-header">
+                <h3>🎒 RANSEL KOMANDAN</h3>
+                <button class="btn-outline" onclick="bukaFullInventory()">BUKA RANSEL</button>
+            </div>
+            
+            <div class="inventory-grid" id="main-inventory-preview">
+                <div class="inv-slot" title="Pedang Besi Dasar"><div class="inv-icon">🗡️</div><div class="inv-amt">1</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Pedang Besi</div></div>
+                <div class="inv-slot" title="Ekstrak HP"><div class="inv-icon">🧪</div><div class="inv-amt">5</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Ramuan HP</div></div>
+                <div class="inv-slot" title="Batu Arang"><div class="inv-icon">🪨</div><div class="inv-amt" id="glb-iron">120</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Besi</div></div>
+                <div class="inv-slot" title="Steak Pemulih"><div class="inv-icon">🥩</div><div class="inv-amt" id="glb-meat">12</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Daging</div></div>
+                <div class="inv-slot" title="Kayu Pinus"><div class="inv-icon">🌲</div><div class="inv-amt">45</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Kayu</div></div>
+                <div class="inv-slot" title="Belerang Aktif"><div class="inv-icon">🟡</div><div class="inv-amt">8</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">Belerang</div></div>
+            </div>
+
+            <div class="sos-panel" id="sec-sos">
+                <h2 class="panel-title" style="border-bottom: none; margin-bottom: 5px;"><div class="dot-blink"></div> RADAR DARURAT</h2>
+                <div class="sos-card">
+                    <p style="margin-top: 0;"><strong>[URGENT]</strong> Pemain <b>Lyra</b> (Angin) meminta bantuan di Pelabuhan Ardhaqal! Naga Kayu Mengamuk!</p>
+                    <button class="btn-teleport" onclick="terimaSOS()">TERIMA & TELEPORT</button>
+                </div>
+            </div>
+
+            <div class="aliansi-panel" id="sec-aliansi">
+                <h2 class="panel-title" style="margin-top: 15px;">🤝 BUKU ALIANSI</h2>
+                
+                <div class="friend-list">
+                    <div class="friend-item">
+                        <div class="f-info">
+                            <div class="f-name"><div class="status-dot online"></div> Vayne <span style="font-size:12px;" title="Elemen Api">🔥</span></div>
+                            <div class="f-lvl">Level 22 • Pulau Narakta</div>
+                        </div>
+                        <div class="f-actions">
+                            <button class="btn-f invite" title="Ajak Party" onclick="alert('Undangan Party dikirim ke Vayne!')">⚔️</button>
+                            <button class="btn-f" title="Kirim Hadiah" onclick="alert('Panel kirim item terbuka.')">🎁</button>
+                        </div>
+                    </div>
+
+                    <div class="friend-item">
+                        <div class="f-info">
+                            <div class="f-name"><div class="status-dot online"></div> Aethel <span style="font-size:12px;" title="Elemen Air">💧</span></div>
+                            <div class="f-lvl">Level 18 • Pulau Maindra</div>
+                        </div>
+                        <div class="f-actions">
+                            <button class="btn-f invite" title="Ajak Party" onclick="alert('Undangan Party dikirim ke Aethel!')">⚔️</button>
+                            <button class="btn-f" title="Kirim Hadiah">🎁</button>
+                        </div>
+                    </div>
+
+                    <div class="friend-item">
+                        <div class="f-info">
+                            <div class="f-name"><div class="status-dot offline"></div> Kael <span style="font-size:12px;" title="Elemen Logam">🪨</span></div>
+                            <div class="f-lvl">Level 25 • Pulau Ardhaqal</div>
+                        </div>
+                        <div class="f-actions">
+                            <button class="btn-f" style="opacity: 0.5; cursor: not-allowed;" title="Pemain Offline">⚔️</button>
+                            <button class="btn-f" title="Kirim Hadiah">🎁</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-section" id="sec-chat">
+                <h2 class="panel-title" style="margin-bottom: 10px; font-size: 13px;">💬 LIVE CHAT GLOBAL</h2>
+                <div class="chat-box" id="global-chat-box">
+                    <div class="chat-msg system"><span class="time">14:00</span><span class="sender">[SYSTEM]</span> <span class="text">Selamat datang di jaringan SAMDHI!</span></div>
+                    <div class="chat-msg global"><span class="time">14:02</span><span class="sender" onclick="openPlayerInfo('Vayne')">[Vayne]</span> <span class="text">Ada yang mau party boss Naga Kayu? Butuh Healer!</span></div>
+                    <div class="chat-msg global"><span class="time">14:05</span><span class="sender" onclick="openPlayerInfo('Zion')">[Zion]</span> <span class="text">Bentar, lagi farming Pasir Besi di Hadidra. Gua OTW kalau udah kelar.</span></div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="global-chat-input" placeholder="Ketik pesan global..." onkeypress="handleGlobalChatEnter(event)">
+                    <button onclick="kirimGlobalChat()">Kirim</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-col">
+            <div class="title-modal">
+                <h1>SAMDHI</h1>
+                <p>THE FADING CONNECTION</p>
+            </div>
+
+            <div class="map-container">
+                <div class="map-wrapper">
+                    <img src="samdhi.png" alt="Peta Samdhi" onerror="this.src='https://via.placeholder.com/1000x540/0f172a/38bdf8?text=PETA+SAMDHI'">
+                    
+                    <svg class="svg-overlay" viewBox="0 0 2760 1504" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                        <polygon class="island-poly poly-maindra" points="811,870,847,892,869,907,886,904,906,909,925,919,940,936,952,953,957,975,959,992,959,1007,959,1024,950,1041,940,1055,930,1080,916,1102,898,1116,889,1131,872,1143,855,1160,840,1163,811,1182,801,1197,777,1202,750,1216,720,1211,706,1216,696,1226,669,1236,645,1236,625,1231,603,1216,582,1197,557,1197,523,1182,513,1168,496,1153,484,1124,450,1097,443,1073,438,1058,430,1036,430,1016,428,987,428,970,438,951,455,929,457,904,469,868,464,839,464,809,477,790,506,819,518,802,530,785,538,753,550,731,564,712,591,743,608,756,628,768,657,763,652,807,667,807,694,775,696,821,716,826,745,834,767,821,801,800,811,826,816,851,1094,1199" onclick="tampilkanLoading('Maindra', 'maindra/maindra-map.html', event)"><title>Maindra (Elemen Air)</title></polygon>
+                        <polygon class="island-poly poly-ardhaqal" points="1113,1209,1137,1226,1142,1248,1157,1270,1183,1287,1205,1319,1230,1333,1261,1341,1296,1348,1322,1346,1347,1363,1357,1375,1413,1375,1432,1394,1456,1414,1491,1414,1552,1416,1564,1389,1600,1389,1644,1377,1693,1399,1739,1397,1764,1363,1742,1341,1766,1311,1766,1282,1798,1275,1830,1250,1854,1216,1871,1177,1871,1126,1856,1065,1822,1031,1803,1002,1754,973,1715,929,1688,892,1656,917,1637,870,1617,873,1569,804,1483,885,1464,875,1437,914,1415,914,1381,914,1361,921,1332,946,1298,956,1261,965,1232,970,1213,995,1218,1012,1179,1038,1174,1070,1152,1087,1142,1109,1101,1160,1103,1185" onclick="tampilkanLoading('Ardhaqal', 'ardhaqal/ardhaqal-map.html')"><title>Ardhaqal (Elemen Tanah)</title></polygon>
+                        <polygon class="island-poly poly-vayurah" points="1144,909,1193,900,1227,878,1279,861,1322,839,1366,822,1396,787,1415,727,1425,653,1405,610,1364,573,1357,539,1332,517,1293,556,1266,558,1242,551,1252,527,1259,507,1210,505,1171,488,1140,514,1118,488,1059,483,993,510,957,549,927,585,869,585,847,614,869,649,866,697,849,739,849,802,896,809,932,834,981,858,1027,878,1066,892,1101,904" onclick="tampilkanLoading('Vayurah', 'vayurah/vayurah-map.html')"><title>Vayurah (Elemen Udara)</title></polygon>
+                        <polygon class="island-poly poly-narakta" points="1866,1002,1891,1034,1932,1060,1998,1073,2042,1085,2091,1087,2147,1092,2210,1090,2244,1082,2276,1082,2344,1080,2361,1038,2395,1007,2413,958,2437,929,2478,902,2466,853,2432,821,2393,778,2366,722,2330,663,2291,656,2269,653,2264,609,2210,592,2152,600,2127,646,2093,639,2057,631,2044,656,2015,636,1962,648,1915,702,1891,724,1857,702,1813,726,1786,748,1745,770,1723,817,1718,868,1742,904,1791,924,1813,956,1837,973" onclick="tampilkanLoading('Narakta', 'narakta/narakta-map.html')"><title>Narakta (Elemen Api)</title></polygon>
+                        <polygon class="island-poly poly-khava" points="1447,548,1484,580,1513,629,1545,639,1620,663,1674,663,1752,673,1818,678,1891,685,1920,648,1979,626,2020,614,2064,605,2137,595,2161,548,2147,478,2125,427,2083,383,2115,346,2108,266,2030,232,2008,190,1957,132,1881,93,1842,68,1786,68,1715,90,1654,139,1620,190,1557,200,1508,200,1457,244,1423,307,1413,402,1398,475,1415,505" onclick="tampilkanLoading('Khava', 'khava/khava-map.html')"><title>Khava (Elemen Kayu)</title></polygon>
+                        <polygon class="island-poly poly-hadidra" points="796,534,862,561,937,568,947,539,1003,541,981,539,1001,502,1055,473,1094,490,1120,505,1159,529,1193,522,1235,502,1289,483,1342,427,1347,375,1332,302,1301,244,1242,227,1191,190,1157,180,1096,146,1042,154,1045,132,1006,112,952,117,925,88,891,127,872,178,864,217,828,185,803,207,789,268,767,310,745,361,757,414,772,473" onclick="tampilkanLoading('Hadidra', 'hadidra/hadidra-map.html')"><title>Hadidra (Elemen Logam)</title></polygon>
+                    </svg>
+                </div>
+            </div>
+            
+            <div class="instruction" id="loader-msg">KLIK PULAU UNTUK MEMULAI PENJELAJAHAN</div>
+
+        </div>
+
+    </div>
+
+    <div id="modal-inventory-full" class="modal-overlay">
+        <div class="inventory-modal">
+            <div class="inv-header">
+                <h2>🎒 Gudang Ransel Komandan</h2>
+                <button class="btn-close" onclick="tutupFullInventory()">[ TUTUP ]</button>
+            </div>
+            
+            <div class="inv-scroll-area">
+                <div class="inv-category" style="color: var(--success);">⚔️ Persenjataan (Hasil Crafting)</div>
+                <div class="inv-full-grid" id="grid-weapons"></div>
+
+                <div class="inv-category" style="color: #38bdf8;">❤️ Item LifePath (HP/Energy)</div>
+                <div class="inv-full-grid" id="grid-lifepath"></div>
+
+                <div class="inv-category">■ Material Dasar (Loot Umum)</div>
+                <div class="inv-full-grid" id="grid-common"></div>
+
+                <div class="inv-category" style="color: #c084fc;">■ Material Langka (Drop Boss/Quest)</div>
+                <div class="inv-full-grid" id="grid-rare"></div>
+
+                <div class="inv-category" style="color: var(--danger);">■ Inti Elemen (Area Spesial)</div>
+                <div class="inv-full-grid" id="grid-core"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================
+         🔥 MODE OFFLINE — FIREBASE & LOGIN DIMATIKAN
+         Semua state disimpan lokal di variabel JS.
+         Untuk re-enable online: bongkar blok OFFLINE di bawah.
+         ======================================================== -->
+    <script>
+        // ===============================
+        // 🔥 OFFLINE MODE — DUMMY USER
+        // ===============================
+        // Dulu: const userData = JSON.parse(localStorage.getItem("user"));
+        //       if (!userData) { alert("Login dulu Bos!"); window.location.href = "/"; }
+        // Sekarang: hardcoded dummy biar bisa testing tanpa login.
+        const userData = {
+            uid: "offline-tester-001",
+            name: "Komandan (Offline)",
+            level: 1,
+            gold: 0
+        };
+
+        let xp = 75; // dummy XP biar EXP bar kelihatan hidup. Ubah angka buat tes.
+
+        // ===============================
+        // 🔥 UI UPDATE (dipisah biar reusable)
+        // ===============================
+        function updateUI() {
+            let level = Math.floor(xp / 50) + 1;
+            let sisaXP = xp % 50;
+            let persen = (sisaXP / 50) * 100;
+
+            document.getElementById("level-text").innerText = "Level " + level;
+            document.getElementById("exp-text").innerText = Math.floor(persen) + "% EXP";
+            document.getElementById("exp-bar").style.width = persen + "%";
+        }
+        window.updateUI = updateUI;
+
+        // Set nama player setelah DOM siap
+        document.addEventListener("DOMContentLoaded", () => {
+            const nameEl = document.getElementById("player-name");
+            if (nameEl) nameEl.innerText = userData.name;
+            updateUI();
+            scrollChatToBottom();
+        });
+
+        console.log("🟢 OFFLINE MODE — User:", userData);
+
+        // ===============================
+        // 🔥 GLOBAL CHAT (LOKAL ONLY)
+        // ===============================
+        function scrollChatToBottom() {
+            const chatBox = document.getElementById('global-chat-box');
+            if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        window.scrollChatToBottom = scrollChatToBottom;
+
+        function kirimGlobalChat() {
+            const input = document.getElementById('global-chat-input');
+            const pesan = input.value.trim();
+            if (pesan !== "") {
+                const now = new Date();
+                const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const chatBox = document.getElementById('global-chat-box');
+                const msgEl = document.createElement('div');
+                msgEl.className = 'chat-msg me';
+                msgEl.innerHTML = `<span class="time">${timeStr}</span><span class="sender" onclick="openPlayerInfo('Anda')">[Anda]</span> <span class="text">${pesan}</span>`;
+                chatBox.appendChild(msgEl);
+                input.value = "";
+                scrollChatToBottom();
+            }
+        }
+        window.kirimGlobalChat = kirimGlobalChat;
+
+        function handleGlobalChatEnter(event) {
+            if (event.key === "Enter") kirimGlobalChat();
+        }
+        window.handleGlobalChatEnter = handleGlobalChatEnter;
+
+        function openPlayerInfo(playerName) {
+            if (playerName === 'Anda') return;
+            alert(`Membuka profil pemain: ${playerName}\nFitur ini akan membuka pop-up status pemain untuk Party/Trade.`);
+        }
+        window.openPlayerInfo = openPlayerInfo;
+
+        // ===============================
+        // 🔥 INVENTORY (LOKAL STATE)
+        // ===============================
+        const dbItems = {
+            weapons: [
+                { id: 'pedangBesi', nama: 'Pedang Besi', icon: '🗡️' },
+                { id: 'tombakAngin', nama: 'Tombak Angin', icon: '🔱' },
+                { id: 'perisaiKayu', nama: 'Perisai Kayu', icon: '🛡️' }
+            ],
+            lifepath: [
+                { id: 'ramuanHP', nama: 'Ekstrak HP', icon: '🧪' },
+                { id: 'ramuanEnergi', nama: 'Tetesan Energi', icon: '🧃' },
+                { id: 'dagingBakar', nama: 'Steak Pemulih', icon: '🥩' }
+            ],
+            common: [
+                { id: 'kelpBiru', nama: 'Kelp Biru', icon: '🌿' }, { id: 'mutiaraBeku', nama: 'Mutiara Beku', icon: '🔮' },
+                { id: 'debuBadai', nama: 'Debu Badai', icon: '🌪️' }, { id: 'bungaMelayang', nama: 'Bunga Melayang', icon: '🌸' },
+                { id: 'platTitanium', nama: 'Plat Titanium', icon: '⚙️' }, { id: 'rodaGigiBaja', nama: 'Roda Gigi', icon: '⚙️' },
+                { id: 'seratDaunSuci', nama: 'Serat Daun Suci', icon: '🍃' }, { id: 'jamurFosfor', nama: 'Jamur Fosfor', icon: '🍄' },
+                { id: 'batuArang', nama: 'Batu Arang', icon: '🪨' }, { id: 'belerang', nama: 'Belerang Aktif', icon: '🟡' },
+                { id: 'pecahanGranit', nama: 'Pecahan Granit', icon: '🪨' }, { id: 'pasirBesi', nama: 'Pasir Besi', icon: '⏳' }
+            ],
+            rare: [
+                { id: 'sisikLeviathan', nama: 'Sisik Leviathan', icon: '🐟' }, { id: 'buluGryphon', nama: 'Bulu Gryphon', icon: '🪶' },
+                { id: 'cairanPendingin', nama: 'Cairan Pendingin', icon: '🛢️' }, { id: 'kapasitor', nama: 'Kapasitor', icon: '🔋' },
+                { id: 'getahPohonPurba', nama: 'Getah Purba', icon: '🍯' }, { id: 'obsidianTajam', nama: 'Obsidian Tajam', icon: '🗡️' },
+                { id: 'fosilBerlian', nama: 'Fosil Berlian', icon: '💎' }
+            ],
+            core: [
+                { id: 'tetesanSamudra', nama: 'Inti Samudra', icon: '💧' }, { id: 'nafasAngin', nama: 'Inti Angin', icon: '💨' },
+                { id: 'sparkMekanika', nama: 'Inti Petir', icon: '⚡' }, { id: 'benihAkar', nama: 'Inti Kehidupan', icon: '🌱' },
+                { id: 'laharKristal', nama: 'Inti Api', icon: '🔥' }, { id: 'intanBumi', nama: 'Inti Bumi', icon: '💠' }
+            ]
+        };
+
+        let playerInventory = {
+            'pedangBesi': 1, 'ramuanHP': 5, 'dagingBakar': 2,
+            'batuArang': 45, 'pasirBesi': 120, 'getahPohonPurba': 2
+        };
+
+        function renderInventoryGrid(category, elementId, cssClass) {
+            const container = document.getElementById(elementId);
+            if (!container) return;
+            container.innerHTML = '';
+            dbItems[category].forEach(item => {
+                const qty = playerInventory[item.id] || 0;
+                const card = document.createElement('div');
+                card.className = `inv-item-card ${cssClass}`;
+                card.innerHTML = `
+                    <div class="item-icon">${item.icon}</div>
+                    <div class="item-qty">${qty}</div>
+                    <div class="item-name">${item.nama}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+        window.renderInventoryGrid = renderInventoryGrid;
+
+        function bukaFullInventory() {
+            const modal = document.getElementById('modal-inventory-full');
+            modal.classList.add('active');
+            renderInventoryGrid('weapons', 'grid-weapons', 'gear');
+            renderInventoryGrid('lifepath', 'grid-lifepath', '');
+            renderInventoryGrid('common', 'grid-common', '');
+            renderInventoryGrid('rare', 'grid-rare', 'rare');
+            renderInventoryGrid('core', 'grid-core', 'core');
+        }
+        window.bukaFullInventory = bukaFullInventory;
+
+        function tutupFullInventory() {
+            document.getElementById('modal-inventory-full').classList.remove('active');
+        }
+        window.tutupFullInventory = tutupFullInventory;
+
+        // ===============================
+        // 🔥 MAP & NAVIGATION
+        // ===============================
+        function tampilkanLoading(namaPulau, url) {
+            const overlay = document.getElementById('warp-overlay');
+            const msg = document.getElementById('warp-msg');
+            const map = document.querySelector('.map-wrapper');
+
+            map.style.transition = "transform 0.8s ease";
+            map.style.transform = "scale(1.8)";
+
+            msg.innerText = `MEMASUKI ${namaPulau.toUpperCase()}...`;
+            setTimeout(() => { overlay.classList.add('active'); }, 400);
+            setTimeout(() => { window.location.href = url; }, 1400);
+        }
+        window.tampilkanLoading = tampilkanLoading;
+
+        // ===============================
+        // 🔥 SOS
+        // ===============================
+        function terimaSOS() {
+            alert("Menerima Sinyal SOS!\n\nMenghubungkan ke server Ardhaqal... Bersiap untuk Co-op Battle!");
+        }
+        window.terimaSOS = terimaSOS;
+
+        // ===============================
+        // 🔥 ORIENTATION CHECK (tidak menimpa body)
+        // ===============================
+        function checkOrientation() {
+            const portraitWarn = document.getElementById('portrait-warn');
+            if (window.innerHeight > window.innerWidth) {
+                if (portraitWarn) portraitWarn.style.display = 'flex';
+            } else {
+                if (portraitWarn) portraitWarn.style.display = 'none';
+            }
+        }
+        window.addEventListener("resize", checkOrientation);
+        window.addEventListener("DOMContentLoaded", checkOrientation);
+
+        // ===============================
+        // 🔥 MOBILE DETECT
+        // ===============================
+        const isMobile = /Android|iPhone/i.test(navigator.userAgent);
+        if (isMobile) {
+            console.log("📱 WebView Mode Aktif");
+            document.body.classList.add("mobile-mode");
+        }
+
+        // ===============================
+        // 🔥 WEBVIEW BRIDGE (AMAN)
+        // ===============================
+        function giveXP(amount) {
+            if (window.Samdhi && window.Samdhi.postMessage) {
+                window.Samdhi.postMessage("xp:" + amount);
+            } else {
+                console.log("🟢 [OFFLINE] giveXP:", amount);
+            }
+        }
+        function giveGold(amount) {
+            if (window.Samdhi && window.Samdhi.postMessage) {
+                window.Samdhi.postMessage("gold:" + amount);
+            } else {
+                console.log("🟢 [OFFLINE] giveGold:", amount);
+            }
+        }
+        window.giveXP = giveXP;
+        window.giveGold = giveGold;
+    </script>
+
+    <!-- ui-global.js opsional. Kalau ada, dipakai (toggleMenu/toggleFocus).
+         Kalau tidak ada, tombol menu & focus tidak akan berfungsi. -->
+    <script src="ui-global.js"></script>
+
+</body>
+</html>
