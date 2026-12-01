@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#020617">
+    <title>Ma'indra - The Abyssal Current</title>
+    <style>
+        :root {
+            /* Tema Air: Biru Laut Dalam ke Gelap Abyssal */
+            --ocean-bg: radial-gradient(circle at center, #0284c7 0%, #020617 100%);
+            --water-dark: #082f49; --water-main: #0ea5e9; --water-light: #38bdf8;
+            --coral-pink: #f472b6; --kelp-green: #10b981;
+            --magic-cyan: #06b6d4; --magic-blue: #3b82f6; 
+            --panel-glass: rgba(2, 6, 23, 0.85);
+            --text-main: #e0f2fe;
+        }
+
+        html, body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--ocean-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; color: var(--text-main);
+            touch-action: none;
+        }
+
+        /* === HUD PEMAIN (Header Melayang) === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--magic-cyan); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(6, 182, 212, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--magic-cyan);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width 0.3s; }
+        
+        .back-btn {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--magic-cyan); color: var(--magic-cyan);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn:hover { background: var(--magic-cyan); color: #000; box-shadow: 0 0 15px var(--magic-cyan); }
+
+        /* Latar Belakang: Efek Cahaya Air & Gelembung */
+        .ambient-layer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none; z-index: 1;
+        }
+        .sun-rays {
+            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: repeating-linear-gradient( to bottom right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.03) 10%, rgba(255,255,255,0) 20% );
+            animation: rays-sway 12s ease-in-out infinite alternate;
+            mix-blend-mode: overlay;
+        }
+        @keyframes rays-sway { 0% { transform: rotate(-5deg); } 100% { transform: rotate(5deg); } }
+
+        .bubble {
+            position: absolute; bottom: -20px;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.6), rgba(6, 182, 212, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%;
+            animation: float-up linear infinite;
+        }
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translateY(-100vh) scale(1.5); opacity: 0; }
+        }
+
+        /* 3D Wrapper */
+        .map-wrapper {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1600px; z-index: 2;
+        }
+
+        svg {
+            width: 1200px; height: 800px;
+            transform: rotateX(60deg) rotateZ(-25deg) scale(1.1);
+            transform-style: preserve-3d;
+            transition: transform 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+            filter: drop-shadow(-20px 50px 30px rgba(0, 0, 0, 0.8));
+        }
+
+        svg:hover { transform: rotateX(55deg) rotateZ(-20deg) scale(1.15); }
+
+        /* Styling Elemen Peta Ma'indra */
+        .land-base { fill: #0f172a; stroke: #1e293b; stroke-width: 5; stroke-linejoin: round; }
+        .land-top { fill: #1e293b; stroke: #334155; stroke-width: 2; }
+        
+        .trench { fill: none; stroke: #020617; stroke-width: 15; stroke-linecap: round; opacity: 0.8; }
+        .bridge-tube { 
+            fill: none; stroke: rgba(6, 182, 212, 0.3); stroke-width: 6; stroke-dasharray: 10 5; 
+            animation: pulse-tube 2s linear infinite;
+        }
+        @keyframes pulse-tube { to { stroke-dashoffset: -15; } }
+        
+        .dome { fill: rgba(6, 182, 212, 0.15); stroke: var(--magic-cyan); stroke-width: 2; }
+        .crystal { fill: var(--magic-cyan); filter: drop-shadow(0 0 15px var(--magic-cyan)); }
+        .coral { fill: var(--coral-pink); filter: drop-shadow(0 0 10px var(--coral-pink)); }
+
+        /* Animasi Mengalir/Mengapung Bawah Laut */
+        .float-fast { transform-origin: center; animation: ocean-sway 5s ease-in-out infinite alternate; }
+        .float-slow { transform-origin: center; animation: ocean-sway 7s ease-in-out infinite alternate 1s; }
+        .float-delay { transform-origin: center; animation: ocean-sway 6s ease-in-out infinite alternate 2s; }
+        @keyframes ocean-sway {
+            from { transform: translateY(0px) rotateZ(0deg) scale(0.98); }
+            to { transform: translateY(-15px) rotateZ(1deg) scale(1.02); }
+        }
+
+        /* Highlight untuk Area Quest Aktif */
+        .quest-target .hover-outline {
+            stroke: var(--coral-pink); stroke-width: 8;
+            stroke-dasharray: 15; animation: dash 1s linear infinite, glow-target 2s ease-in-out infinite alternate;
+        }
+        @keyframes glow-target {
+            from { filter: drop-shadow(0 0 10px rgba(244, 114, 182, 0.5)); }
+            to { filter: drop-shadow(0 0 30px rgba(244, 114, 182, 1)); }
+        }
+
+        /* Animasi Putaran (Dermaga) */
+        .spin { transform-origin: center; animation: spin-ring 10s linear infinite; }
+        @keyframes spin-ring { 100% { transform: rotate(360deg); } }
+
+        /* Efek Hover Region */
+        .region { cursor: pointer; transition: all 0.5s ease; }
+        .region:hover { transform: translateY(-25px) scale(1.08); filter: brightness(1.4); }
+        .region:not(.quest-target):hover .hover-outline {
+            stroke: var(--magic-cyan); stroke-width: 5;
+            stroke-dasharray: 15; animation: dash 1s linear infinite;
+        }
+        @keyframes dash { to { stroke-dashoffset: 30; } }
+
+        /* Panel Info Insting Style */
+        .info-panel {
+            position: absolute; right: -450px; top: 50%; transform: translateY(-50%);
+            width: 380px; background: var(--panel-glass);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+            border-left: 4px solid var(--magic-cyan);
+            border-radius: 20px 0 0 20px;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(6, 182, 212, 0.1);
+            padding: 40px; z-index: 10;
+            transition: right 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .info-panel.active { right: 0; }
+
+        .info-panel h1 {
+            color: var(--magic-cyan); font-size: 28px; font-weight: bold; letter-spacing: 2px;
+            margin-top: 0; border-bottom: 1px dashed rgba(6, 182, 212, 0.4); padding-bottom: 15px; text-transform: uppercase;
+        }
+
+        .subtitle { font-size: 14px; color: var(--water-light); font-style: italic; margin-bottom: 20px; display: block; letter-spacing: 1px;}
+        .daily-life { background: rgba(0, 0, 0, 0.5); border-radius: 15px; padding: 20px; margin-top: 25px; border: 1px solid rgba(56, 189, 248, 0.3); }
+        
+        .water-btn {
+            margin-top: 30px; background: transparent; 
+            border: 1px solid var(--magic-cyan); color: var(--text-main); padding: 15px; 
+            border-radius: 30px; cursor: pointer; width: 100%; transition: 0.3s;
+            font-size: 15px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;
+        }
+        .water-btn:hover { background: var(--magic-cyan); color: #000; box-shadow: 0 0 20px var(--magic-cyan); }
+        .water-btn.locked { border-color: #ef4444; color: #ef4444; cursor: not-allowed; }
+        .water-btn.locked:hover { background: rgba(239, 68, 68, 0.2); color: #ef4444; box-shadow: none; }
+
+        /* NOTIFIKASI TOAST */
+        .quest-toast {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(2, 6, 23, 0.9); color: var(--magic-cyan); padding: 15px 30px;
+            border-radius: 30px; border: 1px solid var(--magic-cyan); font-weight: bold;
+            z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.4s ease;
+            box-shadow: 0 5px 20px rgba(6, 182, 212, 0.3); letter-spacing: 2px; text-transform: uppercase;
+            text-align: center; font-size: 14px;
+        }
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.error { color: #fca5a5; border-color: #ef4444; box-shadow: 0 5px 20px rgba(239, 68, 68, 0.3); }
+
+        /* NPC OVERLAY UNTUK DESKTOP */
+        #npc-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.85); z-index: 9998; 
+            display: flex; justify-content: center; align-items: center;
+            backdrop-filter: blur(10px); transition: opacity 0.5s ease;
+        }
+        .dialog-box {
+            width: 850px; max-width: 90%; background: linear-gradient(135deg, rgba(8, 47, 73, 0.95), rgba(2, 6, 23, 0.95));
+            border: 1px solid var(--magic-blue); border-top: 4px solid var(--magic-cyan); border-radius: 20px; padding: 40px 40px 40px 200px;
+            position: relative; box-shadow: 0 30px 60px rgba(0,0,0,0.9); min-height: 150px;
+            transform: translateY(10%);
+            cursor: pointer; /* Tanda bisa diklik untuk skip */
+        }
+        .npc-avatar {
+            position: absolute; left: -30px; bottom: 0; width: 180px; height: 220px;
+            background: rgba(0,0,0,0.8); border-radius: 20px 20px 0 0; border: 1px solid var(--magic-blue); border-bottom: none;
+            display: flex; justify-content: center; align-items: center; font-size: 80px;
+            box-shadow: 5px 0 30px rgba(59, 130, 246, 0.4); animation: float-avatar 4s ease-in-out infinite alternate;
+        }
+        @keyframes float-avatar { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+        
+        .npc-name {
+            position: absolute; top: -25px; left: 190px; background: var(--magic-cyan); color: #000;
+            padding: 8px 25px; font-weight: bold; font-size: 18px; letter-spacing: 3px;
+            text-transform: uppercase; border-radius: 20px; box-shadow: 0 5px 15px rgba(6, 182, 212, 0.5); 
+        }
+        .dialog-text { color: #e0f2fe; font-size: 20px; line-height: 1.7; margin-bottom: 30px; min-height: 80px; font-style: italic;}
+        
+        .dialog-choices { display: none; gap: 20px; justify-content: flex-end; }
+        .choice-btn {
+            background: rgba(0,0,0,0.5); border: 1px solid var(--magic-cyan); color: var(--magic-cyan); padding: 12px 25px;
+            font-size: 15px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+            transition: all 0.3s; border-radius: 25px; font-weight: bold;
+        }
+        .choice-btn:hover { background: var(--magic-cyan); color: #000; transform: translateY(-2px); box-shadow: 0 5px 20px rgba(6, 182, 212, 0.5);}
+        .choice-btn.danger { border-color: #f87171; color: #f87171; }
+        .choice-btn.danger:hover { background: #ef4444; color: #fff; box-shadow: 0 5px 20px rgba(239, 68, 68, 0.4);}
+
+        /* Transisi Keluar */
+        #fade-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #020617; z-index: 99999; opacity: 0; pointer-events: none;
+            transition: opacity 0.8s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn" onclick="leaveIsland()">[ ← KEMBALI ]</button>
+
+    <div class="ambient-layer">
+        <div class="sun-rays"></div>
+        <div id="bubbles"></div>
+    </div>
+
+    <div id="quest-toast" class="quest-toast">Membaca Arus...</div>
+
+    <div class="map-wrapper">
+        <svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">
+            
+            <path class="trench" d="M 200 400 Q 500 600 800 300" />
+            <path class="trench" d="M 400 200 Q 500 300 700 500" />
+            
+            <path class="bridge-tube" d="M 300 300 Q 400 350 500 400" />
+            <path class="bridge-tube" d="M 500 400 Q 600 350 700 300" />
+            <path class="bridge-tube" d="M 500 400 Q 600 450 700 500" />
+
+            <g id="node-koral" class="region float-fast" onclick="showRegion('koral')">
+                <circle cx="250" cy="250" r="100" fill="transparent" class="hover-outline" />
+                <path class="land-base" d="M 180 250 Q 250 320 320 250 Q 250 180 180 250 Z" transform="translate(0, 15)" />
+                <path class="land-top" d="M 180 250 Q 250 210 320 250 Q 250 290 180 250 Z" />
+                <circle class="coral" cx="220" cy="230" r="12" />
+                <circle class="coral" cx="250" cy="210" r="8" fill="#c084fc" />
+                <circle class="coral" cx="280" cy="240" r="15" />
+                <ellipse cx="250" cy="260" rx="20" ry="10" class="dome" />
+            </g>
+
+            <g id="node-pemukiman" class="region float-slow quest-target" onclick="showRegion('pemukiman')">
+                <ellipse cx="500" cy="400" rx="150" ry="100" fill="transparent" class="hover-outline" />
+                <path class="land-base" d="M 350 400 Q 500 500 650 400 Q 500 300 350 400 Z" transform="translate(0, 20)" />
+                <path class="land-top" d="M 350 400 Q 500 350 650 400 Q 500 450 350 400 Z" />
+                <ellipse cx="500" cy="380" rx="80" ry="40" class="dome" />
+                <rect x="480" y="340" width="40" height="40" fill="#0ea5e9" opacity="0.8" />
+                <polygon points="500,310 470,340 530,340" fill="#38bdf8" />
+                <circle class="crystal" cx="500" cy="380" r="15" />
+                <ellipse cx="400" cy="420" rx="30" ry="15" class="dome" />
+                <ellipse cx="600" cy="410" rx="40" ry="20" class="dome" />
+            </g>
+
+            <g id="node-kelp" class="region float-delay" onclick="showRegion('kelp')">
+                <circle cx="750" cy="250" r="100" fill="transparent" class="hover-outline" />
+                <path class="land-base" d="M 680 250 Q 750 320 820 250 Q 750 180 680 250 Z" transform="translate(0, 15)" />
+                <path class="land-top" d="M 680 250 Q 750 210 820 250 Q 750 290 680 250 Z" />
+                <path d="M 720 250 Q 710 200 730 150" fill="none" stroke="var(--kelp-green)" stroke-width="4" />
+                <path d="M 750 260 Q 760 210 740 160" fill="none" stroke="#34d399" stroke-width="5" />
+                <path d="M 780 240 Q 770 180 790 140" fill="none" stroke="var(--kelp-green)" stroke-width="4" />
+            </g>
+
+            <g id="node-palung" class="region float-fast" onclick="showRegion('palung')">
+                <rect x="200" y="450" width="180" height="150" fill="transparent" class="hover-outline" transform="skewX(-10)" />
+                <polygon points="220,500 340,480 360,550 240,570" fill="#09090b" stroke="#1e293b" stroke-width="3" />
+                <rect x="250" y="440" width="20" height="80" fill="#18181b" />
+                <rect x="290" y="460" width="30" height="60" fill="#18181b" />
+                <circle class="crystal" cx="260" cy="460" r="5" />
+                <circle class="crystal" cx="305" cy="480" r="5" />
+            </g>
+
+            <g id="node-dermaga" class="region float-delay" onclick="showRegion('dermaga')">
+                <circle cx="750" cy="550" r="100" fill="transparent" class="hover-outline" />
+                <path class="land-base" d="M 660 550 Q 750 630 840 550 Q 750 470 660 550 Z" transform="translate(0, 15)" />
+                <path class="land-top" d="M 660 550 Q 750 510 840 550 Q 750 590 660 550 Z" />
+                <ellipse cx="750" cy="540" rx="60" ry="30" fill="#0f172a" stroke="#334155" stroke-width="4" />
+                <g style="transform-origin: 750px 540px;" class="spin">
+                    <ellipse cx="750" cy="540" rx="80" ry="40" fill="none" stroke="var(--magic-cyan)" stroke-width="2" stroke-dasharray="20 10" />
+                </g>
+                <rect x="730" y="520" width="40" height="20" fill="#1e293b" rx="10" />
+                <circle cx="770" cy="530" r="4" fill="var(--magic-blue)" filter="drop-shadow(0 0 5px var(--magic-blue))" />
+            </g>
+
+        </svg>
+    </div>
+
+    <div class="info-panel" id="sidePanel">
+        <h1 id="r-title">NAMA WILAYAH</h1>
+        <span class="subtitle" id="r-subtitle">Data Kedalaman Ma'indra</span>
+        
+        <p id="r-desc" style="line-height: 1.7; font-size: 15px; color: #cbd5e1;">
+            Membaca arus informasi...
+        </p>
+        
+        <div class="daily-life">
+            <strong style="color: var(--magic-cyan); font-size: 15px; display: flex; align-items: center; letter-spacing: 1px;">
+                <span style="font-size: 20px; margin-right: 8px;">🌊</span> Sifat Insting (In)
+            </strong>
+            <p id="r-daily" style="font-size: 14px; color: #bae6fd; margin-bottom: 0; margin-top: 10px; line-height: 1.6;">_</p>
+        </div>
+
+        <button class="water-btn" id="btn-action-panel" onclick="executeRegionAction()">[ BACA ARUS ]</button>
+    </div>
+
+    <div id="npc-overlay" style="display:none; opacity:0;">
+        <div class="dialog-box" onclick="skipTyping()">
+            <div class="npc-avatar" id="npc-icon">👁️</div>
+            <div class="npc-name" id="npc-name-tag">PENJAGA GERBANG</div>
+            <div class="dialog-text" id="dialog-content"></div>
+            
+            <div class="dialog-choices" id="dialog-actions">
+                <button class="choice-btn danger" onclick="leaveIsland()">[ LAWAN ARUS (KELUAR) ]</button>
+                <button class="choice-btn" id="btn-enter" onclick="lanjutkanDialog()">[ IKUTI ARUS ]</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 1. SETUP PLAYER DATA (Ambil dari localStorage atau default) ---
+        const defaultUser = { name: "Komandan", level: 1 };
+        let userData = defaultUser;
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) { console.warn("Gagal baca localStorage"); }
+
+        document.getElementById("hud-player-name").innerText = userData.name || "Komandan";
+
+        // --- 2. BUAT GELEMBUNG ---
+        const bubbleContainer = document.getElementById('bubbles');
+        for (let i = 0; i < 40; i++) {
+            let bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+            let size = Math.random() * 15 + 5; 
+            let left = Math.random() * 100; 
+            let duration = Math.random() * 5 + 3; 
+            bubble.style.width = `${size}px`; bubble.style.height = `${size}px`;
+            bubble.style.left = `${left}%`; bubble.style.animationDuration = `${duration}s`;
+            bubbleContainer.appendChild(bubble);
+        }
+
+        // --- 3. DATABASE WILAYAH ---
+        const db = {
+            'dermaga': {
+                t: 'Stasiun Arus Bawah', s: 'Titik Keputusan Terakhir',
+                d: 'Pintu gerbang yang berputar tanpa henti. Tidak ada jadwal keberangkatan di sini, pod transportasi hanya akan aktif saat instingmu memutuskan untuk pergi.',
+                l: 'Keputusan (Decisive). Orang insting tidak membuang waktu untuk menimbang-nimbang. Saat mereka merasa sudah waktunya pindah, mereka akan langsung mengalir pergi.'
+            },
+            'palung': {
+                t: 'Palung Memori Purba', s: 'Pusat Memori Bawah Sadar',
+                d: 'Area tergelap di Ma\'indra. Tempat bersemayamnya sisa-sisa reruntuhan dan bahaya yang tidak terlihat secara fisik.',
+                l: 'Insting bertahan hidup (Survival). Saat berada dalam kegelapan tanpa arah, orang insting akan mengandalkan memori genetik dan refleks primitif mereka untuk menyelamatkan diri.'
+            },
+            'pemukiman': {
+                t: 'Pusat Arus Kedamaian', s: 'Kubah Harmoni Utama',
+                d: 'Kota bawah air yang tenang, damai, dan tidak memiliki konflik. Dilindungi oleh kubah energi yang menolak segala bentuk niat agresif.',
+                l: 'Pencinta kedamaian (Peacemaker). Insting secara alami menghindari konflik. Mereka menyerap energi dari lingkungan yang tenang dan mengalir tanpa beban (Flow state).'
+            },
+            'koral': {
+                t: 'Taman Koral Peka', s: 'Area Ujian Kepekaan',
+                d: 'Taman yang bereaksi terhadap emosi dan niat. Koral di sini akan layu jika didekati dengan gerakan mendadak atau niat buruk.',
+                l: 'Kepekaan (Sensitivity). Seperti koral yang merasakan perubahan suhu terkecil, orang insting peka terhadap "vibe" atau getaran dari orang lain tanpa perlu dijelaskan.'
+            },
+            'kelp': {
+                t: 'Hutan Kelp Adaptasi', s: 'Ujian Refleks & Keluwesan',
+                d: 'Hutan rumput laut raksasa dengan arus liar yang berubah arah setiap saat. Hanya mereka yang luwes yang bisa melewatinya tanpa tersangkut.',
+                l: 'Adaptasi spontan (Adaptability). Tidak ada gunanya membuat rencana kaku di sini. Orang insting harus merespons perubahan secara *real-time* dan mengalir seperti air.'
+            }
+        };
+
+        // --- 4. STATE MANAGEMENT ---
+        let questState = 0; 
+        let currentSelectedRegion = '';
+        let timeoutTypewriter;
+
+        window.onload = () => {
+            setTimeout(initGateDialog, 800);
+        };
+
+        // --- 5. FUNGSI TOAST ---
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = message;
+            toast.className = 'quest-toast'; 
+            if(type === 'error') toast.classList.add('error');
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 3500);
+        }
+
+        // --- 6. HIGHLIGHT TARGET AREA ---
+        function setQuestTarget(regionId) {
+            document.querySelectorAll('.region').forEach(el => el.classList.remove('quest-target'));
+            if(regionId) document.getElementById(`node-${regionId}`).classList.add('quest-target');
+        }
+
+        // --- 7. PANEL INFO & ROUTING LOGIC ---
+        function showRegion(id) {
+            currentSelectedRegion = id;
+            const panel = document.getElementById('sidePanel');
+            const btn = document.getElementById('btn-action-panel');
+            
+            document.getElementById('r-title').innerText = db[id].t;
+            document.getElementById('r-subtitle').innerText = db[id].s;
+            document.getElementById('r-desc').innerText = db[id].d;
+            document.getElementById('r-daily').innerText = db[id].l;
+            
+            btn.classList.remove('locked');
+            if (id === 'dermaga') {
+                btn.innerText = "[ NAIK KE PERMUKAAN (KELUAR) ]";
+            } else {
+                if (questState === 0 || questState === 1) {
+                    if (id !== 'pemukiman') {
+                        btn.innerText = "[ AREA TERKUNCI OLEH TETUA ]";
+                        btn.classList.add('locked');
+                    } else {
+                        btn.innerText = "[ TEMUI TETUA NEREUS ]";
+                    }
+                } else if (questState === 2) {
+                    if (id === 'koral') {
+                        btn.innerText = "[ MASUKI TAMAN KORAL ]";
+                    } else if (id === 'pemukiman') {
+                        btn.innerText = "[ PUSAT ARUS (KEMBALI) ]";
+                    } else {
+                        btn.innerText = "[ TITAH BELUM DIBERIKAN ]";
+                        btn.classList.add('locked');
+                    }
+                } else {
+                    btn.innerText = "[ BERENANG KE SANA ]";
+                }
+            }
+
+            panel.classList.add('active');
+        }
+
+        function closePanel() {
+            document.getElementById('sidePanel').classList.remove('active');
+        }
+
+        function executeRegionAction() {
+            const id = currentSelectedRegion;
+            const btn = document.getElementById('btn-action-panel');
+            
+            if (btn.classList.contains('locked')) {
+                showToast("Arus menolakmu! Selesaikan titah yang diberikan terlebih dahulu.", "error");
+                return;
+            }
+
+            closePanel();
+
+            if (id === 'dermaga') {
+                leaveIsland();
+                return;
+            }
+
+            if (questState <= 1 && id === 'pemukiman') {
+                bukaDialogTetua();
+                return;
+            }
+
+            if (questState === 2 && id === 'koral') {
+                showToast(`Mengikuti arus ke: ${db[id].t}`);
+                setTimeout(() => { window.location.href = 'koral.html'; }, 1000);
+                return;
+            }
+
+            // Routing dinamis untuk area lainnya
+            showToast(`Mengikuti arus menuju: ${db[id].t}`);
+            setTimeout(() => { window.location.href = `${id}.html`; }, 1000);
+        }
+
+        // --- 8. ENGINE TYPEWRITER ---
+        let i = 0; 
+        const speed = 40; 
+        let textTarget = ""; 
+        let isTyping = false;
+        let dialogStep = 'gate'; 
+
+        function skipTyping() {
+            if (isTyping) {
+                clearTimeout(timeoutTypewriter);
+                document.getElementById("dialog-content").innerHTML = textTarget.replace(/\n/g, '<br>');
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function initGateDialog() {
+            document.getElementById('npc-overlay').style.display = 'flex';
+            setTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+            
+            dialogStep = 'gate';
+            textTarget = '"Siapa yang berani membawa riak ke perairan tenang Ma\'indra?\n\nSebuah anomali... Aku tak mengenali arusmu, Penyusup. Jika kau memang bukan ancaman, buktikan niatmu. Temui Tetua Nereus di Pusat Arus (Pemukiman). Hanya dia yang bisa memutuskan apakah kau layak berenang di sini."';
+            
+            document.getElementById('dialog-actions').style.display = 'none';
+            document.getElementById('npc-name-tag').innerText = 'ORACLE PALUNG';
+            document.getElementById('npc-icon').innerText = '👁️';
+            
+            resetTyping(textTarget);
+        }
+
+        function typeWriter() {
+            if (i < textTarget.length) {
+                let char = textTarget.charAt(i);
+                if (char === '\n') {
+                    document.getElementById("dialog-content").innerHTML += '<br>';
+                } else {
+                    document.getElementById("dialog-content").innerHTML += char;
+                }
+                i++;
+                timeoutTypewriter = setTimeout(typeWriter, speed);
+            } else {
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function resetTyping(newText) {
+            clearTimeout(timeoutTypewriter);
+            i = 0; textTarget = newText; isTyping = true;
+            document.getElementById("dialog-content").innerHTML = "";
+            document.getElementById("dialog-actions").style.display = "none";
+            typeWriter();
+        }
+
+        function lanjutkanDialog() {
+            if(isTyping) return;
+
+            if (dialogStep === 'gate') {
+                questState = 1; 
+                setQuestTarget('pemukiman');
+                document.getElementById('npc-overlay').style.opacity = '0';
+                setTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+                showToast("Titah Pertama: Temui Tetua Nereus di Pusat Arus.");
+            } 
+            else if (dialogStep === 'tetua') {
+                questState = 2; 
+                setQuestTarget('koral');
+                document.getElementById('npc-overlay').style.opacity = '0';
+                setTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+                showToast("Titah Baru: Buktikan kepekaanmu di Taman Koral Peka.");
+            }
+        }
+
+        function bukaDialogTetua() {
+            document.getElementById('npc-overlay').style.display = 'flex';
+            setTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+
+            dialogStep = 'tetua';
+            document.getElementById('npc-name-tag').innerText = 'TETUA NEREUS';
+            document.getElementById('npc-icon').innerText = '🧜‍♂️';
+
+            const dialogTetua = '"Getaranmu mengganggu harmoni kami. Kau datang dengan membawa beban... kau terlalu banyak berpikir, terlalu kaku untuk dunia air ini.\n\nSebelum aku membuka gerbang Ma\'indra sepenuhnya, kau harus membuktikan bahwa kau bisa \'merasa\', bukan sekadar memproses data. Pergilah ke Taman Koral Peka. Jika koral di sana tidak layu oleh kehadiranmu, kau kuterima."';
+            resetTyping(dialogTetua);
+
+            document.getElementById("dialog-actions").innerHTML = `
+                <button class="choice-btn" onclick="lanjutkanDialog()">[ SAYA AKAN MENJADI AIR ]</button>
+            `;
+        }
+
+        // --- 9. FUNGSI KELUAR (Dengan Efek Fade) ---
+        function leaveIsland() { 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => {
+                window.location.href = '../index.html'; 
+            }, 800);
+        }
+    </script>
+</body>
+</html>
