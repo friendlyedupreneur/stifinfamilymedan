@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ma'indra Forge - Bengkel Pusaka Arus</title>
+    <style>
+        :root {
+            --maindra-deep: #020617;    /* Deep Abyss */
+            --maindra-water: #0ea5e9;   /* Ocean Blue */
+            --maindra-glow: #38bdf8;    /* Light Cyan Glow */
+            --glass-bg: rgba(2, 12, 27, 0.85);
+            --glass-border: rgba(14, 165, 233, 0.4);
+            --text-main: #e0f2fe;
+            --accent-gold: #fcd34d;
+            --success: #10b981;
+            --danger: #ef4444;
+            --legendary: #a855f7;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; 
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at bottom, #0c4a6e 0%, var(--maindra-deep) 100%);
+            color: var(--text-main); 
+            overflow: hidden; 
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--maindra-water); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(14, 165, 233, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--maindra-water);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--success), #4ade80); transition: width 0.3s; }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        /* AMBIENT ANIMATION */
+        .bubbles { 
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; 
+            pointer-events: none; z-index: 1; 
+            background-image: radial-gradient(rgba(56, 189, 248, 0.3) 2px, transparent 2px); 
+            background-size: 60px 60px; opacity: 0.6; 
+            animation: rise 12s linear infinite; 
+        }
+        @keyframes rise { from { background-position: 0 0; } to { background-position: 0 -600px; } }
+
+        /* HEADER & NAVIGATION */
+        .header-bar { 
+            width: 100%; padding: 15px 40px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            background: rgba(0,0,0,0.8); border-bottom: 3px solid var(--maindra-water); 
+            box-sizing: border-box; position: absolute; top: 0; z-index: 10;
+        }
+        
+        /* Tombol Kembali Geser ke Kanan biar Gak Nabrak HUD */
+        .btn-pulang { 
+            background: transparent; color: var(--maindra-glow); 
+            border: 2px solid var(--maindra-water); padding: 10px 20px; 
+            font-weight: bold; border-radius: 30px; cursor: pointer; 
+            transition: 0.3s; text-transform: uppercase; font-size: 12px;
+            letter-spacing: 1px; margin-left: 300px; /* Jarak dari HUD */
+        }
+        .btn-pulang:hover { background: var(--maindra-water); color: #fff; box-shadow: 0 0 15px var(--maindra-water); }
+        
+        .title { font-size: 22px; font-weight: 900; color: #fff; text-shadow: 0 0 20px var(--maindra-water); letter-spacing: 3px; margin: 0; text-transform: uppercase;}
+
+        /* INVENTORY PANEL */
+        .inv-panel { display: flex; gap: 15px; background: rgba(0,0,0,0.6); padding: 10px 25px; border-radius: 50px; border: 1px solid var(--glass-border); }
+        .inv-item { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; }
+        .inv-icon { font-size: 16px; filter: drop-shadow(0 0 5px var(--maindra-water)); }
+
+        /* MAIN CONTENT LAYOUT */
+        .content-area { 
+            display: flex; width: 90%; max-width: 1200px; height: 75vh; 
+            margin-top: 60px; gap: 30px; z-index: 10; 
+        }
+        
+        /* NPC PANEL */
+        .npc-panel { 
+            flex: 1; background: var(--glass-bg); border: 2px solid var(--glass-border); 
+            border-radius: 20px; padding: 30px; display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; backdrop-filter: blur(15px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8); text-align: center;
+        }
+        .npc-avatar { font-size: 100px; margin-bottom: 20px; filter: drop-shadow(0 0 30px var(--maindra-water)); animation: float 4s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .npc-chat { 
+            background: rgba(14, 165, 233, 0.15); padding: 20px; border-radius: 15px; 
+            font-style: italic; border-left: 5px solid var(--maindra-water); 
+            font-size: 14px; line-height: 1.6; color: var(--maindra-glow);
+        }
+
+        .status-box {
+            margin-top: 20px; width: 100%; background: rgba(0,0,0,0.5); border: 1px dashed var(--maindra-glow);
+            padding: 15px; border-radius: 10px; text-align: left;
+        }
+        .status-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; margin-bottom: 5px; color: #fff;}
+
+        /* CRAFTING LIST */
+        .craft-panel { 
+            flex: 1.8; background: var(--glass-bg); border: 2px solid var(--glass-border); 
+            border-radius: 20px; padding: 25px; overflow-y: auto; 
+            backdrop-filter: blur(15px);
+        }
+        .craft-panel::-webkit-scrollbar { width: 6px; }
+        .craft-panel::-webkit-scrollbar-thumb { background: var(--maindra-water); border-radius: 10px; }
+        
+        .craft-card { 
+            background: rgba(0,0,0,0.5); border: 1px solid rgba(14, 165, 233, 0.3); 
+            padding: 20px; margin-bottom: 20px; border-radius: 15px; 
+            display: flex; align-items: center; gap: 20px; transition: 0.3s; 
+        }
+        .craft-card:hover { border-color: var(--maindra-water); background: rgba(14, 165, 233, 0.15); transform: translateX(5px); }
+        .craft-card.owned { border-color: var(--success); background: rgba(16, 185, 129, 0.1); }
+        .craft-card.legendary { border-color: var(--accent-gold); background: rgba(251, 191, 36, 0.05); }
+        
+        .item-icon { 
+            font-size: 40px; min-width: 80px; height: 80px; 
+            background: rgba(0,0,0,0.7); border-radius: 50%; 
+            display: flex; justify-content: center; align-items: center; 
+            border: 2px solid; box-shadow: 0 0 15px rgba(14, 165, 233, 0.3);
+        }
+        .item-info { flex: 1; }
+        .item-title { font-size: 16px; font-weight: bold; margin: 0 0 5px; text-transform: uppercase; letter-spacing: 1px;}
+        .item-desc { font-size: 12px; color: #bae6fd; margin: 0 0 12px; line-height: 1.4;}
+        
+        .req-box { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 5px; }
+        .req-item { font-size: 11px; background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 20px; border: 1px solid #0c4a6e; font-weight: bold; white-space: nowrap;}
+        .req-item.red { color: var(--danger); border-color: var(--danger); background: rgba(239, 68, 68, 0.15); }
+        .req-item.green { color: var(--success); border-color: var(--success); background: rgba(16, 185, 129, 0.15); }
+
+        .btn-craft { 
+            background: linear-gradient(135deg, var(--maindra-water), var(--maindra-deep)); color: #fff; border: 1px solid var(--maindra-glow); 
+            padding: 12px 20px; font-weight: bold; border-radius: 30px; 
+            cursor: pointer; text-transform: uppercase; transition: 0.3s; 
+            font-size: 12px; letter-spacing: 1px; white-space: nowrap;
+        }
+        .btn-craft:hover:not(:disabled) { background: linear-gradient(135deg, var(--maindra-glow), var(--maindra-water)); transform: scale(1.05); box-shadow: 0 0 20px var(--maindra-water); }
+        .btn-craft:disabled { background: #0c4a6e; border-color: #082f49; color: #7dd3fc; cursor: not-allowed; }
+
+        .btn-upgrade { background: transparent; border: 2px solid var(--accent-gold); color: var(--accent-gold); }
+        .btn-upgrade:hover:not(:disabled) { background: var(--accent-gold); color: #000; box-shadow: 0 0 20px var(--accent-gold); }
+
+        #card-upgrade { display: none; animation: fadeIn 0.8s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #020617; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+
+    <div id="game-wrapper">
+        <div class="bubbles"></div>
+        
+        <div class="header-bar">
+            <button class="btn-pulang" onclick="kembaliKeMap()">⬅ KEMBALI KE PUSAT ARUS</button>
+            <h1 class="title">BENGKEL PUSAKA MA'INDRA</h1>
+            <div class="inv-panel">
+                <div class="inv-item" title="Karang Biru"><span class="inv-icon">🪸</span> <span id="inv-karang">0</span></div>
+                <div class="inv-item" title="Pasir Palung"><span class="inv-icon">⏳</span> <span id="inv-pasir">0</span></div>
+                <div class="inv-item" title="Tetes Embun"><span class="inv-icon">💧</span> <span id="inv-embun">0</span></div>
+                <div class="inv-item" style="border-left: 1px solid var(--glass-border); padding-left: 15px;" title="Getah Damai"><span class="inv-icon">🍯</span> <span id="inv-getah">0</span></div>
+                <div class="inv-item" title="Refleks Bening"><span class="inv-icon">👁️</span> <span id="inv-refleks">0</span></div>
+                <div class="inv-item" title="Tali Arus"><span class="inv-icon">〰️</span> <span id="inv-tali">0</span></div>
+                <div class="inv-item" style="border-left: 1px solid var(--glass-border); padding-left: 15px;" title="Jantung Ma'indra"><span class="inv-icon">🫀</span> <span id="inv-core" style="color: var(--maindra-glow);">0</span></div>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="npc-panel">
+                <div class="npc-avatar">🌊</div>
+                <h3 style="color: var(--maindra-glow); margin: 0 0 10px; font-size: 24px; letter-spacing: 2px;">BERYX</h3>
+                <div class="npc-chat" id="npc-dialog">
+                    "Arus membawamu kemari, Pengembara. Di Ma'indra, pusaka terbaik dibentuk dari harmoni dan ketenangan. Padukan material dasar menjadi senjata, atau buktikan kepekaan instingmu untuk membentuk Pusaka Arus Mahardika!"
+                </div>
+                
+                <div class="status-box">
+                    <div style="color: var(--maindra-glow); font-size: 11px; margin-bottom: 10px; text-transform: uppercase;">Status Pengembara:</div>
+                    <div class="status-row"><span>Equip Senjata:</span> <span id="stat-weapon" style="color: #fff;">Kosong</span></div>
+                    <div class="status-row"><span>Total Damage:</span> <span id="stat-atk" style="color: var(--success);">0</span></div>
+                    <div class="status-row"><span>Eliksir Dimiliki:</span> <span id="stat-potion">0x</span></div>
+                </div>
+            </div>
+
+            <div class="craft-panel">
+                <h2 style="color: #fff; border-bottom: 2px solid var(--maindra-water); padding-bottom: 10px; margin-top: 0; font-size: 16px; letter-spacing: 2px;">ARSIP PEMBENTUKAN</h2>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--success);">🧪</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--success);">Eliksir Bening</h3>
+                        <p class="item-desc">Cairan yang mengembalikan ritme flow dan menenangkan insting. (Memulihkan 50 HP).</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-potion-1">💧 5 Tetes Embun</div>
+                            <div class="req-item" id="req-potion-2">🪸 5 Karang Biru</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-potion" onclick="craftPotion()">RACIK</button>
+                </div>
+
+                <div class="craft-card" id="card-basic-weapon">
+                    <div class="item-icon" style="border-color: #7dd3fc;">🔱</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: #e0f2fe;">Trisula Karang</h3>
+                        <p class="item-desc">Senjata dasar Ma'indra. Lentur dan memanfaatkan tenaga lawan. (Base Attack: +30)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-basic-1">🪸 10 Karang Biru</div>
+                            <div class="req-item" id="req-basic-2">⏳ 10 Pasir Palung</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-basic" onclick="craftBasicWeapon()">BENTUK PUSAKA</button>
+                </div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--maindra-glow);">🫀</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--maindra-glow);">Jantung Ma'indra</h3>
+                        <p class="item-desc">Item Spesial yang berdetak seirama dengan arus lautan. Bukti keluwesan mutlak.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-core-1">🍯 5 Getah Damai</div>
+                            <div class="req-item" id="req-core-2">👁️ 5 Refleks Bening</div>
+                            <div class="req-item" id="req-core-3">〰️ 5 Tali Arus</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-core" onclick="craftHeartcore()">SINKRONISASI</button>
+                </div>
+
+                <div class="craft-card legendary" id="card-legendary">
+                    <div class="item-icon" style="border-color: var(--accent-gold); color: var(--accent-gold);">🔱</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--accent-gold);">Pusaka Arus Mahardika</h3>
+                        <p class="item-desc">Senjata Legenda tertinggi. Menyerap kekuatan Jantung Ma'indra. (Base Attack: +100)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-leg-1">🔱 1 Trisula Karang</div>
+                            <div class="req-item" id="req-leg-2">🫀 1 Jantung Ma'indra</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-legendary" onclick="craftLegendary()">BANGKITKAN LEGENDA</button>
+                </div>
+
+                <div class="craft-card" id="card-upgrade" style="border-color: var(--legendary); background: rgba(168, 85, 247, 0.1);">
+                    <div class="item-icon" style="border-color: var(--legendary); color: var(--legendary);">💎</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--legendary);">Asah Pusaka Legenda</h3>
+                        <p class="item-desc">Tingkatkan daya serap Pusaka Arus Mahardika milikmu hingga tak terbatas! (Attack +15 per asah)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-upg-1">⏳ 5 Pasir Palung</div>
+                            <div class="req-item" id="req-upg-2">⚖️ 2 Skala Harmoni</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft btn-upgrade" id="btn-upgrade" onclick="upgradeLegendary()">ASAH PUSAKA</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        // State gabungan
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+        let playerStats = {
+            hp: 100, maxHp: 150,
+            
+            // Data spesifik (akan ditimpa global)
+            karangBiru: 0, mutiaraRetak: 0, pasirPalung: 0, tetesanEmbun: 0,
+            getahDamai: 0, refleksBening: 0, skalaHarmoni: 0, taliArus: 0, jantungMaindra: 0,
+            
+            eliksirBening: 0,
+            weapon: 'Tangan Kosong',
+            weaponDamage: 0
+        };
+
+        const COST = {
+            potion: { embun: 5, karang: 5 },
+            basicWpn: { karang: 10, pasir: 10 },
+            special: { getah: 5, refleks: 5, tali: 5 },
+            legendary: { reqWeapon: 'Trisula Karang', core: 1 },
+            upgrade: { pasir: 5, skala: 2 }
+        };
+
+        window.onload = function() {
+            loadData();
+            updateUI();
+        };
+
+        function loadData() {
+            // 1. Ambil data global inventory (dari Koral/Kelp/Pemukiman)
+            globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+            // 2. Ambil data lokal (untuk state senjata & eliksir)
+            let saved = localStorage.getItem('maindraVillageSave');
+            if (saved) {
+                let localStats = JSON.parse(saved);
+                playerStats = { ...playerStats, ...localStats };
+            }
+
+            // 3. Timpa material dengan data global terbaru
+            playerStats.karangBiru = globalInventory.karangBiru || 0;
+            playerStats.mutiaraRetak = globalInventory.mutiaraRetak || 0;
+            playerStats.pasirPalung = globalInventory.pasirPalung || 0;
+            playerStats.tetesanEmbun = globalInventory.tetesanEmbun || 0;
+            playerStats.getahDamai = globalInventory.getahDamai || 0;
+            playerStats.refleksBening = globalInventory.refleksBening || 0;
+            playerStats.skalaHarmoni = globalInventory.skalaHarmoni || 0;
+            playerStats.taliArus = globalInventory.taliArus || 0;
+            playerStats.jantungMaindra = globalInventory.jantungMaindra || 0;
+        }
+
+        function saveData() {
+            // Sinkronkan balik material yang berkurang ke global inventory
+            globalInventory.karangBiru = playerStats.karangBiru;
+            globalInventory.mutiaraRetak = playerStats.mutiaraRetak;
+            globalInventory.pasirPalung = playerStats.pasirPalung;
+            globalInventory.tetesanEmbun = playerStats.tetesanEmbun;
+            globalInventory.getahDamai = playerStats.getahDamai;
+            globalInventory.refleksBening = playerStats.refleksBening;
+            globalInventory.skalaHarmoni = playerStats.skalaHarmoni;
+            globalInventory.taliArus = playerStats.taliArus;
+            globalInventory.jantungMaindra = playerStats.jantungMaindra;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+
+            // Simpan state lokal (senjata, eliksir)
+            localStorage.setItem('maindraVillageSave', JSON.stringify(playerStats));
+        }
+
+        function setReqStyle(elId, hasEnough) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (hasEnough) {
+                el.classList.remove('red'); el.classList.add('green');
+            } else {
+                el.classList.remove('green'); el.classList.add('red');
+            }
+        }
+
+        function updateUI() {
+            // Update Top Bar
+            document.getElementById('inv-karang').innerText = playerStats.karangBiru || 0;
+            document.getElementById('inv-pasir').innerText = playerStats.pasirPalung || 0;
+            document.getElementById('inv-embun').innerText = playerStats.tetesanEmbun || 0;
+            document.getElementById('inv-getah').innerText = playerStats.getahDamai || 0;
+            document.getElementById('inv-refleks').innerText = playerStats.refleksBening || 0;
+            document.getElementById('inv-tali').innerText = playerStats.taliArus || 0;
+            document.getElementById('inv-core').innerText = playerStats.jantungMaindra || 0;
+
+            // Update Status Panel
+            document.getElementById('stat-weapon').innerText = playerStats.weapon || 'Kosong';
+            document.getElementById('stat-atk').innerText = `+${playerStats.weaponDamage || 0}`;
+            document.getElementById('stat-potion').innerText = `${playerStats.eliksirBening || 0}x`;
+
+            // 1. Potion Requirements
+            let canPotion = (playerStats.tetesanEmbun || 0) >= COST.potion.embun && (playerStats.karangBiru || 0) >= COST.potion.karang;
+            setReqStyle('req-potion-1', (playerStats.tetesanEmbun || 0) >= COST.potion.embun);
+            setReqStyle('req-potion-2', (playerStats.karangBiru || 0) >= COST.potion.karang);
+            document.getElementById('btn-potion').disabled = !canPotion;
+
+            // 2. Basic Weapon Requirements
+            let canBasic = (playerStats.karangBiru || 0) >= COST.basicWpn.karang && (playerStats.pasirPalung || 0) >= COST.basicWpn.pasir;
+            setReqStyle('req-basic-1', (playerStats.karangBiru || 0) >= COST.basicWpn.karang);
+            setReqStyle('req-basic-2', (playerStats.pasirPalung || 0) >= COST.basicWpn.pasir);
+            
+            const btnBasic = document.getElementById('btn-basic');
+            if (playerStats.weapon === 'Trisula Karang' || playerStats.weapon === 'Pusaka Arus Mahardika') {
+                btnBasic.innerText = "TELAH DIMILIKI/DITINGKATKAN";
+                btnBasic.disabled = true;
+                document.getElementById('card-basic-weapon').classList.add('owned');
+            } else {
+                btnBasic.innerText = "BENTUK PUSAKA";
+                btnBasic.disabled = !canBasic;
+                document.getElementById('card-basic-weapon').classList.remove('owned');
+            }
+
+            // 3. Special Item Requirements
+            let canCore = (playerStats.getahDamai || 0) >= COST.special.getah && (playerStats.refleksBening || 0) >= COST.special.refleks && (playerStats.taliArus || 0) >= COST.special.tali;
+            setReqStyle('req-core-1', (playerStats.getahDamai || 0) >= COST.special.getah);
+            setReqStyle('req-core-2', (playerStats.refleksBening || 0) >= COST.special.refleks);
+            setReqStyle('req-core-3', (playerStats.taliArus || 0) >= COST.special.tali);
+            document.getElementById('btn-core').disabled = !canCore;
+
+            // 4. Legendary Weapon Requirements
+            let canLeg = playerStats.weapon === COST.legendary.reqWeapon && (playerStats.jantungMaindra || 0) >= COST.legendary.core;
+            setReqStyle('req-leg-1', playerStats.weapon === COST.legendary.reqWeapon || playerStats.weapon === 'Pusaka Arus Mahardika');
+            setReqStyle('req-leg-2', (playerStats.jantungMaindra || 0) >= COST.legendary.core);
+            
+            const btnLeg = document.getElementById('btn-legendary');
+            if (playerStats.weapon === 'Pusaka Arus Mahardika') {
+                btnLeg.innerText = "LEGENDA TERBANGKITKAN";
+                btnLeg.disabled = true;
+                document.getElementById('card-legendary').classList.add('owned');
+                // Tampilkan Menu Upgrade
+                document.getElementById('card-upgrade').style.display = 'flex';
+            } else {
+                btnLeg.innerText = "BANGKITKAN LEGENDA";
+                btnLeg.disabled = !canLeg;
+                document.getElementById('card-legendary').classList.remove('owned');
+                document.getElementById('card-upgrade').style.display = 'none';
+            }
+
+            // 5. Upgrade Legendary Requirements
+            if (playerStats.weapon === 'Pusaka Arus Mahardika') {
+                let canUpgrade = (playerStats.pasirPalung || 0) >= COST.upgrade.pasir && (playerStats.skalaHarmoni || 0) >= COST.upgrade.skala;
+                setReqStyle('req-upg-1', (playerStats.pasirPalung || 0) >= COST.upgrade.pasir);
+                setReqStyle('req-upg-2', (playerStats.skalaHarmoni || 0) >= COST.upgrade.skala);
+                document.getElementById('btn-upgrade').disabled = !canUpgrade;
+            }
+        }
+
+        // --- ACTION CRAFTING FUNCTIONS ---
+
+        function craftPotion() {
+            if (playerStats.tetesanEmbun >= COST.potion.embun && playerStats.karangBiru >= COST.potion.karang) {
+                playerStats.tetesanEmbun -= COST.potion.embun;
+                playerStats.karangBiru -= COST.potion.karang;
+                if(!playerStats.eliksirBening) playerStats.eliksirBening = 0;
+                playerStats.eliksirBening += 1;
+                
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = "Eliksir Bening telah siap. Gunakan saat flow-mu terganggu oleh arus liar di luar sana!";
+            }
+        }
+
+        function craftBasicWeapon() {
+            if (playerStats.karangBiru >= COST.basicWpn.karang && playerStats.pasirPalung >= COST.basicWpn.pasir) {
+                playerStats.karangBiru -= COST.basicWpn.karang;
+                playerStats.pasirPalung -= COST.basicWpn.pasir;
+                playerStats.weapon = 'Trisula Karang';
+                playerStats.weaponDamage = 30;
+                
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--maindra-glow);'>TRISULA TERCIPTA!</span><br>Senjata dasar ini cukup fleksibel untuk membantumu bertahan di perairan yang belum dipetakan.";
+            }
+        }
+
+        function craftHeartcore() {
+            if (playerStats.getahDamai >= COST.special.getah && playerStats.refleksBening >= COST.special.refleks && playerStats.taliArus >= COST.special.tali) {
+                playerStats.getahDamai -= COST.special.getah;
+                playerStats.refleksBening -= COST.special.refleks;
+                playerStats.taliArus -= COST.special.tali;
+                if(!playerStats.jantungMaindra) playerStats.jantungMaindra = 0;
+                playerStats.jantungMaindra += 1;
+                
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--maindra-glow);'>SINKRONISASI MURNI!</span><br>Kau berhasil menyatukan kedamaian menjadi Jantung Ma'indra. Syarat utama senjata legenda telah terpenuhi!";
+            }
+        }
+
+        function craftLegendary() {
+            if (playerStats.weapon === COST.legendary.reqWeapon && playerStats.jantungMaindra >= COST.legendary.core) {
+                playerStats.jantungMaindra -= COST.legendary.core;
+                playerStats.weapon = 'Pusaka Arus Mahardika';
+                playerStats.weaponDamage = 100;
+                
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--accent-gold); font-size:18px;'>LEGENDA LAHIR!</span><br>Luar biasa, Bos! Pusaka Arus Mahardika merespon insting murnimu. Kini alirannya tak terhentikan!";
+            }
+        }
+
+        function upgradeLegendary() {
+            if (playerStats.pasirPalung >= COST.upgrade.pasir && playerStats.skalaHarmoni >= COST.upgrade.skala) {
+                playerStats.pasirPalung -= COST.upgrade.pasir;
+                playerStats.skalaHarmoni -= COST.upgrade.skala;
+                playerStats.weaponDamage += 15;
+                
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = `<span style='color:var(--legendary);'>PUSAKA DIASAH!</span><br>Senjatamu menyerap harmoni baru. Total Damage sekarang menjadi <b style='color:var(--success)'>+${playerStats.weaponDamage}</b>!`;
+            }
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function kembaliKeMap() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => {
+                window.location.href = 'pemukiman.html'; 
+            }, 800);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Desa Ma'indra - Pusat Arus Kedamaian</title>
+    <style>
+        /* === CSS: VARIABEL TEMA MA'INDRA (AIR/INSTING) === */
+        :root {
+            --maindra-bg: #020617; --panel-bg: rgba(2, 12, 27, 0.85);
+            --water-main: #0ea5e9; --water-light: #38bdf8; --water-deep: #0369a1;
+            --text-cool: #e0f2fe; --glass-border: rgba(14, 165, 233, 0.4);
+            --danger: #be123c; --success: #10b981; --rare-cyan: #06b6d4;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #0c4a6e 0%, var(--maindra-bg) 100%);
+            color: var(--text-cool); overflow: hidden; 
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--water-main); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(14, 165, 233, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--water-main);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--success), #4ade80); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--water-main); color: var(--water-main);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--water-main); color: #000; box-shadow: 0 0 15px var(--water-main); }
+
+        /* Container Desktop Sentris */
+        #game-wrapper {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+
+        /* Animasi Gelembung Latar Belakang */
+        .ambient-bubbles { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .bubble {
+            position: absolute; bottom: -20px; background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.6), rgba(6, 182, 212, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%;
+            animation: float-up linear infinite;
+        }
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translateY(-110vh) scale(1.5); opacity: 0; }
+        }
+
+        /* === CSS: SCENE MANAGER === */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* === GLOBAL BTN === */
+        .btn-action { background: linear-gradient(135deg, var(--water-main), var(--water-deep)); color: #fff; border: 1px solid var(--water-light); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(14, 165, 233, 0.4); font-size: 12px; white-space: nowrap;}
+        .btn-action:hover { background: linear-gradient(135deg, var(--water-light), var(--water-main)); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(56, 189, 248, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #082f49; border-color: #0c4a6e; cursor: not-allowed; box-shadow: none; transform: none; color: #7dd3fc;}
+
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--water-light); border: 2px solid var(--water-light); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--water-light); color: #000; }
+
+        /* === KOTAK UTAMA HUB MA'INDRA === */
+        .hub-container { 
+            width: 90vw; max-width: 1200px; height: 85vh; 
+            background: var(--panel-bg); border: 2px solid var(--glass-border); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 30px rgba(14, 165, 233, 0.15); 
+            display: grid; grid-template-columns: 350px 1fr; backdrop-filter: blur(25px); overflow: hidden;
+        }
+        
+        /* PANEL KIRI: STATUS & INVENTORY */
+        .left-panel { background: rgba(0,0,0,0.4); padding: 20px; border-right: 2px solid var(--glass-border); display: flex; flex-direction: column; overflow-y: auto;}
+        
+        .left-panel::-webkit-scrollbar { width: 6px; }
+        .left-panel::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        .left-panel::-webkit-scrollbar-thumb { background: var(--water-main); border-radius: 10px; }
+        
+        .char-box { text-align: center; margin-bottom: 15px; background: rgba(14, 165, 233, 0.1); padding: 15px; border-radius: 15px; border: 1px dashed var(--water-main);}
+        .avatar { font-size: 45px; filter: drop-shadow(0 0 10px var(--water-main)); animation: hover-avatar 3s infinite alternate ease-in-out;}
+        @keyframes hover-avatar { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+        .hp-bar-bg { width: 100%; height: 12px; background: #082f49; border-radius: 10px; overflow: hidden; border: 1px solid #0c4a6e; margin-top: 5px;}
+        .hp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--water-main), var(--water-light)); transition: width 0.3s; }
+
+        .inv-title { font-size: 11px; font-weight: bold; margin: 20px 0 8px; color: var(--water-light); text-transform: uppercase; border-bottom: 1px dashed var(--glass-border); padding-bottom: 5px; letter-spacing: 1px;}
+        .inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;}
+        .inv-item { background: rgba(255,255,255,0.05); border: 1px solid #0c4a6e; border-radius: 8px; padding: 8px 4px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3);}
+        .inv-icon { font-size: 18px; margin-bottom: 4px; }
+        .inv-val { font-weight: bold; font-size: 12px; color: var(--water-light);}
+        .inv-label { font-size: 9px; color: #bae6fd; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        
+        .item-rare { border-color: var(--rare-cyan); box-shadow: inset 0 0 8px rgba(6, 182, 212, 0.15); }
+        .item-epic { border-color: var(--water-main); box-shadow: inset 0 0 8px rgba(14, 165, 233, 0.3); background: rgba(14, 165, 233, 0.1);}
+
+        /* PERLENGKAPAN BOX */
+        .equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; margin-bottom: 10px; }
+        .equip-box { background: rgba(0,0,0,0.6); border: 1px solid var(--water-light); border-radius: 10px; padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;}
+        .equip-header { font-size: 10px; color: var(--water-light); font-weight: bold; margin-bottom: 4px; text-transform: uppercase;}
+        .equip-content { font-size: 12px; color: var(--text-cool); font-weight: bold; display: flex; align-items: center; gap: 5px;}
+
+        /* PANEL KANAN: ELDER & QUEST */
+        .right-panel { padding: 20px 35px; display: flex; flex-direction: column; gap: 15px;}
+        
+        .elder-section { display: flex; gap: 20px; align-items: flex-start; position: relative;}
+        .btn-intro-replay { position: absolute; top: -10px; left: 10px; background: var(--water-main); color: #fff; font-size: 10px; font-weight: bold; padding: 4px 10px; border-radius: 10px; border: none; cursor: pointer; transition: 0.2s;}
+        
+        .elder-avatar { font-size: 60px; background: rgba(0,0,0,0.6); min-width: 90px; height: 90px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--water-main); box-shadow: 0 0 20px rgba(14, 165, 233, 0.3); margin-top: 15px;}
+        .dialog-box { background: rgba(0,0,0,0.6); color: #bae6fd; padding: 15px 20px; border-radius: 15px; border-left: 4px solid var(--water-main); flex: 1; font-size: 14px; line-height: 1.6; min-height: 80px; font-style: italic; margin-top: 15px;}
+
+        .quest-section { display: flex; flex-direction: column; flex: 1; }
+        .hub-title { font-size: 18px; font-weight: bold; color: var(--water-light); border-bottom: 1px dashed var(--glass-border); padding-bottom: 8px; margin: 0 0 10px 0; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; letter-spacing: 2px;}
+        .day-counter { font-size: 14px; color: #7dd3fc; font-weight: bold; letter-spacing: 1px; }
+
+        .checklist { display: flex; flex-direction: column; gap: 10px; margin-top: 5px; flex: 1; overflow-y: auto;}
+        .check-item { background: rgba(0,0,0,0.5); border: 1px solid #0c4a6e; padding: 12px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 13px; transition: 0.3s;}
+        .check-item.done { background: rgba(16, 185, 129, 0.15); border-color: var(--success); color: var(--success); }
+
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;}
+
+        /* --- QUEST BOARD SUB-NPC --- */
+        .quest-container { width: 90%; max-width: 900px; height: 80%; background: rgba(2, 12, 27, 0.95); border: 2px solid var(--glass-border); border-radius: 20px; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.9); display: flex; overflow: hidden;}
+        .npc-panel { flex: 1; border-right: 2px dashed var(--glass-border); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.5); text-align: center; justify-content: center;}
+        .npc-avatar-board { font-size: 80px; margin-bottom: 15px; background: rgba(0,0,0,0.6); width: 120px; height: 120px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--water-light); box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);}
+        .npc-chat-board { background: rgba(0,0,0,0.7); color: #bae6fd; padding: 15px; border-radius: 10px; font-size: 14px; line-height: 1.5; border-left: 4px solid var(--water-light); margin-bottom: 20px; font-style: italic;}
+        .board-quest-panel { flex: 1.5; padding: 25px; overflow-y: auto; background: rgba(0,0,0,0.3); }
+        .board-quest-panel::-webkit-scrollbar { display: none; }
+        
+        .quest-card { background: rgba(0,0,0,0.6); border: 1px solid #0c4a6e; border-left: 4px solid #0c4a6e; padding: 15px; margin-bottom: 15px; border-radius: 10px; transition: 0.3s;}
+        .quest-card.active { border-left-color: var(--water-light); background: rgba(56, 189, 248, 0.05); box-shadow: 0 0 15px rgba(56, 189, 248, 0.2); }
+        .quest-card.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .q-title { font-size: 15px; font-weight: bold; margin: 0 0 8px 0; color: var(--water-light); text-transform: uppercase;}
+        .q-desc { font-size: 12px; color: #7dd3fc; margin-bottom: 12px; line-height: 1.4;}
+
+        /* --- MINI GAMES OVERLAYS --- */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(15px); }
+        .mg-board { background: #041424; padding: 30px; border-radius: 15px; border: 2px solid var(--water-main); box-shadow: 0 0 40px rgba(14, 165, 233, 0.3); text-align: center; width: 90%; max-width: 700px; position: relative;}
+        .mg-title { color: var(--water-light); font-size: 22px; text-transform: uppercase; margin-bottom: 8px; font-weight: 300; letter-spacing: 2px;}
+
+        /* MG 1: Tangkap Arus */
+        .falling-area { width: 100%; height: 250px; border: 2px dashed #0c4a6e; border-radius: 10px; position: relative; overflow: hidden; background: rgba(0,0,0,0.5); }
+        .catch-word { position: absolute; padding: 10px 20px; border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.2s; user-select: none; border: 1px solid transparent;}
+        .catch-word.good { background: rgba(16, 185, 129, 0.2); border-color: var(--success); color: var(--success); }
+        .catch-word.bad { background: rgba(225, 29, 72, 0.2); border-color: var(--danger); color: var(--danger); }
+
+        /* MG 2: Clear Noise */
+        .noise-container { display: flex; flex-wrap: wrap; gap: 15px; width: 100%; justify-content: center; min-height: 200px; align-items: center;}
+        .noise-bubble { width: 70px; height: 70px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 11px; font-weight: bold; cursor: pointer; text-align: center; background: radial-gradient(circle, #0c4a6e, #082f49); border: 2px solid #7dd3fc; transition: 0.3s; color: #fff;}
+        .noise-bubble.core { background: radial-gradient(circle, var(--water-light), var(--water-main)); border-color: #fff; color: #000;}
+        .noise-bubble:hover { transform: scale(1.1); }
+        .noise-bubble.cleared { opacity: 0; pointer-events: none; transform: scale(0); }
+
+        /* MG 3: Balance Bar */
+        .warmth-container { width: 40px; height: 250px; border: 2px solid #0c4a6e; border-radius: 20px; background: #000; position: relative; overflow: hidden; }
+        .warmth-fill { position: absolute; bottom: 0; width: 100%; height: 50%; background: linear-gradient(to top, var(--water-main), var(--success), var(--water-light)); transition: height 0.1s linear;}
+        .warmth-target { position: absolute; top: 40%; height: 20%; width: 100%; border-top: 2px dashed #fff; border-bottom: 2px dashed #fff; background: rgba(255,255,255,0.2); z-index: 2;}
+        .btn-tap { width: 120px; height: 120px; border-radius: 50%; background: rgba(14, 165, 233, 0.2); border: 4px solid var(--water-main); color: #fff; font-size: 18px; font-weight: bold; cursor: pointer; user-select: none;}
+        .btn-tap:active { background: var(--water-main); transform: scale(0.95); }
+        .flex-row-center { display: flex; align-items: center; gap: 60px; justify-content: center; margin: 30px 0;}
+
+        /* === LAYAR ISTIRAHAT & SAVE (KUBAH ARUS) === */
+        #hearth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.98); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 1s; backdrop-filter: blur(10px); }
+        .hearth-core { font-size: 90px; animation: breathe-water 3s infinite alternate ease-in-out; filter: drop-shadow(0 0 40px var(--water-main)); }
+        @keyframes breathe-water { 0% { transform: scale(0.9); filter: drop-shadow(0 0 20px var(--water-deep)); } 100% { transform: scale(1.1); filter: drop-shadow(0 0 60px var(--water-light)); } }
+        .hearth-text { color: var(--water-light); font-style: italic; letter-spacing: 4px; margin-top: 30px; font-size: 16px; font-weight: bold; text-shadow: 0 0 10px var(--water-main); }
+
+        /* TOAST */
+        .toast { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); background: rgba(2, 12, 27, 0.95); color: var(--water-light); padding: 12px 25px; border-radius: 30px; font-weight: bold; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; box-shadow: 0 5px 15px rgba(0,0,0,0.8); text-transform: uppercase; white-space: nowrap; border: 1px solid var(--water-light);}
+        .toast.show { opacity: 1; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #020617; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePeta()">[ ← PETA UTAMA ]</button>
+
+    <div id="game-wrapper">
+        <div class="ambient-bubbles" id="bubble-container"></div>
+
+        <div id="hearth-screen">
+            <div class="hearth-core">🌀</div>
+            <div class="hearth-text" id="hearth-msg">M E N Y A T U   D E N G A N   A I R . . .</div>
+        </div>
+
+        <div class="toast" id="sys-toast">Pesan Sistem...</div>
+
+        <div id="scene-hub" class="scene scene-active">
+            <div class="hub-container">
+                
+                <div class="left-panel">
+                    <div class="char-box">
+                        <div class="avatar">🌊</div>
+                        <h3 style="margin: 5px 0; color: var(--water-light); font-size: 16px; font-weight: bold; letter-spacing: 2px;">BOS CC</h3>
+                        <div style="font-size: 11px; color: #7dd3fc; font-weight: bold; margin-bottom: 5px;">ENERGI FLOW (INSTING): <span id="val-hp" style="color: #fff;">150</span> / <span id="val-maxhp">150</span></div>
+                        <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-bar"></div></div>
+                    </div>
+
+                    <div class="equip-grid">
+                        <div class="equip-box">
+                            <div class="equip-header">SENJATA</div>
+                            <div class="equip-content"><span id="weap-icon" style="font-size: 16px;">🔱</span> <span id="val-weapon" style="font-size:10px;">Kosong</span></div>
+                        </div>
+                        <div class="equip-box" style="border-color: var(--success);">
+                            <div class="equip-header" style="color: var(--success);">RELIK ARUS</div>
+                            <div class="equip-content"><span style="font-size: 16px;">🦪</span> <span id="val-potion-equip" style="font-size:10px;">Tidak Ada</span></div>
+                        </div>
+                    </div>
+
+                    <div id="cat-ardhaqal" class="inv-category" style="display:none;">
+                        <div class="inv-title">Material Ardhaqal</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">🪨</div><div class="inv-val" id="val-pasirBesi">0</div><div class="inv-label">Pasir Besi</div></div>
+                            <div class="inv-item"><div class="inv-icon">🌿</div><div class="inv-val" id="val-kelpBiru">0</div><div class="inv-label">Kelp Biru</div></div>
+                            <div class="inv-item"><div class="inv-icon">🍃</div><div class="inv-val" id="val-seratDaunSuci">0</div><div class="inv-label">Daun Suci</div></div>
+                            <div class="inv-item"><div class="inv-icon">🔪</div><div class="inv-val" id="val-obsidianTajam">0</div><div class="inv-label">Obsidian</div></div>
+                        </div>
+                    </div>
+                    
+                    <div id="cat-maindra">
+                        <div class="inv-title" style="color: #fff;">Material Ma'indra (Biasa)</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">🪸</div><div class="inv-val" id="val-karangBiru">0</div><div class="inv-label">Karang Biru</div></div>
+                            <div class="inv-item"><div class="inv-icon">🐚</div><div class="inv-val" id="val-mutiaraRetak">0</div><div class="inv-label">Mutiara Retak</div></div>
+                            <div class="inv-item"><div class="inv-icon">⏳</div><div class="inv-val" id="val-pasirPalung">0</div><div class="inv-label">Pasir Palung</div></div>
+                            <div class="inv-item"><div class="inv-icon">💧</div><div class="inv-val" id="val-tetesanEmbun">0</div><div class="inv-label">Tetes Embun</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="elder-section">
+                        <button class="btn-intro-replay" onclick="ulangiIntro()">🔄 INTRO</button>
+                        <div class="elder-avatar">🧜‍♂️</div>
+                        <div class="dialog-box" id="elder-dialog"></div>
+                    </div>
+
+                    <button class="btn-action" id="btn-quest-npc" style="background: var(--water-light); color: #000; font-size: 14px; padding: 15px;" onclick="bukaQuestBoard()">✨ TEMUI MORA (MISI HARMONI)</button>
+                    <button class="btn-action" id="btn-patroli" style="background: var(--danger); font-size: 14px; padding: 15px; display: none;" onclick="patroliAcak()">🎲 BERENANG BEBAS (3 TERSISA)</button>
+                    <button class="btn-action" id="btn-eval" style="background: transparent; color: var(--rare-cyan); border: 2px solid var(--rare-cyan); font-size: 14px; padding: 15px; display: none;" onclick="evaluasiSesepuh()">MINTA PETUNJUK PAXORION LUME</button>
+
+                    <div class="quest-section">
+                        <div class="hub-title"><span>Catatan Arus</span> <span class="day-counter" id="day-display">SIKLUS 1</span></div>
+                        
+                        <div class="checklist">
+                            <div class="check-item" id="chk-koral"><span>🪸 Taman Koral Peka</span><span id="icon-koral">❌</span></div>
+                            <div class="check-item" id="chk-kelp"><span>🌿 Hutan Kelp Adaptasi</span><span id="icon-kelp">❌</span></div>
+                            <div class="check-item" id="chk-palung" style="opacity: 0.5;"><span>👁️ Palung Memori Purba</span><span id="icon-palung">🔒</span></div>
+                        </div>
+
+                        <div class="action-row">
+                            <button class="btn-action" style="background: var(--water-light); color: #000;" onclick="istirahat()">🌀 Kubah Rehat (-10 Karang)</button>
+                            <button class="btn-action" style="background: transparent; color: var(--water-light); border: 1px solid var(--water-light);" onclick="keBengkel()">🔱 Bengkel Pusaka</button>
+                            <button class="btn-action" style="background: transparent; color: #cbd5e1; border: 1px solid #0c4a6e;" onclick="simpanProgres()">💾 Simpan Instan</button>
+                            <button class="btn-map" onclick="kembaliKePeta()">🗺️ Peta Utama</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-quest-board" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar-board">🧜‍♀️</div>
+                    <div style="font-size: 24px; font-weight: bold; color: var(--water-light); margin-bottom: 10px; letter-spacing: 2px;">MORA</div>
+                    <div class="npc-chat-board">
+                        "Arus menjadi kacau karena penghuni lupa cara 'mengalir'. Bantu aku menyelesaikan 3 Misi Harmoni ini agar kedamaian kembali ke Ma'indra!"
+                    </div>
+                    <button class="btn-map" style="margin-top: auto;" onclick="kembaliKeHub()">⬅ KEMBALI KE PUSAT ARUS</button>
+                </div>
+                <div class="board-quest-panel">
+                    <h2 style="margin-top:0; color: var(--water-light); border-bottom: 2px dashed #0c4a6e; padding-bottom: 10px; font-size: 16px; letter-spacing: 1px;">MISI PEMULIHAN HARMONI</h2>
+
+                    <div class="quest-card active" id="card-q1">
+                        <div class="q-title">1. Menjaga Keseimbangan</div>
+                        <p class="q-desc">Tangkap gelembung berisi energi kedamaian & flow. Hindari konflik dan perdebatan kaku!</p>
+                        <button class="btn-action" id="btn-q1" onclick="bukaPuzzle(1)">[ MULAI MENGALIR ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q2">
+                        <div class="q-title">2. Harmoni Kolektif</div>
+                        <p class="q-desc">Pikiran yang terlalu rumit menciptakan kekacauan. Bersihkan gangguan logika hingga tersisa harmoni murni.</p>
+                        <button class="btn-action" id="btn-q2" onclick="bukaPuzzle(2)">[ BERSIHKAN KEKACAUAN ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q3">
+                        <div class="q-title">3. Menenangkan Gelombang</div>
+                        <p class="q-desc">Berada di tengah arus (Flow state) butuh refleks, bukan rencana. Jaga posisimu di zona tenang!</p>
+                        <button class="btn-action" id="btn-q3" onclick="bukaPuzzle(3)">[ UJI REFLEKS ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">Misi 1: Menjaga Keseimbangan</div>
+                <p style="color: #7dd3fc; font-size: 14px; font-weight: bold;">Tangkap 5 kata Flow/Damai (Hijau). Hindari Konflik/Kaku (Merah)!</p>
+                <div class="falling-area" id="mg1-area"></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px;">
+                    <div id="res-1" style="font-size: 16px; font-weight:bold; color:var(--water-light);">Skor: 0/5</div>
+                    <button class="btn-action" style="width:auto; padding: 10px 30px;" id="btn-start-1" onclick="startMG1()">Mulai Menyelam</button>
+                </div>
+                <button class="btn-map" style="width: 250px; margin: 25px auto 0;" onclick="tutupPuzzle(1)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--water-light);">
+                <div class="mg-title" style="color: var(--water-light);">Misi 2: Harmoni Kolektif</div>
+                <p style="color: #7dd3fc; font-size: 14px; font-weight: bold;">Klik semua Distraksi Kekacauan (Gelap) hingga tersisa Harmoni Murni.</p>
+                <div class="noise-container" id="mg2-area"></div>
+                <div id="res-2" style="font-size: 16px; font-weight:bold; color:var(--success); margin-top:15px;"></div>
+                <button class="btn-action" style="width:250px; margin: 20px auto; padding: 12px;" id="btn-start-2" onclick="startMG2()">Mulai Membersihkan</button>
+                <button class="btn-map" style="width: 250px; margin: 0 auto; border-color: var(--water-light);" onclick="tutupPuzzle(2)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--rare-cyan);">
+                <div class="mg-title" style="color: var(--rare-cyan);">Misi 3: Menenangkan Gelombang</div>
+                <p style="color: #7dd3fc; font-size: 14px; font-weight: bold;">Ketuk untuk berenang melawan gravitasi arus gelombang. Jaga di zona aman (5 detik).</p>
+                <div class="flex-row-center">
+                    <div class="warmth-container"><div class="warmth-target"></div><div class="warmth-fill" id="mg3-fill"></div></div>
+                    <button class="btn-tap" id="btn-tap" onmousedown="tapMG3()" ontouchstart="tapMG3()">BERENANG!</button>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px;">
+                    <div id="res-3" style="font-size: 16px; font-weight:bold; color:#fff;">0.0s / 5.0s</div>
+                    <button class="btn-action" style="width:auto; padding: 10px 30px;" id="btn-start-3" onclick="startMG3()">Mulai Mengalir</button>
+                </div>
+                <button class="btn-map" style="width: 250px; margin: 25px auto 0; border-color: var(--rare-cyan);" onclick="tutupPuzzle(3)">BATAL</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        // Ambil data inventory dari Global (hasil Koral dll)
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. STATE MANAGEMENT (GABUNGAN LOKAL & GLOBAL) ---
+        let playerStats = { 
+            day: 1, hp: 150, maxHp: 150, patrolsToday: 0,
+            
+            // Data spesifik Pemukiman
+            getahDamai: 0, refleksBening: 0, skalaHarmoni: 0, taliArus: 0, jantungMaindra: 0,
+            weapon: 'Tangan Kosong', potion: 'Tidak Ada',
+            
+            // Quest State Pemukiman
+            maindraQuestStep: 1, koralCleared: false, kelpCleared: false, palungCleared: false,
+            q1Solved: false, q2Solved: false, q3Solved: false
+        };
+
+        const TEKS_INTRO = "Arus yang tenang membawamu kemari. Penduduk Ma'indra sedang kehilangan ritme 'Flow' mereka. Bantu Mora mengembalikan harmoni sebelum kau berenang lebih jauh.";
+        const TEKS_RETURNING = "Arusmu kembali seimbang, Bos. Papan eksplorasi siap membawamu ke wilayah yang belum dipetakan. Tetap luwes dan jangan melawan arus.";
+        const TEKS_REST = "Energi Flow-mu mengering hari ini. Beristirahatlah di <strong>Kubah Arus (-10 Karang Biru)</strong> untuk memulihkan refleks, atau tekan <strong>Simpan</strong> untuk menjeda waktu.";
+
+        function loadData() {
+            const savedData = localStorage.getItem('maindraVillageSave');
+            if(savedData) {
+                playerStats = { ...playerStats, ...JSON.parse(savedData) };
+            }
+            updateUI();
+            
+            if(playerStats.maindraQuestStep < 2) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_INTRO;
+            } else {
+                setPemukimanSelesai();
+            }
+            checkGlobalAnomalies();
+        }
+
+        function saveData() { 
+            // Simpan state lokal pemukiman
+            localStorage.setItem('maindraVillageSave', JSON.stringify(playerStats)); 
+            // Sinkronkan data inventory ke Global
+            globalInventory.karangBiru = playerStats.karangBiru || 0;
+            globalInventory.mutiaraRetak = playerStats.mutiaraRetak || 0;
+            globalInventory.pasirPalung = playerStats.pasirPalung || 0;
+            globalInventory.tetesanEmbun = playerStats.tetesanEmbun || 0;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+        
+        function simpanProgres() { 
+            saveData(); 
+            const screen = document.getElementById('hearth-screen');
+            document.getElementById('hearth-msg').innerText = "M E N Y I M P A N   A R U S   M E M O R I . . .";
+            screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+            
+            setTimeout(() => { 
+                screen.style.opacity = '0'; screen.style.pointerEvents = 'none'; 
+                showToast("Memori Arus Tersimpan!"); 
+            }, 1500);
+        }
+        
+        function keBengkel() { saveData(); window.location.href = 'bengkel.html'; }
+        
+        function kembaliKePeta() { 
+            saveData(); 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = '../index.html'; }, 800); // Balik ke Dashboard Samdhi
+        }
+
+        function updateUI() {
+            document.getElementById('day-display').innerText = `SIKLUS ${playerStats.day}`;
+            
+            if(playerStats.koralCleared) { document.getElementById('chk-koral').classList.add('done'); document.getElementById('icon-koral').innerText = '✅'; }
+            if(playerStats.kelpCleared) { document.getElementById('chk-kelp').classList.add('done'); document.getElementById('icon-kelp').innerText = '✅'; }
+            if(playerStats.palungCleared) { document.getElementById('chk-palung').classList.add('done'); document.getElementById('icon-palung').innerText = '✅'; document.getElementById('chk-palung').style.opacity = '1'; }
+            else if (playerStats.koralCleared && playerStats.kelpCleared) { document.getElementById('chk-palung').style.opacity = '1'; document.getElementById('icon-palung').innerText = '❌'; }
+
+            document.getElementById('val-hp').innerText = playerStats.hp;
+            document.getElementById('val-maxhp').innerText = playerStats.maxHp;
+            let hpPercent = (playerStats.hp / playerStats.maxHp) * 100;
+            document.getElementById('hp-bar').style.width = `${hpPercent}%`;
+
+            // Gabungkan Inventory Global & Lokal untuk ditampilkan
+            let allInv = { ...globalInventory, ...playerStats };
+
+            // Map semua value ID
+            const allInvKeys = ['pasirBesi','kelpBiru','seratDaunSuci','obsidianTajam','cloudBerry','windBamboo','sporaPendar','embunIlusi','daunGugur', 'kayuHangat', 'karangBiru', 'mutiaraRetak', 'pasirPalung', 'tetesanEmbun', 'getahDamai', 'refleksBening', 'skalaHarmoni', 'taliArus', 'jantungMaindra'];
+            allInvKeys.forEach(k => { 
+                if(document.getElementById(`val-${k}`)) {
+                    document.getElementById(`val-${k}`).innerText = allInv[k] || 0; 
+                }
+            });
+
+            // Cek kategori (Ardhaqal) visibility
+            let sumArdhaqal = (allInv.pasirBesi||0) + (allInv.kelpBiru||0) + (allInv.seratDaunSuci||0) + (allInv.obsidianTajam||0);
+            if(sumArdhaqal > 0) document.getElementById('cat-ardhaqal').style.display = 'block';
+
+            document.getElementById('val-weapon').innerText = playerStats.weapon || 'Kosong';
+            document.getElementById('val-potion-equip').innerText = playerStats.potion || 'Tidak Ada';
+
+            if(playerStats.q1Solved) { document.getElementById('btn-q1').innerText = "✅ SELESAI"; document.getElementById('btn-q1').disabled = true; }
+            if(playerStats.q2Solved) { document.getElementById('btn-q2').innerText = "✅ SELESAI"; document.getElementById('btn-q2').disabled = true; }
+            if(playerStats.q3Solved) { document.getElementById('btn-q3').innerText = "✅ SELESAI"; document.getElementById('btn-q3').disabled = true; }
+        }
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function bukaQuestBoard() { switchScene('scene-hub', 'scene-quest-board'); }
+        function kembaliKeHub() { switchScene('scene-quest-board', 'scene-hub'); }
+        function ulangiIntro() { document.getElementById('elder-dialog').innerHTML = TEKS_INTRO; showToast("Memutar ulang memori..."); }
+
+        function setPemukimanSelesai() {
+            document.getElementById('btn-quest-npc').style.display = 'none';
+            document.getElementById('btn-patroli').style.display = 'block'; 
+            document.getElementById('btn-eval').style.display = 'block';
+
+            if (playerStats.patrolsToday >= 3) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_REST;
+                document.getElementById('btn-patroli').disabled = true;
+                document.getElementById('btn-patroli').innerText = "💤 BATAS EKSPLORASI (ISTIRAHAT)";
+            } else {
+                document.getElementById('elder-dialog').innerHTML = TEKS_RETURNING;
+                document.getElementById('btn-patroli').disabled = false;
+                document.getElementById('btn-patroli').innerText = `🎲 BERENANG BEBAS (${3 - playerStats.patrolsToday} TERSISA)`;
+            }
+        }
+
+        function patroliAcak() {
+            if (playerStats.patrolsToday >= 3) return;
+            playerStats.patrolsToday += 1; saveData();
+            
+            let roll = Math.random();
+            if (roll < 0.33) { showToast("Menuju Taman Koral Peka!"); setTimeout(()=>window.location.href='koral.html', 1000); } 
+            else if (roll < 0.66) { showToast("Menuju Hutan Kelp!"); setTimeout(()=>window.location.href='kelp.html', 1000); } 
+            else { showToast("ANOMALI! Terseret arus deras Palung!"); setTimeout(()=>window.location.href='palung.html', 1000); }
+        }
+
+        function istirahat() {
+            if (playerStats.hp >= playerStats.maxHp && playerStats.patrolsToday === 0) { showToast("Energi penuh & belum beraktivitas!"); return; }
+            if (playerStats.karangBiru >= 10) {
+                const screen = document.getElementById('hearth-screen');
+                document.getElementById('hearth-msg').innerText = "M E M U L I H K A N   R E F L E K S . . .";
+                screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+                
+                playerStats.karangBiru -= 10; playerStats.hp = playerStats.maxHp;
+
+                setTimeout(() => {
+                    playerStats.day += 1; playerStats.patrolsToday = 0; saveData(); updateUI();
+                    if(playerStats.maindraQuestStep >= 2) {
+                        setPemukimanSelesai();
+                        document.getElementById('elder-dialog').innerHTML = "Arus membawamu ke hari yang baru. Papan eksplorasi siap.";
+                    }
+                }, 1500);
+                setTimeout(() => { screen.style.opacity = '0'; screen.style.pointerEvents = 'none'; showToast("Energi Flow pulih & Eksplorasi di-reset!"); }, 3500);
+            } else { showToast("Karang Biru tidak cukup! (Butuh 10)"); }
+        }
+
+        function evaluasiSesepuh() {
+            const dialog = document.getElementById('elder-dialog');
+            const btn = document.getElementById('btn-eval');
+
+            if (playerStats.palungCleared) {
+                dialog.innerHTML = "Luar biasa... Kau berhasil melewati Palung Memori Purba. Rahasia terdalam instingmu telah terbuka.";
+                btn.innerText = "FINAL BOSS DIBUKA"; btn.disabled = true; return;
+            }
+            if (playerStats.koralCleared && playerStats.kelpCleared && !playerStats.palungCleared) {
+                dialog.innerHTML = "Keluwesan dan kepekaanmu sudah teruji. Arus menuju Palung Memori Purba telah terbuka. Hadapi insting primitifmu.";
+                if(playerStats.maindraQuestStep < 3) playerStats.maindraQuestStep = 3; saveData(); btn.innerText = "PALUNG DIBUKA"; btn.disabled = true; updateUI(); return;
+            }
+            dialog.innerHTML = "Masih terlalu kaku. Jelajahi Taman Koral Peka dan lewati Hutan Kelp Adaptasi sebelum kau bisa menyelam ke Palung.";
+        }
+
+        // ==========================================
+        // MINI GAMES MORA
+        // ==========================================
+        function bukaPuzzle(num) { 
+            if(num === 1 && !playerStats.q1Solved) { document.getElementById('card-q1').classList.remove('active'); document.getElementById('btn-start-1').style.display="block"; document.getElementById('res-1').innerText="Skor: 0/5";}
+            if(num === 2 && !playerStats.q2Solved) { document.getElementById('card-q2').classList.remove('active'); initMG2(); }
+            if(num === 3 && !playerStats.q3Solved) { document.getElementById('card-q3').classList.remove('active'); document.getElementById('btn-start-3').style.display="block"; document.getElementById('res-3').innerText="0.0s / 5.0s"; document.getElementById('mg3-fill').style.height="10%";}
+            switchScene('scene-quest-board', `scene-puzzle-${num}`); 
+        }
+        function tutupPuzzle(num) { 
+            clearInterval(mg1Int); clearInterval(mg3Int);
+            if(num===1) document.getElementById('mg1-area').innerHTML = "";
+            switchScene(`scene-puzzle-${num}`, 'scene-quest-board'); 
+        }
+
+        function checkGlobalAnomalies() {
+            if(playerStats.q1Solved) { document.getElementById('card-q2').classList.remove('locked'); document.getElementById('card-q2').classList.add('active'); }
+            if(playerStats.q2Solved) { document.getElementById('card-q3').classList.remove('locked'); document.getElementById('card-q3').classList.add('active'); }
+            if(playerStats.q1Solved && playerStats.q2Solved && playerStats.q3Solved) {
+                if(playerStats.maindraQuestStep < 2) {
+                    playerStats.maindraQuestStep = 2; saveData(); setPemukimanSelesai();
+                    alert("MORA: 'Terima kasih Bos! Aliran air kembali harmoni. Silakan melapor ke Paxorion Lume.'");
+                    switchScene('scene-quest-board', 'scene-hub');
+                }
+            }
+        }
+
+        // --- MG 1: Tangkap Arus (Flow) ---
+        let mg1Score = 0; let mg1Int;
+        function startMG1() {
+            mg1Score = 0; document.getElementById('res-1').innerText = "Skor: 0/5";
+            document.getElementById('btn-start-1').style.display = "none";
+            let area = document.getElementById('mg1-area'); area.innerHTML = "";
+            
+            mg1Int = setInterval(() => {
+                let isGood = Math.random() > 0.4;
+                let w = document.createElement('div');
+                w.className = `catch-word ${isGood ? 'good' : 'bad'}`;
+                w.innerText = isGood ? ["Damai","Flow","Spontan"][Math.floor(Math.random()*3)] : ["Kaku","Konflik","Rencana"][Math.floor(Math.random()*3)];
+                w.style.left = Math.random() * (area.offsetWidth - 100) + 'px';
+                w.style.top = '-40px';
+                w.onclick = () => {
+                    w.remove();
+                    if(isGood) { 
+                        mg1Score++; document.getElementById('res-1').innerText = `Skor: ${mg1Score}/5`;
+                        if(mg1Score >= 5) { 
+                            clearInterval(mg1Int); 
+                            playerStats.q1Solved = true; saveData(); updateUI(); showToast("MISI 1 SELESAI!");
+                            setTimeout(() => { tutupPuzzle(1); checkGlobalAnomalies(); }, 1500);
+                        }
+                    } else {
+                        mg1Score = Math.max(0, mg1Score-1); document.getElementById('res-1').innerText = `Skor: ${mg1Score}/5`; showToast("Sifat kaku menghambat arus!");
+                    }
+                };
+                area.appendChild(w);
+                
+                let dropInt = setInterval(() => {
+                    let top = parseInt(w.style.top); top += 3; w.style.top = top + 'px';
+                    if(top > 250) { clearInterval(dropInt); w.remove(); }
+                }, 30);
+            }, 800);
+        }
+
+        // --- MG 2: Clear Noise ---
+        function initMG2() {
+            let area = document.getElementById('mg2-area'); area.innerHTML = "";
+            document.getElementById('btn-start-2').style.display = "block";
+            document.getElementById('res-2').innerText = "";
+        }
+        function startMG2() {
+            document.getElementById('btn-start-2').style.display = "none";
+            let area = document.getElementById('mg2-area'); area.innerHTML = "";
+            let totalNoises = 8; let noiseCleared = 0;
+            
+            let core = document.createElement('div'); core.className = "noise-bubble core"; core.innerText = "Harmoni Murni";
+            core.onclick = () => { 
+                if(noiseCleared < totalNoises) showToast("Singkirkan kekacauan logika dulu!"); 
+                else { 
+                    document.getElementById('res-2').innerText = "Harmoni murni ditemukan!"; core.style.transform="scale(1.5)";
+                    playerStats.q2Solved = true; saveData(); updateUI(); showToast("MISI 2 SELESAI!");
+                    setTimeout(() => { tutupPuzzle(2); checkGlobalAnomalies(); }, 1500);
+                } 
+            };
+            area.appendChild(core);
+
+            for(let i=0; i<totalNoises; i++) {
+                let n = document.createElement('div'); n.className = "noise-bubble"; n.innerText = "Kekacauan";
+                n.onclick = () => { n.classList.add('cleared'); noiseCleared++; };
+                area.appendChild(n);
+            }
+            for (let i = area.children.length; i >= 0; i--) { area.appendChild(area.children[Math.random() * i | 0]); }
+        }
+
+        // --- MG 3: Balance Bar ---
+        let mg3Val = 10; let mg3Time = 0; let mg3Int; let isMg3Run = false;
+        function startMG3() {
+            isMg3Run = true; mg3Val = 10; mg3Time = 0;
+            document.getElementById('btn-start-3').style.display = "none";
+            document.getElementById('res-3').style.color = "#fff";
+            clearInterval(mg3Int);
+            mg3Int = setInterval(() => {
+                mg3Val -= 2.5; // Tenggelam
+                if(mg3Val < 0) mg3Val = 0; if(mg3Val > 100) mg3Val = 100;
+                document.getElementById('mg3-fill').style.height = mg3Val + '%';
+                
+                if(mg3Val >= 40 && mg3Val <= 60) {
+                    mg3Time += 0.1; document.getElementById('res-3').innerText = `${mg3Time.toFixed(1)}s / 5.0s`; document.getElementById('res-3').style.color = "var(--success)";
+                    if(mg3Time >= 5) {
+                        clearInterval(mg3Int); isMg3Run = false; document.getElementById('res-3').innerText = "Gelombang tenang sempurna!";
+                        playerStats.q3Solved = true; saveData(); updateUI(); showToast("MISI 3 SELESAI!");
+                        setTimeout(() => { tutupPuzzle(3); checkGlobalAnomalies(); }, 1500);
+                    }
+                } else {
+                    mg3Time = 0; document.getElementById('res-3').innerText = "Refleks tidak stabil!"; document.getElementById('res-3').style.color = "var(--danger)";
+                }
+            }, 100);
+        }
+        function tapMG3(e) { if(e) e.preventDefault(); if(isMg3Run) mg3Val += 12; } // Berenang naik
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>

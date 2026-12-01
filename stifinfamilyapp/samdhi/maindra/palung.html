@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ma'indra - Palung Memori Purba</title>
+    <style>
+        :root {
+            --abyss-dark: #000000; --abyss-mid: #020617;
+            --ruin-glow: #1e3a8a; --ruin-core: #3b82f6;
+            --text-main: #94a3b8; --panel-bg: rgba(2, 6, 23, 0.85);
+            --border-glow: rgba(30, 58, 138, 0.5);
+            --danger: #ef4444; --success: #10b981; --accent: #60a5fa;
+            --luxor-col: #818cf8; --occulon-col: #38bdf8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at bottom, var(--abyss-mid) 0%, var(--abyss-dark) 100%);
+            color: var(--text-main); min-height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(96, 165, 250, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--accent);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--danger), #f87171); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); color: var(--accent);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--accent); color: #000; box-shadow: 0 0 15px var(--accent); }
+
+        /* Ambient Marine Snow */
+        .ambient { position: absolute; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+        .marine-snow {
+            position: absolute; top: -10px; width: 3px; height: 3px;
+            background: rgba(255, 255, 255, 0.5); border-radius: 50%;
+            animation: snow-fall linear infinite; filter: blur(1px);
+        }
+        @keyframes snow-fall {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 0.5; }
+            100% { transform: translateY(110vh) translateX(-30px); opacity: 0; }
+        }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* BUTTONS */
+        .btn-action { background: linear-gradient(135deg, var(--ruin-glow), var(--ruin-core)); color: #fff; border: 1px solid #fff; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4); font-size: 13px;}
+        .btn-action:hover { filter: brightness(1.2); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(59, 130, 246, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #0f172a; border-color: #1e293b; cursor: not-allowed; box-shadow: none; transform: none; color: #475569;}
+        
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--accent); border: 2px solid var(--accent); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--accent); color: #000; }
+
+        /* KOTAK HUB UTAMA */
+        .hub-container { 
+            width: 90vw; max-width: 1100px; height: 80vh; 
+            background: var(--panel-bg); border: 2px solid var(--ruin-core); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 30px rgba(59, 130, 246, 0.2); 
+            display: grid; grid-template-columns: 1fr 1fr; backdrop-filter: blur(20px); overflow: hidden;
+        }
+
+        /* LEFT PANEL: VISUAL & ELDER */
+        .left-panel { background: rgba(0,0,0,0.4); border-right: 2px solid var(--border-glow); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 30px;}
+        
+        .ruins-silhouette { position: relative; width: 350px; height: 250px; max-width: 100%; display: flex; justify-content: space-evenly; align-items: flex-end; filter: drop-shadow(0 -10px 40px rgba(30, 58, 138, 0.4)); margin-bottom: 20px;}
+        .pillar { background: linear-gradient(to bottom, #18181b, #000); border-top: 2px solid #27272a; position: relative; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.9); }
+        .pillar-1 { width: 70px; height: 220px; border-radius: 5px 15px 0 0; }
+        .pillar-2 { width: 100px; height: 150px; border-radius: 10px 5px 0 0; transform: skewX(-5deg); }
+        .pillar-3 { width: 80px; height: 190px; border-radius: 20px 5px 0 0; }
+        .rune { position: absolute; width: 20px; height: 30px; border: 2px solid var(--ruin-core); border-radius: 5px; left: 50%; transform: translateX(-50%); opacity: 0.3; animation: rune-pulse 4s infinite alternate; }
+        @keyframes rune-pulse { 0% { opacity: 0.1; filter: drop-shadow(0 0 2px var(--ruin-core)); } 100% { opacity: 0.8; filter: drop-shadow(0 0 15px var(--accent)); } }
+
+        .elder-box { background: rgba(0,0,0,0.6); padding: 20px; border-radius: 15px; border-left: 4px solid var(--accent); width: 100%;}
+        .elder-header { display: flex; align-items: center; gap: 15px; margin-bottom: 10px;}
+        .elder-avatar { font-size: 40px; background: rgba(0,0,0,0.5); width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; border-radius: 50%; border: 2px solid var(--accent);}
+        .elder-name { color: var(--accent); font-weight: bold; font-size: 18px; text-transform: uppercase; letter-spacing: 2px;}
+        .elder-dialog { color: #cbd5e1; font-style: italic; font-size: 14px; line-height: 1.5;}
+
+        /* RIGHT PANEL: ACTIONS */
+        .right-panel { padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px;}
+        .area-title { font-size: 26px; color: var(--accent); text-transform: uppercase; border-bottom: 2px dashed var(--ruin-glow); padding-bottom: 15px; text-align: center; font-weight: bold; letter-spacing: 3px;}
+        .sub-npc-card { background: rgba(0,0,0,0.5); border: 1px solid var(--ruin-glow); border-radius: 15px; padding: 20px; display: flex; align-items: center; gap: 20px; transition: 0.3s; cursor: pointer;}
+        .sub-npc-card:hover { background: rgba(30, 58, 138, 0.3); transform: translateX(-5px);}
+        .sub-npc-card.luxor:hover { border-color: var(--luxor-col); }
+        .sub-npc-card.occulon:hover { border-color: var(--occulon-col); }
+        .sub-avatar { font-size: 45px; }
+        .sub-info h3 { color: #fff; margin: 0 0 5px 0; font-size: 18px;}
+        .sub-info p { color: #94a3b8; margin: 0; font-size: 12px;}
+
+        /* QUEST BOARD SCENE */
+        .quest-board-container { width: 95vw; max-width: 1000px; height: 85vh; background: var(--panel-bg); border: 2px solid var(--accent); border-radius: 20px; display: flex; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.9);}
+        .qb-left { flex: 1; border-right: 2px dashed var(--accent); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .qb-avatar { font-size: 80px; margin: 20px 0; background: rgba(0,0,0,0.6); width: 130px; height: 130px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--accent); box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);}
+        .qb-dialog { background: rgba(0,0,0,0.7); color: #e0f2fe; padding: 20px; border-radius: 15px; font-size: 14px; line-height: 1.6; border-left: 4px solid var(--accent); margin-bottom: auto; font-style: italic;}
+        
+        .qb-right { flex: 1.5; padding: 30px; overflow-y: auto; }
+        .qb-right::-webkit-scrollbar { display: none; }
+        .quest-card { background: rgba(0,0,0,0.6); border: 1px solid #0f172a; border-left: 4px solid #1e293b; padding: 20px; margin-bottom: 15px; border-radius: 12px; transition: 0.3s;}
+        .quest-card.active { background: rgba(30, 58, 138, 0.1); box-shadow: 0 0 15px rgba(30, 58, 138, 0.2); }
+        .quest-card.luxor.active { border-left-color: var(--luxor-col); border-top: 1px solid var(--luxor-col); border-right: 1px solid var(--luxor-col); border-bottom: 1px solid var(--luxor-col); }
+        .quest-card.occulon.active { border-left-color: var(--occulon-col); border-top: 1px solid var(--occulon-col); border-right: 1px solid var(--occulon-col); border-bottom: 1px solid var(--occulon-col); }
+        .quest-card.completed { opacity: 0.6; border-left-color: var(--success) !important; }
+        .q-title { font-size: 16px; font-weight: bold; margin: 0 0 8px 0; color: #fff; text-transform: uppercase;}
+        .q-desc { font-size: 13px; color: #94a3b8; margin-bottom: 15px; line-height: 1.5;}
+
+        /* MINI-GAME SCENES */
+        .minigame-scene { background: rgba(2, 6, 23, 0.98); backdrop-filter: blur(15px); }
+        .mg-board { background: #050505; padding: 40px; border-radius: 20px; border: 2px solid var(--accent); box-shadow: 0 0 50px rgba(59, 130, 246, 0.2); text-align: center; width: 90%; max-width: 600px; }
+        .mg-title { color: var(--accent); font-size: 24px; text-transform: uppercase; margin-bottom: 10px; font-weight: bold; letter-spacing: 2px;}
+        .mg-inst { color: #94a3b8; font-size: 14px; margin-bottom: 30px; line-height: 1.6;}
+
+        /* MG Luxor 1: Melepaskan Masa Lalu (Timing Release) */
+        .release-bar-container { width: 100%; height: 40px; background: #1e293b; border-radius: 20px; position: relative; overflow: hidden; margin-bottom: 20px; border: 2px solid #334155;}
+        .release-target { position: absolute; left: 40%; width: 20%; height: 100%; background: rgba(129, 140, 248, 0.3); border-left: 2px dashed var(--luxor-col); border-right: 2px dashed var(--luxor-col);}
+        .release-cursor { position: absolute; left: 0; top: 0; width: 10px; height: 100%; background: #fff; box-shadow: 0 0 10px #fff;}
+
+        /* MG Luxor 2: Bayangan yang Diterima (Catching) */
+        .shadow-arena { width: 100%; height: 250px; background: #000; border: 2px solid var(--luxor-col); border-radius: 10px; position: relative; overflow: hidden; margin-bottom: 20px;}
+        .shadow-item { position: absolute; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; transform: translateX(-50%); transition: 0.2s;}
+        .shadow-good { background: radial-gradient(circle, var(--luxor-col), transparent); }
+        .shadow-bad { background: radial-gradient(circle, var(--danger), transparent); }
+
+        /* MG Luxor 3: Penyembuhan Batin (Tracking Reflex) */
+        .track-arena { width: 100%; height: 250px; background: #020617; border: 2px dashed var(--luxor-col); position: relative; overflow: hidden; margin-bottom: 20px; cursor: crosshair; border-radius: 10px;}
+        .track-target { position: absolute; width: 60px; height: 60px; background: rgba(129, 140, 248, 0.4); border: 2px solid var(--luxor-col); border-radius: 50%; transform: translate(-50%, -50%); transition: left 0.5s ease-out, top 0.5s ease-out;}
+        .track-progress { width: 100%; height: 10px; background: #1e293b; border-radius: 5px; margin-bottom: 20px; overflow: hidden;}
+        .track-fill { height: 100%; width: 0%; background: var(--luxor-col); transition: 0.1s;}
+
+        /* MG Occulon 1: Radar */
+        .radar-container { width: 100%; height: 250px; background: #000; border: 2px solid #1e293b; position: relative; border-radius: 12px; cursor: crosshair; overflow: hidden; margin-bottom: 20px; box-shadow: inset 0 0 50px rgba(0,0,0,1); touch-action: none; }
+        .radar-pulse-indicator { width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--occulon-col); position: absolute; top: -200px; left: -200px; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; transition: opacity 0.1s; box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.2); }
+        .radar-status { font-size: 16px; color: var(--ruin-core); letter-spacing: 2px; margin-bottom: 10px; font-weight: bold; text-transform: uppercase;}
+
+        /* MG Occulon 2: Memory Shards */
+        .memory-shards { display: flex; gap: 30px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center;}
+        .shard { width: 80px; height: 120px; background: #0f172a; border: 1px solid #334155; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); cursor: pointer; transition: 0.3s; display: flex; justify-content: center; align-items: center; }
+        .shard:hover { background: #1e293b; filter: drop-shadow(0 0 25px var(--occulon-col)); transform: scale(1.05);}
+        .shard-core { width: 25px; height: 25px; border-radius: 50%; background: var(--occulon-col); filter: blur(6px); opacity: 0.6; animation: core-pulse 3s infinite alternate;}
+        @keyframes core-pulse { from { opacity: 0.4; transform: scale(0.8); } to { opacity: 0.8; transform: scale(1.2); } }
+
+        /* MG Occulon 3: Survival */
+        .survival-arena { width: 100%; height: 250px; background: #050505; border: 2px solid #1e293b; position: relative; border-radius: 12px; overflow: hidden; margin-bottom: 15px; box-shadow: inset 0 0 40px rgba(0,0,0,0.8); touch-action: none; }
+        .survival-hud { display: flex; justify-content: space-between; width: 100%; margin-bottom: 10px; font-weight: bold; color: var(--text-main); font-size: 18px; padding: 0 10px;}
+        .hud-hp { color: var(--danger); font-size: 22px; text-shadow: 0 0 10px var(--danger);}
+        .enemy-dot { position: absolute; width: 45px; height: 45px; background: radial-gradient(circle, #fca5a5, var(--danger)); border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; box-shadow: 0 0 20px var(--danger); animation: pop-in 0.2s ease-out; }
+        @keyframes pop-in { 0% { transform: translate(-50%, -50%) scale(0); } 100% { transform: translate(-50%, -50%) scale(1); } }
+
+        /* TOAST */
+        .quest-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(2, 6, 23, 0.95); color: #fff; padding: 15px 30px; border-radius: 30px; border: 1px solid var(--accent); font-weight: bold; z-index: 9999; opacity: 0; pointer-events: none; transition: 0.4s; box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4); text-align: center; text-transform: uppercase; letter-spacing: 1px;}
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.reward { border-color: var(--ruin-core); color: var(--ruin-core); box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4); }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #020617; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="goBackToPemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="ambient" id="ambient"></div>
+    <div id="quest-toast" class="quest-toast">Pesan Sistem...</div>
+
+    <div id="scene-hub" class="scene scene-active">
+        <div class="hub-container">
+            <div class="left-panel">
+                <div class="ruins-silhouette">
+                    <div class="pillar pillar-1"><div class="rune" style="top: 40px;"></div><div class="rune" style="top: 150px;"></div></div>
+                    <div class="pillar pillar-2"><div class="rune" style="top: 60px;"></div></div>
+                    <div class="pillar pillar-3"><div class="rune" style="top: 80px;"></div></div>
+                </div>
+                <div class="elder-box">
+                    <div class="elder-header">
+                        <div class="elder-avatar">👁️</div>
+                        <div class="elder-name">Ketua Baltheron</div>
+                    </div>
+                    <div class="elder-dialog">
+                        "Palung ini menyimpan memori purba yang tak mau tenggelam. Temui Luxor untuk belajar cara melepaskan, dan temui Occulon untuk bertahan dalam kebutaan. Jangan melawan arusnya."
+                    </div>
+                </div>
+            </div>
+            <div class="right-panel">
+                <h1 class="area-title">Palung Memori Purba</h1>
+                
+                <div class="sub-npc-card luxor" onclick="openQuestBoard('luxor')">
+                    <div class="sub-avatar">🎭</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--luxor-col);">Luxor</h3>
+                        <p>Sang Pelepas Beban (3 Quest Tersedia)</p>
+                    </div>
+                </div>
+
+                <div class="sub-npc-card occulon" onclick="openQuestBoard('occulon')">
+                    <div class="sub-avatar">🌑</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--occulon-col);">Occulon</h3>
+                        <p>Penunjuk Kegelapan (3 Quest Tersedia)</p>
+                    </div>
+                </div>
+
+                <button class="btn-map" style="margin-top: 20px;" onclick="goBackToPemukiman()">⬅ KEMBALI KE PUSAT ARUS</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scene-qb-luxor" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--luxor-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--luxor-col);">🎭</div>
+                <h2 style="color: var(--luxor-col); margin-bottom: 10px;">LUXOR</h2>
+                <div class="qb-dialog">
+                    "Masa lalu bagaikan jangkar. Biarkan instingmu yang memotong talinya. Lepaskan, terima, dan sembuhkan."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--luxor-col); color: var(--luxor-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card luxor active" id="lq1">
+                    <div class="q-title" style="color: var(--luxor-col);">1. Melepaskan Masa Lalu</div>
+                    <p class="q-desc">Tekan tombol saat arus memori tepat berada di zona pelepasan (tengah).</p>
+                    <button class="btn-action" style="background: var(--luxor-col);" onclick="openMiniGame('mg-lq1')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card luxor active" id="lq2">
+                    <div class="q-title" style="color: var(--luxor-col);">2. Bayangan yang Diterima</div>
+                    <p class="q-desc">Tangkap bayangan biru (menerima) dan hindari bayangan merah (menolak).</p>
+                    <button class="btn-action" style="background: var(--luxor-col);" onclick="openMiniGame('mg-lq2')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card luxor active" id="lq3">
+                    <div class="q-title" style="color: var(--luxor-col);">3. Sisa Luka Memori</div>
+                    <p class="q-desc">Pertahankan fokusmu pada inti memori yang terus bergerak untuk menyembuhkannya.</p>
+                    <button class="btn-action" style="background: var(--luxor-col);" onclick="openMiniGame('mg-lq3')">[ MULAI QUEST ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scene-qb-occulon" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--occulon-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--occulon-col);">🌑</div>
+                <h2 style="color: var(--occulon-col); margin-bottom: 10px;">OCCULON</h2>
+                <div class="qb-dialog">
+                    "Di dalam palung ini, mata tidak berguna. Hanya insting dan refleks murni yang bisa menyelamatkanmu."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--occulon-col); color: var(--occulon-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card occulon active" id="oq1">
+                    <div class="q-title" style="color: var(--occulon-col);">1. Ingatan Tanpa Luka</div>
+                    <p class="q-desc">Tiga fragmen memori purba. Pilih mana yang terasa "benar" bagi batinmu.</p>
+                    <button class="btn-action" style="background: var(--occulon-col);" onclick="openMiniGame('mg-oq1')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card occulon active" id="oq2">
+                    <div class="q-title" style="color: var(--occulon-col);">2. Arus Tanpa Arah</div>
+                    <p class="q-desc">Area gelap total. Gerakkan kursor. Semakin cepat denyutnya, semakin dekat kau dengan jalan keluar.</p>
+                    <button class="btn-action" style="background: var(--occulon-col);" onclick="openMiniGame('mg-oq2')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card occulon active" id="oq3">
+                    <div class="q-title" style="color: var(--occulon-col);">3. Bertahan Tanpa Panduan</div>
+                    <p class="q-desc">Ancaman muncul tanpa peringatan. Bertahanlah 15 detik dengan refleks instingmu.</p>
+                    <button class="btn-action" style="background: var(--occulon-col);" onclick="openMiniGame('mg-oq3')">[ MULAI QUEST ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="mg-lq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--luxor-col);">
+            <div class="mg-title" style="color: var(--luxor-col);">Melepaskan Masa Lalu</div>
+            <div class="mg-inst">Tekan LEPASKAN saat cahaya berada tepat di zona tengah.</div>
+            <div class="release-bar-container">
+                <div class="release-target"></div>
+                <div class="release-cursor" id="lq1-cursor"></div>
+            </div>
+            <button class="btn-action" style="background: var(--luxor-col); margin-bottom: 20px;" id="btn-lq1-action" onclick="releaseMemory()">[ LEPASKAN ]</button>
+            <div id="res-lq1" style="font-weight: bold; font-size: 16px; margin-bottom: 20px; min-height: 20px;"></div>
+            <button class="btn-map" style="border-color: var(--luxor-col);" onclick="closeMiniGame('mg-lq1')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="mg-lq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--luxor-col);">
+            <div class="mg-title" style="color: var(--luxor-col);">Bayangan yang Diterima</div>
+            <div class="mg-inst">Klik bayangan biru yang jatuh. Abaikan yang merah. Kumpulkan 5.</div>
+            <div class="shadow-arena" id="lq2-arena"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div id="res-lq2" style="font-weight: bold; font-size: 16px; color: var(--luxor-col);">Skor: 0/5</div>
+                <button class="btn-action" style="width: auto; background: var(--luxor-col);" id="btn-lq2-start" onclick="startLQ2()">Mulai</button>
+            </div>
+            <button class="btn-map" style="border-color: var(--luxor-col);" onclick="closeMiniGame('mg-lq2')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="mg-lq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--luxor-col);">
+            <div class="mg-title" style="color: var(--luxor-col);">Sisa Luka Memori</div>
+            <div class="mg-inst">Tahan kursor/jarimu di atas inti memori yang bergerak untuk menyembuhkannya.</div>
+            <div class="track-progress"><div class="track-fill" id="lq3-fill"></div></div>
+            <div class="track-arena" id="lq3-arena" onmousemove="trackMovement(event)" ontouchmove="trackMovementTouch(event)">
+                <div class="track-target" id="lq3-target"></div>
+            </div>
+            <button class="btn-action" style="background: var(--luxor-col); margin-bottom: 20px;" id="btn-lq3-start" onclick="startLQ3()">Mulai Sembuhkan</button>
+            <div id="res-lq3" style="font-weight: bold; font-size: 16px; margin-bottom: 20px; min-height: 20px;"></div>
+            <button class="btn-map" style="border-color: var(--luxor-col);" onclick="closeMiniGame('mg-lq3')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="mg-oq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--occulon-col);">
+            <div class="mg-title" style="color: var(--occulon-col);">Ingatan Tanpa Luka</div>
+            <div class="mg-inst">Tiga pecahan memori. Mana yang memanggil instingmu? Jangan berpikir.</div>
+            <div class="memory-shards">
+                <div class="shard" onclick="selectMemory()"><div class="shard-core"></div></div>
+                <div class="shard" onclick="selectMemory()"><div class="shard-core"></div></div>
+                <div class="shard" onclick="selectMemory()"><div class="shard-core"></div></div>
+            </div>
+            <div id="res-oq1" style="font-weight: bold; font-size: 16px; margin-bottom: 20px; min-height: 20px;"></div>
+            <button class="btn-map" style="border-color: var(--occulon-col);" onclick="closeMiniGame('mg-oq1')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="mg-oq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--occulon-col);">
+            <div class="mg-title" style="color: var(--occulon-col);">Arus Tanpa Arah</div>
+            <div class="mg-inst">Gerakkan jari di area gelap. Getaran visual (pulse) akan berdenyut cepat jika kau mendekati target.</div>
+            <div class="radar-status" id="radar-text" style="color: var(--occulon-col);">Mencari frekuensi...</div>
+            <div class="radar-container" id="radar-pad" onmousemove="checkRadar(event)" ontouchmove="checkRadarTouch(event)">
+                <div class="radar-pulse-indicator" id="radar-pulse"></div>
+            </div>
+            <div id="res-oq2" style="font-weight: bold; font-size: 16px; margin-bottom: 20px; min-height: 20px;"></div>
+            <button class="btn-map" style="border-color: var(--occulon-col);" onclick="closeMiniGame('mg-oq2')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="mg-oq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--occulon-col);">
+            <div class="mg-title" style="color: var(--occulon-col);">Bertahan Tanpa Panduan</div>
+            <div class="mg-inst">Sentuh ancaman merah secepat kilat saat muncul!</div>
+            <div class="survival-hud">
+                <div>WAKTU: <span id="surv-time" style="color: var(--occulon-col);">15</span>s</div>
+                <div class="hud-hp" id="surv-hp">❤❤❤</div>
+            </div>
+            <div class="survival-arena" id="arena"></div>
+            <button class="btn-action" style="background: var(--occulon-col); margin-bottom: 20px;" id="btn-start-surv" onclick="startSurvival()">[ MULAI SURVIVAL ]</button>
+            <div id="res-oq3" style="font-weight: bold; font-size: 16px; margin-bottom: 20px; min-height: 20px;"></div>
+            <button class="btn-map" style="border-color: var(--occulon-col);" onclick="closeMiniGame('mg-oq3')">BATAL</button>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. AMBIENT SNOW ---
+        const ambient = document.getElementById('ambient');
+        for (let i = 0; i < 40; i++) {
+            let snow = document.createElement('div');
+            snow.classList.add('marine-snow');
+            snow.style.left = Math.random() * 100 + 'vw';
+            snow.style.animationDuration = (Math.random() * 6 + 4) + 's';
+            snow.style.animationDelay = Math.random() * 5 + 's';
+            ambient.appendChild(snow);
+        }
+
+        // --- 2. GLOBAL & REWARDS ---
+        const maindraItems = [
+            { name: 'Pasir Palung', id: 'pasirPalung' },
+            { name: 'Mutiara Retak', id: 'mutiaraRetak' },
+            { name: 'Tetesan Embun', id: 'tetesanEmbun' },
+            { name: 'Karang Biru', id: 'karangBiru' }
+        ];
+        let questState = { lq1: false, lq2: false, lq3: false, oq1: false, oq2: false, oq3: false };
+        let completedCount = 0;
+
+        function showToast(msg, isReward = false) {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = msg;
+            toast.className = 'quest-toast show' + (isReward ? ' reward' : '');
+            setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function checkGlobalCompletion() {
+            if (completedCount === 6) {
+                let stats = JSON.parse(localStorage.getItem('maindraVillageSave')) || {};
+                stats.palungCleared = true;
+                localStorage.setItem('maindraVillageSave', JSON.stringify(stats));
+                setTimeout(() => { showToast("SELAMAT! Insting Bertahan & Penerimaan Telah Terasah Sempurna.", true); }, 2000);
+            }
+        }
+
+        function claimReward(questId) {
+            if (questState[questId]) return;
+            questState[questId] = true;
+            completedCount++;
+
+            let qCard = document.getElementById(questId);
+            qCard.classList.add('completed');
+            qCard.querySelector('.btn-action').innerText = "[ SELESAI ]";
+            qCard.querySelector('.btn-action').disabled = true;
+
+            let randomItem = maindraItems[Math.floor(Math.random() * maindraItems.length)];
+            let qty = Math.floor(Math.random() * 3) + 1;
+            
+            // Simpan ke global inventory
+            globalInventory[randomItem.id] = (globalInventory[randomItem.id] || 0) + qty;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+
+            showToast(`Misi Selesai! Mendapatkan: ${qty}x ${randomItem.name}`, true);
+            checkGlobalCompletion();
+        }
+
+        // --- 3. SCENE ROUTING ---
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 400);
+        }
+
+        function openQuestBoard(npc) { switchScene('scene-hub', `scene-qb-${npc}`); }
+        function closeQuestBoard() { 
+            document.getElementById('scene-qb-luxor').classList.replace('scene-active', 'scene-hidden');
+            document.getElementById('scene-qb-occulon').classList.replace('scene-active', 'scene-hidden');
+            setTimeout(() => document.getElementById('scene-hub').classList.replace('scene-hidden', 'scene-active'), 400);
+        }
+
+        function openMiniGame(id) {
+            document.getElementById(id).classList.remove('scene-hidden');
+            document.getElementById(id).classList.add('scene-active');
+            
+            if(id==='mg-lq1') resetLQ1();
+            if(id==='mg-lq2') resetLQ2();
+            if(id==='mg-lq3') resetLQ3();
+            if(id==='mg-oq1') resetOQ1();
+            if(id==='mg-oq2') initRadar();
+            if(id==='mg-oq3') initSurvivalUI();
+        }
+
+        function closeMiniGame(id) {
+            document.getElementById(id).classList.remove('scene-active');
+            document.getElementById(id).classList.add('scene-hidden');
+            
+            clearInterval(lq1Int); clearInterval(lq2Int); clearInterval(lq3Int);
+            clearInterval(gameInterval); clearTimeout(spawnTimeout);
+            isQ1Active = false; clearTimeout(pulseAnim); isSurviving = false;
+        }
+
+        function completeMiniGame(questId, minigameId) {
+            setTimeout(() => {
+                closeMiniGame(minigameId);
+                claimReward(questId);
+            }, 1500);
+        }
+
+        // ================= MG LUXOR 1: Timing Release =================
+        let lq1Int; let lq1Pos = 0; let lq1Dir = 1; let lq1Speed = 3;
+        function resetLQ1() {
+            clearInterval(lq1Int); lq1Pos = 0; document.getElementById('res-lq1').innerText = "";
+            document.getElementById('btn-lq1-action').disabled = false;
+            lq1Int = setInterval(() => {
+                lq1Pos += lq1Dir * lq1Speed;
+                if(lq1Pos > 95 || lq1Pos < 0) lq1Dir *= -1;
+                document.getElementById('lq1-cursor').style.left = lq1Pos + '%';
+            }, 20);
+        }
+        function releaseMemory() {
+            clearInterval(lq1Int);
+            document.getElementById('btn-lq1-action').disabled = true;
+            if (lq1Pos >= 40 && lq1Pos <= 60) {
+                document.getElementById('res-lq1').innerText = "Masa lalu dilepaskan dengan tenang.";
+                document.getElementById('res-lq1').style.color = "var(--success)";
+                completeMiniGame('lq1', 'mg-lq1');
+            } else {
+                document.getElementById('res-lq1').innerText = "Terlalu memaksakan diri. Coba lagi.";
+                document.getElementById('res-lq1').style.color = "var(--danger)";
+                setTimeout(resetLQ1, 1500);
+            }
+        }
+
+        // ================= MG LUXOR 2: Catching Shadows =================
+        let lq2Int; let lq2Score = 0;
+        function resetLQ2() {
+            clearInterval(lq2Int); lq2Score = 0;
+            document.getElementById('res-lq2').innerText = "Skor: 0/5";
+            document.getElementById('lq2-arena').innerHTML = "";
+            document.getElementById('btn-lq2-start').style.display = "block";
+        }
+        function startLQ2() {
+            resetLQ2(); document.getElementById('btn-lq2-start').style.display = "none";
+            let arena = document.getElementById('lq2-arena');
+            
+            lq2Int = setInterval(() => {
+                let isGood = Math.random() > 0.3;
+                let shadow = document.createElement('div');
+                shadow.className = `shadow-item ${isGood ? 'shadow-good' : 'shadow-bad'}`;
+                shadow.style.left = Math.random() * 90 + 5 + '%';
+                shadow.style.top = '-40px';
+                
+                shadow.onclick = () => {
+                    shadow.remove();
+                    if(isGood) {
+                        lq2Score++; document.getElementById('res-lq2').innerText = `Skor: ${lq2Score}/5`;
+                        if(lq2Score >= 5) {
+                            clearInterval(lq2Int);
+                            document.getElementById('res-lq2').innerText = "Bayangan telah diterima.";
+                            completeMiniGame('lq2', 'mg-lq2');
+                        }
+                    } else {
+                        lq2Score = Math.max(0, lq2Score-1);
+                        document.getElementById('res-lq2').innerText = `Skor: ${lq2Score}/5`;
+                        showToast("Penolakan menyakitkan!");
+                    }
+                };
+                arena.appendChild(shadow);
+                
+                let dropInt = setInterval(() => {
+                    let top = parseInt(shadow.style.top); top += 4; shadow.style.top = top + 'px';
+                    if(top > 250) { clearInterval(dropInt); shadow.remove(); }
+                }, 30);
+            }, 800);
+        }
+
+        // ================= MG LUXOR 3: Tracking Reflex =================
+        let lq3Int; let trackProgress = 0; let isTracking = false; let targetX = 150; let targetY = 125;
+        function resetLQ3() {
+            clearInterval(lq3Int); trackProgress = 0; isTracking = false;
+            document.getElementById('lq3-fill').style.width = '0%';
+            document.getElementById('res-lq3').innerText = "";
+            document.getElementById('btn-lq3-start').style.display = "block";
+            let target = document.getElementById('lq3-target');
+            target.style.left = '50%'; target.style.top = '50%';
+        }
+        function startLQ3() {
+            resetLQ3(); document.getElementById('btn-lq3-start').style.display = "none";
+            let target = document.getElementById('lq3-target');
+            let arena = document.getElementById('lq3-arena');
+            
+            lq3Int = setInterval(() => {
+                let rect = arena.getBoundingClientRect();
+                targetX = Math.random() * (rect.width - 60) + 30;
+                targetY = Math.random() * (rect.height - 60) + 30;
+                target.style.left = targetX + 'px';
+                target.style.top = targetY + 'px';
+            }, 800);
+
+            let progInt = setInterval(() => {
+                if (isTracking) trackProgress += 2; else trackProgress -= 1;
+                if(trackProgress < 0) trackProgress = 0;
+                document.getElementById('lq3-fill').style.width = trackProgress + '%';
+                
+                if(trackProgress >= 100) {
+                    clearInterval(lq3Int); clearInterval(progInt);
+                    document.getElementById('res-lq3').innerText = "Luka memori berhasil disembuhkan.";
+                    document.getElementById('res-lq3').style.color = "var(--success)";
+                    completeMiniGame('lq3', 'mg-lq3');
+                }
+            }, 50);
+        }
+        function checkHover(x, y) {
+            let target = document.getElementById('lq3-target');
+            let targetRect = target.getBoundingClientRect();
+            let arenaRect = document.getElementById('lq3-arena').getBoundingClientRect();
+            let absX = x + arenaRect.left; let absY = y + arenaRect.top;
+            let centerX = targetRect.left + 30; let centerY = targetRect.top + 30;
+            let dist = Math.hypot(absX - centerX, absY - centerY);
+            isTracking = (dist < 40);
+        }
+        function trackMovement(e) { checkHover(e.offsetX, e.offsetY); }
+        function trackMovementTouch(e) {
+            e.preventDefault();
+            let arenaRect = document.getElementById('lq3-arena').getBoundingClientRect();
+            let x = e.touches[0].clientX - arenaRect.left;
+            let y = e.touches[0].clientY - arenaRect.top;
+            checkHover(x, y);
+        }
+
+        // ================= MG OCCULON 1: Instinct Choice =================
+        function resetOQ1() { document.getElementById('res-oq1').innerText = ""; }
+        function selectMemory() {
+            if(questState['oq1']) return;
+            document.getElementById('res-oq1').innerText = "Insting yang tepat. Tidak ada keraguan.";
+            document.getElementById('res-oq1').style.color = "var(--success)";
+            completeMiniGame('oq1', 'mg-oq1');
+        }
+
+        // ================= MG OCCULON 2: Radar =================
+        let oqTargetX=0; let oqTargetY=0; let isQ1Active=false; let pulseAnim;
+        const radarPad = document.getElementById('radar-pad');
+        const radarPulse = document.getElementById('radar-pulse');
+        
+        function initRadar() {
+            let rect = radarPad.getBoundingClientRect();
+            if(rect.width === 0) { setTimeout(initRadar, 100); return; }
+            oqTargetX = Math.floor(Math.random() * (rect.width - 80)) + 40;
+            oqTargetY = Math.floor(Math.random() * (rect.height - 80)) + 40;
+            isQ1Active = true; document.getElementById('res-oq2').innerText = "";
+            document.getElementById('radar-text').innerText = "Mencari frekuensi...";
+            document.getElementById('radar-text').style.color = "var(--occulon-col)";
+            clearTimeout(pulseAnim); doPulse(2000); 
+        }
+        function doPulse(duration) {
+            if(!isQ1Active) return;
+            radarPulse.style.transition = `opacity ${duration/2}ms, transform ${duration}ms`;
+            radarPulse.style.opacity = '0.6'; radarPulse.style.transform = 'translate(-50%, -50%) scale(1.8)';
+            setTimeout(() => {
+                if(!isQ1Active) return;
+                radarPulse.style.opacity = '0'; radarPulse.style.transform = 'translate(-50%, -50%) scale(0.5)';
+            }, duration / 2);
+            pulseAnim = setTimeout(() => { if(isQ1Active) doPulse(duration); }, duration);
+        }
+        function handleRadarLogic(x, y) {
+            if(!isQ1Active) return;
+            radarPulse.style.left = x + 'px'; radarPulse.style.top = y + 'px';
+            let dist = Math.hypot(x - oqTargetX, y - oqTargetY);
+            clearTimeout(pulseAnim);
+            if (dist < 30) {
+                isQ1Active = false; radarPulse.style.transition = 'all 0.3s ease';
+                radarPulse.style.opacity = '1'; radarPulse.style.transform = 'translate(-50%, -50%) scale(2.5)';
+                radarPulse.style.background = 'rgba(56, 189, 248, 0.4)';
+                document.getElementById('radar-text').innerText = "TARGET DITEMUKAN!";
+                document.getElementById('radar-text').style.color = "var(--success)";
+                document.getElementById('res-oq2').innerText = "Jalan keluar telah teraba oleh instingmu.";
+                document.getElementById('res-oq2').style.color = "var(--success)";
+                completeMiniGame('oq2', 'mg-oq2');
+            } else if (dist < 80) { document.getElementById('radar-text').innerText = "Sangat Dekat..."; doPulse(300); } 
+            else if (dist < 150) { document.getElementById('radar-text').innerText = "Merasakan Sesuatu..."; doPulse(800); } 
+            else { document.getElementById('radar-text').innerText = "Mencari frekuensi..."; doPulse(1500); }
+        }
+        function checkRadar(e) { let r = radarPad.getBoundingClientRect(); handleRadarLogic(e.clientX - r.left, e.clientY - r.top); }
+        function checkRadarTouch(e) { e.preventDefault(); let r = radarPad.getBoundingClientRect(); handleRadarLogic(e.touches[0].clientX - r.left, e.touches[0].clientY - r.top); }
+
+        // ================= MG OCCULON 3: Survival =================
+        let hp=3; let timeLeft=15; let gameInterval; let spawnTimeout; let isSurviving=false;
+        function initSurvivalUI() {
+            document.getElementById('btn-start-surv').style.display = "block";
+            document.getElementById('res-oq3').innerText = ""; document.getElementById('surv-time').innerText = "15";
+            document.getElementById('surv-hp').innerText = "❤❤❤"; document.getElementById('arena').innerHTML = "";
+            isSurviving = false;
+        }
+        function updateHP() { document.getElementById('surv-hp').innerText = "❤".repeat(Math.max(0, hp)); }
+        function startSurvival() {
+            hp = 3; timeLeft = 15; isSurviving = true;
+            document.getElementById('btn-start-surv').style.display = "none";
+            document.getElementById('res-oq3').innerText = ""; updateHP();
+            gameInterval = setInterval(() => {
+                timeLeft--; document.getElementById('surv-time').innerText = timeLeft;
+                if (timeLeft <= 0) winSurvival();
+            }, 1000);
+            spawnEnemy();
+        }
+        function spawnEnemy() {
+            if (!isSurviving) return;
+            let arena = document.getElementById('arena'); let rect = arena.getBoundingClientRect();
+            let enemy = document.createElement('div'); enemy.className = 'enemy-dot';
+            enemy.style.left = (Math.random() * (rect.width - 80) + 40) + 'px';
+            enemy.style.top = (Math.random() * (rect.height - 80) + 40) + 'px';
+            
+            const killEnemy = (e) => { if(e) e.preventDefault(); if(!isSurviving) return; enemy.remove(); clearTimeout(enemy.timeoutId); };
+            enemy.onmousedown = killEnemy; enemy.ontouchstart = killEnemy;
+            arena.appendChild(enemy);
+
+            enemy.timeoutId = setTimeout(() => {
+                if (enemy.parentNode && isSurviving) { enemy.remove(); hp--; updateHP(); flashArena(); if(hp<=0) loseSurvival(); }
+            }, Math.random() * 400 + 700);
+
+            let nextDelay = Math.random() * 500 + 400; if (timeLeft < 5) nextDelay -= 200;
+            spawnTimeout = setTimeout(spawnEnemy, nextDelay);
+        }
+        function flashArena() { let a = document.getElementById('arena'); a.style.background = "#450a0a"; setTimeout(() => a.style.background="#050505", 150); }
+        function loseSurvival() {
+            isSurviving=false; clearInterval(gameInterval); clearTimeout(spawnTimeout);
+            document.getElementById('arena').innerHTML = "";
+            document.getElementById('res-oq3').innerText = "Instingmu terlambat."; document.getElementById('res-oq3').style.color = "var(--danger)";
+            document.getElementById('btn-start-surv').style.display = "block"; document.getElementById('btn-start-surv').innerText = "Ulangi Survival";
+        }
+        function winSurvival() {
+            isSurviving=false; clearInterval(gameInterval); clearTimeout(spawnTimeout);
+            document.getElementById('arena').innerHTML = "";
+            document.getElementById('res-oq3').innerText = "Luar biasa! Refleks instingmu menyelamatkanmu."; document.getElementById('res-oq3').style.color = "var(--success)";
+            completeMiniGame('oq3', 'mg-oq3');
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function goBackToPemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => {
+                window.location.href = 'pemukiman.html'; 
+            }, 800);
+        }
+    </script>
+</body>
+</html>

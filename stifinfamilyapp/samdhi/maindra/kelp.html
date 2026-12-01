@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ma'indra - Hutan Kelp Adaptasi</title>
+    <style>
+        :root {
+            --abyss-dark: #022c22; --abyss-mid: #064e3b;
+            --kelp-glow: #10b981; --kelp-core: #34d399;
+            --text-main: #d1fae5; --panel-bg: rgba(2, 44, 34, 0.85);
+            --border-glow: rgba(16, 185, 129, 0.4);
+            --danger: #ef4444; --success: #10b981; --accent: #14b8a6;
+            --veen-col: #34d399; --tide-col: #2dd4bf;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, var(--abyss-mid) 0%, var(--abyss-dark) 100%);
+            color: var(--text-main); min-height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(20, 184, 166, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--accent);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--success), #4ade80); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); color: var(--accent);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--accent); color: #000; box-shadow: 0 0 15px var(--accent); }
+
+        /* Ambient Underwater Rays & Bubbles */
+        .ambient { position: absolute; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden;}
+        .sun-rays {
+            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: repeating-linear-gradient( to bottom right, rgba(255,255,255,0) 0%, rgba(16, 185, 129, 0.03) 10%, rgba(255,255,255,0) 20% );
+            animation: rays-sway 12s ease-in-out infinite alternate; mix-blend-mode: screen;
+        }
+        @keyframes rays-sway { 0% { transform: rotate(-5deg); } 100% { transform: rotate(5deg); } }
+
+        .spore {
+            position: absolute; bottom: -10px; width: 4px; height: 4px;
+            background: var(--kelp-core); border-radius: 50%;
+            filter: drop-shadow(0 0 5px var(--kelp-glow)); animation: float-up linear infinite;
+        }
+        @keyframes float-up { 0% { transform: translateY(0) translateX(0); opacity: 0; } 20% { opacity: 0.6; } 100% { transform: translateY(-110vh) translateX(50px); opacity: 0; } }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* BUTTONS */
+        .btn-action { background: linear-gradient(135deg, var(--abyss-mid), var(--kelp-core)); color: #fff; border: 1px solid #fff; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4); font-size: 13px;}
+        .btn-action:hover { filter: brightness(1.2); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(16, 185, 129, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #064e3b; border-color: #022c22; cursor: not-allowed; box-shadow: none; transform: none; color: #6ee7b7;}
+        
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--accent); border: 2px solid var(--accent); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--accent); color: #000; }
+
+        /* KOTAK HUB UTAMA */
+        .hub-container { 
+            width: 90vw; max-width: 1100px; height: 80vh; 
+            background: var(--panel-bg); border: 2px solid var(--kelp-glow); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 30px rgba(16, 185, 129, 0.2); 
+            display: grid; grid-template-columns: 1fr 1fr; backdrop-filter: blur(20px); overflow: hidden;
+        }
+
+        /* LEFT PANEL: VISUAL & ELDER */
+        .left-panel { background: rgba(0,0,0,0.3); border-right: 2px solid var(--border-glow); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 30px;}
+        
+        .kelp-forest { position: relative; width: 300px; height: 280px; max-width: 100%; display: flex; justify-content: space-evenly; align-items: flex-end; margin-bottom: 20px; filter: drop-shadow(0 0 20px rgba(16, 185, 129, 0.2));}
+        .kelp-stalk { width: 12px; height: 100%; background: linear-gradient(to top, #064e3b, var(--kelp-glow)); border-radius: 10px; position: relative; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); transform-origin: bottom center; animation: kelp-sway 4s ease-in-out infinite alternate; }
+        .kelp-stalk:nth-child(1) { height: 85%; animation-delay: 0s; }
+        .kelp-stalk:nth-child(2) { height: 100%; animation-delay: -1s; width: 18px; }
+        .kelp-stalk:nth-child(3) { height: 95%; animation-delay: -2s; }
+        .kelp-leaf { position: absolute; width: 40px; height: 15px; background: var(--kelp-core); border-radius: 0 15px 0 15px; opacity: 0.85; box-shadow: 0 0 5px rgba(16, 185, 129, 0.4); animation: leaf-flutter 2s ease-in-out infinite alternate; }
+        @keyframes kelp-sway { 0% { transform: skewX(-5deg) rotate(-3deg); } 100% { transform: skewX(8deg) rotate(4deg); } }
+        @keyframes leaf-flutter { 0% { transform: rotate(-12deg); } 100% { transform: rotate(12deg); } }
+
+        .elder-box { background: rgba(0,0,0,0.6); padding: 20px; border-radius: 15px; border-left: 4px solid var(--accent); width: 100%;}
+        .elder-header { display: flex; align-items: center; gap: 15px; margin-bottom: 10px;}
+        .elder-avatar { font-size: 40px; background: rgba(0,0,0,0.5); width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; border-radius: 50%; border: 2px solid var(--accent);}
+        .elder-name { color: var(--accent); font-weight: bold; font-size: 18px; text-transform: uppercase; letter-spacing: 2px;}
+        .elder-dialog { color: #cbd5e1; font-style: italic; font-size: 14px; line-height: 1.5;}
+
+        /* RIGHT PANEL: ACTIONS */
+        .right-panel { padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px;}
+        .area-title { font-size: 26px; color: var(--kelp-core); text-transform: uppercase; border-bottom: 2px dashed var(--kelp-glow); padding-bottom: 15px; text-align: center; font-weight: bold; letter-spacing: 3px;}
+        .sub-npc-card { background: rgba(0,0,0,0.5); border: 1px solid var(--border-glow); border-radius: 15px; padding: 20px; display: flex; align-items: center; gap: 20px; transition: 0.3s; cursor: pointer;}
+        .sub-npc-card:hover { background: rgba(16, 185, 129, 0.2); transform: translateX(-5px);}
+        .sub-npc-card.veen:hover { border-color: var(--veen-col); }
+        .sub-npc-card.tide:hover { border-color: var(--tide-col); }
+        .sub-avatar { font-size: 45px; }
+        .sub-info h3 { color: #fff; margin: 0 0 5px 0; font-size: 18px;}
+        .sub-info p { color: #a7f3d0; margin: 0; font-size: 12px;}
+
+        /* QUEST BOARD SCENE */
+        .quest-board-container { width: 95vw; max-width: 1000px; height: 85vh; background: var(--panel-bg); border: 2px solid var(--accent); border-radius: 20px; display: flex; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.9);}
+        .qb-left { flex: 1; border-right: 2px dashed var(--accent); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .qb-avatar { font-size: 80px; margin: 20px 0; background: rgba(0,0,0,0.6); width: 130px; height: 130px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--accent); box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);}
+        .qb-dialog { background: rgba(0,0,0,0.7); color: #d1fae5; padding: 20px; border-radius: 15px; font-size: 14px; line-height: 1.6; border-left: 4px solid var(--accent); margin-bottom: auto; font-style: italic;}
+        
+        .qb-right { flex: 1.5; padding: 30px; overflow-y: auto; }
+        .qb-right::-webkit-scrollbar { display: none; }
+        .quest-card { background: rgba(0,0,0,0.6); border: 1px solid #064e3b; border-left: 4px solid #022c22; padding: 20px; margin-bottom: 15px; border-radius: 12px; transition: 0.3s;}
+        .quest-card.active { background: rgba(16, 185, 129, 0.05); box-shadow: 0 0 15px rgba(16, 185, 129, 0.1); }
+        .quest-card.veen.active { border-left-color: var(--veen-col); border-top: 1px solid var(--veen-col); border-right: 1px solid var(--veen-col); border-bottom: 1px solid var(--veen-col); }
+        .quest-card.tide.active { border-left-color: var(--tide-col); border-top: 1px solid var(--tide-col); border-right: 1px solid var(--tide-col); border-bottom: 1px solid var(--tide-col); }
+        .quest-card.completed { opacity: 0.6; border-left-color: var(--success) !important; }
+        .q-title { font-size: 16px; font-weight: bold; margin: 0 0 8px 0; color: #fff; text-transform: uppercase;}
+        .q-desc { font-size: 13px; color: #a7f3d0; margin-bottom: 15px; line-height: 1.5;}
+
+        /* MINI-GAME SCENES */
+        .minigame-scene { background: rgba(2, 44, 34, 0.98); backdrop-filter: blur(15px); }
+        .mg-board { background: #021c16; padding: 40px; border-radius: 20px; border: 2px solid var(--accent); box-shadow: 0 0 50px rgba(16, 185, 129, 0.2); text-align: center; width: 90%; max-width: 600px; }
+        .mg-title { color: var(--accent); font-size: 24px; text-transform: uppercase; margin-bottom: 10px; font-weight: bold; letter-spacing: 2px;}
+        .mg-inst { color: #a7f3d0; font-size: 14px; margin-bottom: 30px; line-height: 1.6;}
+
+        /* MG Veen 1: Ikuti Arus */
+        .flow-container { text-align: center; margin-bottom: 30px; width: 100%;}
+        .flow-indicator { font-size: 45px; margin-bottom: 30px; color: var(--veen-col); animation: pulse-flow 1s infinite alternate; font-weight: bold; text-shadow: 0 0 10px rgba(52, 211, 153, 0.5);}
+        @keyframes pulse-flow { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.1); opacity: 1; text-shadow: 0 0 25px var(--veen-col); } }
+        .flow-btns { display: flex; justify-content: center; gap: 20px; margin-bottom: 30px; flex-wrap: wrap;}
+        .btn-dir { padding: 15px 35px; font-size: 20px; background: rgba(0,0,0,0.6); border: 2px solid var(--veen-col); color: #fff; cursor: pointer; border-radius: 12px; transition: 0.2s; font-weight: bold; flex: 1;}
+        .btn-dir:hover { background: var(--veen-col); color: #000; box-shadow: 0 0 20px var(--veen-col);}
+        .flow-progress-bg { width: 100%; height: 18px; background: #064e3b; border-radius: 10px; overflow: hidden; border: 1px solid var(--veen-col); box-shadow: inset 0 0 10px rgba(0,0,0,0.8);}
+        .flow-progress-fill { width: 0%; height: 100%; background: var(--veen-col); transition: width 0.3s ease-out; }
+
+        /* MG Veen 2: Adaptasi Tanpa Rencana (QTE) */
+        .qte-arena { position: relative; width: 280px; height: 280px; margin: 0 auto 30px; background: rgba(0,0,0,0.3); border-radius: 50%; border: 1px dashed var(--veen-col); display: flex; justify-content: center; align-items: center;}
+        .qte-center { position: absolute; font-size: 60px; font-weight: bold; color: var(--veen-col); text-shadow: 0 0 25px var(--veen-col); }
+        .qte-btn { position: absolute; width: 60px; height: 60px; font-size: 24px; background: rgba(0,0,0,0.8); border: 2px solid var(--veen-col); color: #fff; border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s;}
+        .qte-btn:hover { background: var(--veen-col); color: #000; box-shadow: 0 0 20px var(--veen-col); transform: scale(1.1);}
+        .qte-up { top: -20px; left: 50%; transform: translateX(-50%); } .qte-down { bottom: -20px; left: 50%; transform: translateX(-50%); }
+        .qte-left { left: -20px; top: 50%; transform: translateY(-50%); } .qte-right { right: -20px; top: 50%; transform: translateY(-50%); }
+        .qte-timer-bg { width: 260px; height: 12px; background: #064e3b; position: absolute; bottom: -40px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2);}
+        .qte-timer-fill { width: 100%; height: 100%; background: var(--danger); transition: width 0.1s linear; }
+
+        /* MG Veen 3: Menjadi Air (Stealth) */
+        .stealth-container { display: flex; flex-direction: column; align-items: center; gap: 20px; margin-bottom: 20px; background: rgba(0,0,0,0.4); padding: 25px; border-radius: 15px; border: 1px solid var(--border-glow);}
+        .speed-gauge { width: 100%; height: 40px; background: #064e3b; border-radius: 20px; border: 2px solid #fff; position: relative; overflow: hidden; box-shadow: inset 0 0 15px rgba(0,0,0,0.8);}
+        .safe-zone { position: absolute; left: 40%; width: 20%; height: 100%; background: rgba(52, 211, 153, 0.6); border-left: 2px dashed #fff; border-right: 2px dashed #fff; }
+        .speed-pointer { position: absolute; left: 0%; top: 0; width: 10px; height: 100%; background: #fff; transform: translateX(-50%); transition: left 0.1s; box-shadow: 0 0 15px #fff; border-radius: 5px;}
+        .btn-hold { padding: 15px 40px; font-size: 16px; font-weight: bold; background: var(--veen-col); color: #000; border: none; border-radius: 40px; cursor: pointer; box-shadow: 0 8px 25px rgba(52, 211, 153, 0.5); text-transform: uppercase; letter-spacing: 2px;}
+        .btn-hold:active { transform: scale(0.95); background: #10b981;}
+        .detection-bar-bg { width: 100%; height: 15px; background: #064e3b; border-radius: 8px; border: 1px solid #ef4444; overflow: hidden; position: relative; }
+        .detection-bar-fill { width: 0%; height: 100%; background: var(--danger); transition: width 0.2s; }
+
+        /* MG Tide 1: Memanfaatkan Arus (Fishing Bar) */
+        .riding-arena { width: 100%; height: 50px; background: #064e3b; border-radius: 25px; border: 2px solid var(--tide-col); position: relative; overflow: hidden; margin-bottom: 20px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);}
+        .riding-wave { position: absolute; top: 0; left: 0%; width: 30%; height: 100%; background: rgba(45, 212, 191, 0.4); border-left: 3px solid var(--tide-col); border-right: 3px solid var(--tide-col); transition: left 0.1s linear;}
+        .riding-player { position: absolute; top: 10%; left: 10%; width: 40px; height: 80%; background: #fff; border-radius: 20px; transform: translateX(-50%); transition: left 0.1s linear; box-shadow: 0 0 15px #fff;}
+        .riding-prog-bg { width: 100%; height: 15px; background: #022c22; border-radius: 8px; overflow: hidden; margin-bottom: 20px; border: 1px solid var(--tide-col);}
+        .riding-prog-fill { width: 0%; height: 100%; background: var(--tide-col); transition: 0.1s;}
+
+        /* MG Tide 2: Bertahan dengan Sedikit (Minimalist Survival) */
+        .zen-circle { width: 200px; height: 200px; border-radius: 50%; border: 4px solid var(--tide-col); margin: 0 auto 30px; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; background: rgba(0,0,0,0.5);}
+        .zen-fill { position: absolute; bottom: 0; width: 100%; height: 100%; background: var(--tide-col); transition: height 0.1s linear;}
+        .zen-danger-line { position: absolute; bottom: 20%; width: 100%; height: 2px; border-top: 2px dashed var(--danger); z-index: 2;}
+
+        /* MG Tide 3: Solusi Sederhana (Trick) */
+        .trick-arena { padding: 40px; background: rgba(0,0,0,0.5); border-radius: 15px; border: 1px dashed var(--danger); margin-bottom: 20px;}
+        .trick-whirlpool { font-size: 60px; animation: spin-trick 2s linear infinite; margin-bottom: 20px;}
+        @keyframes spin-trick { 100% { transform: rotate(360deg); } }
+        .trick-btn { background: var(--danger); color: #fff; padding: 15px 30px; font-size: 18px; border: 2px solid #7f1d1d; border-radius: 10px; cursor: pointer; font-weight: bold; width: 100%; text-transform: uppercase; transition: 0.2s; box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);}
+        .trick-btn:hover { background: #b91c1c; transform: scale(1.05);}
+        .trick-prog { width: 100%; height: 10px; background: #064e3b; margin-top: 20px; border-radius: 5px; overflow: hidden;}
+        .trick-prog-fill { width: 0%; height: 100%; background: var(--tide-col); transition: width 1s linear;}
+
+        /* Shared UI Elements */
+        .result-text { font-size: 18px; font-weight: bold; margin-top: 15px; min-height: 25px; text-align: center; letter-spacing: 1px;}
+        .btn-close-modal { margin-top: 25px; padding: 15px 35px; background: var(--success); border: none; color: #000; font-weight: bold; cursor: pointer; border-radius: 30px; display: none; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 5px 20px rgba(16, 185, 129, 0.4); transition: 0.3s;}
+        .btn-close-modal:hover { background: #059669; transform: translateY(-3px);}
+        
+        /* TOAST */
+        .quest-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(2, 44, 34, 0.95); color: #fff; padding: 15px 30px; border-radius: 30px; border: 1px solid var(--accent); font-weight: bold; z-index: 9999; opacity: 0; pointer-events: none; transition: 0.4s; box-shadow: 0 10px 30px rgba(20, 184, 166, 0.4); text-align: center; text-transform: uppercase; letter-spacing: 1px;}
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.reward { border-color: var(--kelp-glow); color: var(--kelp-glow); box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4); }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #020617; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="goBackToPemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="sun-rays"></div>
+    <div class="ambient" id="ambient"></div>
+    <div id="quest-toast" class="quest-toast">Pesan Sistem...</div>
+
+    <div id="scene-hub" class="scene scene-active">
+        <div class="hub-container">
+            <div class="left-panel">
+                <div class="kelp-forest" id="kelp-container"></div>
+                <div class="elder-box">
+                    <div class="elder-header">
+                        <div class="elder-avatar">🌿</div>
+                        <div class="elder-name">Ketua Fluvaris</div>
+                    </div>
+                    <div class="elder-dialog">
+                        "Arus di sini sering menipu mata. Temui Veen jika kau ingin belajar mengikuti aliran kehidupan, atau temui Tide untuk memahami bagaimana memanfaatkan apa yang tersisa."
+                    </div>
+                </div>
+            </div>
+            <div class="right-panel">
+                <h1 class="area-title">Hutan Kelp Adaptasi</h1>
+                
+                <!-- Progress Indicator -->
+                <div style="text-align: center; font-weight: bold; color: var(--kelp-glow); margin-bottom: 5px; letter-spacing: 1px;" id="progress-indicator">ALIRAN ADAPTASI: 0 / 6</div>
+
+                <div class="sub-npc-card veen" onclick="openQuestBoard('veen')">
+                    <div class="sub-avatar">🍃</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--veen-col);">Veen</h3>
+                        <p>Penari Arus Liar (3 Quest Tersedia)</p>
+                    </div>
+                </div>
+
+                <div class="sub-npc-card tide" onclick="openQuestBoard('tide')">
+                    <div class="sub-avatar">💧</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--tide-col);">Tide</h3>
+                        <p>Sang Pemanfaat Celah (3 Quest Tersedia)</p>
+                    </div>
+                </div>
+
+                <button class="btn-map" style="margin-top: 20px;" onclick="goBackToPemukiman()">⬅ KEMBALI KE PUSAT ARUS</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scene-qb-veen" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--veen-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--veen-col);">🍃</div>
+                <h2 style="color: var(--veen-col); margin-bottom: 10px;">VEEN</h2>
+                <div class="qb-dialog">
+                    "Mengapa harus melawan arus jika kau bisa menungganginya? Insting sejati tahu kapan harus berhenti bertarung."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--veen-col); color: var(--veen-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card veen active" id="vq1">
+                    <div class="q-title" style="color: var(--veen-col);">1. Jalan Paling Mudah</div>
+                    <p class="q-desc">Bergeraklah searah dengan arus. Memilih jalan termudah bukanlah kelemahan, melainkan kecerdasan alamiah.</p>
+                    <button class="btn-action" style="background: var(--veen-col); color: #000;" onclick="openMiniGame('mg-vq1')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card veen active" id="vq2">
+                    <div class="q-title" style="color: var(--veen-col);">2. Tanpa Perlawanan</div>
+                    <p class="q-desc">Arus berubah secara acak. Latih refleks instingmu untuk segera menyesuaikan tanpa berpikir panjang.</p>
+                    <button class="btn-action" style="background: var(--veen-col); color: #000;" onclick="openMiniGame('mg-vq2')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card veen active" id="vq3">
+                    <div class="q-title" style="color: var(--veen-col);">3. Ikuti Gerakan Alam</div>
+                    <p class="q-desc">Tahan kecepatan renangmu di zona aman agar gerakanmu menyatu dengan alam dan tidak terdeteksi.</p>
+                    <button class="btn-action" style="background: var(--veen-col); color: #000;" onclick="openMiniGame('mg-vq3')">[ MULAI QUEST ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scene-qb-tide" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--tide-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--tide-col);">💧</div>
+                <h2 style="color: var(--tide-col); margin-bottom: 10px;">TIDE</h2>
+                <div class="qb-dialog">
+                    "Mereka yang serakah akan kehabisan tenaga. Celah terkecil pun bisa memberikan dorongan terbesar jika dimanfaatkan."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--tide-col); color: var(--tide-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card tide active" id="tq1">
+                    <div class="q-title" style="color: var(--tide-col);">1. Memanfaatkan Arus</div>
+                    <p class="q-desc">Tahan tombol agar posisimu tetap berada di dalam arus ombak yang bergerak untuk mengisi tenaga.</p>
+                    <button class="btn-action" style="background: var(--tide-col); color: #000;" onclick="openMiniGame('mg-tq1')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card tide active" id="tq2">
+                    <div class="q-title" style="color: var(--tide-col);">2. Bertahan dengan Sedikit</div>
+                    <p class="q-desc">Energi terus menurun. Hanya isi ulang saat energi berada di batas kritis (Zona Merah). Jangan serakah!</p>
+                    <button class="btn-action" style="background: var(--tide-col); color: #000;" onclick="openMiniGame('mg-tq2')">[ MULAI QUEST ]</button>
+                </div>
+                <div class="quest-card tide active" id="tq3">
+                    <div class="q-title" style="color: var(--tide-col);">3. Solusi Sederhana</div>
+                    <p class="q-desc">Terkadang solusi paling cerdas adalah tidak melakukan apa-apa. Lewati pusaran tanpa membuang tenaga.</p>
+                    <button class="btn-action" style="background: var(--tide-col); color: #000;" onclick="openMiniGame('mg-tq3')">[ MULAI QUEST ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="mg-vq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--veen-col);">
+            <div class="mg-title" style="color: var(--veen-col);">Jalan Paling Mudah</div>
+            <div class="mg-inst">Klik tombol arah yang <b>SAMA</b> dengan indikator arus di layar.</div>
+            <div class="flow-container">
+                <div class="flow-indicator" id="vq1-indicator">Arus: KANAN ➔</div>
+                <div class="flow-btns">
+                    <button class="btn-dir" onclick="flowMove('KIRI')">⬅ KIRI</button>
+                    <button class="btn-dir" onclick="flowMove('KANAN')">KANAN ➡</button>
+                </div>
+                <div class="flow-progress-bg"><div class="flow-progress-fill" id="vq1-progress"></div></div>
+            </div>
+            <div id="res-vq1" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--veen-col);" onclick="closeMiniGame('mg-vq1')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq1" onclick="closeModal('mg-vq1', 'vq1')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-vq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--veen-col);">
+            <div class="mg-title" style="color: var(--veen-col);">Tanpa Perlawanan</div>
+            <div class="mg-inst">Tekan panah yang sesuai dengan arah di tengah SEBELUM waktu habis!</div>
+            <div style="font-weight: bold; margin-bottom: 10px; font-size: 18px;">Skor: <span id="vq2-score" style="color: var(--veen-col);">0</span> / 5</div>
+            <div class="qte-arena">
+                <div class="qte-center" id="qte-dir">⬆</div>
+                <button class="qte-btn qte-up" onclick="qtePress('UP')">⬆</button>
+                <button class="qte-btn qte-down" onclick="qtePress('DOWN')">⬇</button>
+                <button class="qte-btn qte-left" onclick="qtePress('LEFT')">⬅</button>
+                <button class="qte-btn qte-right" onclick="qtePress('RIGHT')">➡</button>
+                <div class="qte-timer-bg"><div class="qte-timer-fill" id="qte-timer-bar"></div></div>
+            </div>
+            <button class="btn-action" style="background: var(--veen-col); color: #000; margin-bottom: 20px;" id="btn-start-vq2" onclick="startQTE()">[ Latih Refleks ]</button>
+            <div id="res-vq2" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--veen-col);" onclick="closeMiniGame('mg-vq2')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq2" onclick="closeModal('mg-vq2', 'vq2')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-vq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--veen-col);">
+            <div class="mg-title" style="color: var(--veen-col);">Ikuti Gerakan Alam</div>
+            <div class="mg-inst">Tahan BERENANG, lepaskan untuk melambat. Jaga garis putih di Zona Hijau.</div>
+            <div class="stealth-container">
+                <div class="speed-gauge">
+                    <div class="safe-zone"></div>
+                    <div class="speed-pointer" id="vq3-pointer"></div>
+                </div>
+                <button class="btn-hold" id="btn-swim" 
+                    onmousedown="startSwim(event)" onmouseup="stopSwim(event)" onmouseleave="stopSwim(event)" 
+                    ontouchstart="startSwim(event)" ontouchend="stopSwim(event)" ontouchcancel="stopSwim(event)">
+                    🌊 BERENANG (TAHAN)
+                </button>
+                <div style="width: 100%; text-align: left; font-size: 12px; color: #fca5a5; font-weight: bold;">Tingkat Kecurigaan Arus:</div>
+                <div class="detection-bar-bg"><div class="detection-bar-fill" id="vq3-detection"></div></div>
+            </div>
+            <div style="font-weight: bold; color: var(--veen-col); font-size: 18px;" id="vq3-survive">Waktu Harmoni: 0s / 10s</div>
+            <div id="res-vq3" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--veen-col);" onclick="closeMiniGame('mg-vq3')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq3" onclick="closeModal('mg-vq3', 'vq3')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-tq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--tide-col);">
+            <div class="mg-title" style="color: var(--tide-col);">Memanfaatkan Arus</div>
+            <div class="mg-inst">Tahan tombol untuk menjaga Titik Putih tetap di dalam Arus Hijau. Penuhi bar tenaga!</div>
+            <div class="riding-arena">
+                <div class="riding-wave" id="tq1-wave"></div>
+                <div class="riding-player" id="tq1-player"></div>
+            </div>
+            <div class="riding-prog-bg"><div class="riding-prog-fill" id="tq1-prog"></div></div>
+            <button class="btn-hold" style="background: var(--tide-col); margin-bottom: 20px; width: 100%;" id="btn-tq1"
+                onmousedown="tq1Hold(true)" onmouseup="tq1Hold(false)" onmouseleave="tq1Hold(false)"
+                ontouchstart="tq1Hold(true)" ontouchend="tq1Hold(false)">
+                [ TAHAN POSISI ]
+            </button>
+            <div id="res-tq1" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--tide-col);" onclick="closeMiniGame('mg-tq1')">BATAL</button>
+            <button class="btn-close-modal" id="close-tq1" onclick="closeModal('mg-tq1', 'tq1')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-tq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--tide-col);">
+            <div class="mg-title" style="color: var(--tide-col);">Bertahan dengan Sedikit</div>
+            <div class="mg-inst">Energi menurun otomatis. Hanya TEKAN ISI ULANG saat energi berada di bawah garis putus-putus merah! Bertahanlah 3x.</div>
+            <div style="font-weight:bold; margin-bottom: 10px; font-size: 18px;">Sukses Bertahan: <span id="tq2-score" style="color: var(--tide-col);">0</span>/3</div>
+            <div class="zen-circle">
+                <div class="zen-danger-line"></div>
+                <div class="zen-fill" id="tq2-fill"></div>
+            </div>
+            <button class="btn-action" style="background: var(--tide-col); color: #000; margin-bottom: 20px;" id="btn-tq2-action" onclick="tq2Refill()">[ ISI ULANG ENERGI ]</button>
+            <div id="res-tq2" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--tide-col);" onclick="closeMiniGame('mg-tq2')">BATAL</button>
+            <button class="btn-close-modal" id="close-tq2" onclick="closeModal('mg-tq2', 'tq2')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-tq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--tide-col);">
+            <div class="mg-title" style="color: var(--tide-col);">Solusi Sederhana</div>
+            <div class="mg-inst">Pusaran arus menghalangi jalanmu. Gunakan instingmu untuk menemukan solusi. Ingat, terkadang tidak berbuat apa-apa adalah solusi terbaik.</div>
+            
+            <div class="trick-arena">
+                <div class="trick-whirlpool">🌀</div>
+                <button class="trick-btn" onclick="tq3Fail()">LAWAN ARUS</button>
+                <div class="trick-prog"><div class="trick-prog-fill" id="tq3-prog"></div></div>
+            </div>
+            
+            <div id="res-tq3" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--tide-col);" onclick="closeMiniGame('mg-tq3')">BATAL</button>
+            <button class="btn-close-modal" id="close-tq3" onclick="closeModal('mg-tq3', 'tq3')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. AMBIENT SPORES ---
+        const ambient = document.getElementById('ambient');
+        for (let i = 0; i < 40; i++) {
+            let spore = document.createElement('div');
+            spore.classList.add('spore');
+            spore.style.left = Math.random() * 100 + 'vw';
+            spore.style.animationDuration = (Math.random() * 6 + 4) + 's';
+            spore.style.animationDelay = Math.random() * 5 + 's';
+            ambient.appendChild(spore);
+        }
+
+        const kelpContainer = document.getElementById('kelp-container');
+        for(let i=0; i<4; i++) {
+            let stalk = document.createElement('div'); stalk.className = 'kelp-stalk';
+            for(let j=0; j<6; j++) {
+                let leaf = document.createElement('div'); leaf.className = 'kelp-leaf';
+                leaf.style.bottom = (15 * j + 15) + '%';
+                leaf.style.left = (j%2===0) ? '10px' : '-35px';
+                leaf.style.transformOrigin = (j%2===0) ? 'left center' : 'right center';
+                stalk.appendChild(leaf);
+            }
+            kelpContainer.appendChild(stalk);
+        }
+
+        // --- 2. GLOBAL & REWARDS ---
+        const maindraItems = [
+            { name: 'Daun Kelp', id: 'daunKelp' }, 
+            { name: 'Getah Zamrud', id: 'getahZamrud' }, 
+            { name: 'Batu Arus', id: 'batuArus' }, 
+            { name: 'Tetesan Embun', id: 'tetesanEmbun' }
+        ];
+        let questState = { vq1: false, vq2: false, vq3: false, tq1: false, tq2: false, tq3: false };
+        let completedCount = 0;
+
+        function showToast(msg, isReward = false) {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = msg;
+            toast.className = 'quest-toast show' + (isReward ? ' reward' : '');
+            setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function checkGlobalCompletion() {
+            if (completedCount === 6) {
+                let stats = JSON.parse(localStorage.getItem('maindraVillageSave')) || {};
+                stats.kelpCleared = true;
+                localStorage.setItem('maindraVillageSave', JSON.stringify(stats));
+                setTimeout(() => { showToast("SELAMAT! Aliran Adaptasi Telah Terasah Sempurna.", true); }, 2000);
+            }
+        }
+
+        function claimReward(questId) {
+            if (questState[questId]) return;
+            questState[questId] = true;
+            completedCount++;
+            
+            document.getElementById('progress-indicator').innerText = `ALIRAN ADAPTASI: ${completedCount} / 6`;
+
+            let qCard = document.getElementById(questId);
+            qCard.classList.add('completed');
+            qCard.querySelector('.btn-action').innerText = "[ SELESAI ]";
+            qCard.querySelector('.btn-action').disabled = true;
+
+            let randomItem = maindraItems[Math.floor(Math.random() * maindraItems.length)];
+            let qty = Math.floor(Math.random() * 3) + 1;
+            
+            // Simpan ke global inventory
+            globalInventory[randomItem.id] = (globalInventory[randomItem.id] || 0) + qty;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+
+            showToast(`Misi Selesai! Mendapatkan: ${qty}x ${randomItem.name}`, true);
+            checkGlobalCompletion();
+        }
+
+        // --- 3. SCENE ROUTING ---
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 400);
+        }
+
+        function openQuestBoard(npc) { switchScene('scene-hub', `scene-qb-${npc}`); }
+        function closeQuestBoard() { 
+            document.getElementById('scene-qb-veen').classList.replace('scene-active', 'scene-hidden');
+            document.getElementById('scene-qb-tide').classList.replace('scene-active', 'scene-hidden');
+            setTimeout(() => document.getElementById('scene-hub').classList.replace('scene-hidden', 'scene-active'), 400);
+        }
+
+        function openMiniGame(id) {
+            document.getElementById(id).classList.remove('scene-hidden');
+            document.getElementById(id).classList.add('scene-active');
+            
+            if(id==='mg-vq1') resetVQ1();
+            if(id==='mg-vq2') resetVQ2();
+            if(id==='mg-vq3') resetVQ3();
+            if(id==='mg-tq1') resetTQ1();
+            if(id==='mg-tq2') resetTQ2();
+            if(id==='mg-tq3') resetTQ3();
+        }
+
+        function closeMiniGame(id) {
+            document.getElementById(id).classList.remove('scene-active');
+            document.getElementById(id).classList.add('scene-hidden');
+            
+            clearInterval(qteBarInterval); clearInterval(stealthLoop);
+            clearInterval(tq1Int); clearInterval(tq2Int); clearTimeout(tq3Timeout); clearInterval(tq3ProgInt);
+        }
+
+        function closeModal(minigameId, questId) {
+            setTimeout(() => {
+                closeMiniGame(minigameId);
+                claimReward(questId);
+            }, 500);
+        }
+
+        // ================= MG VEEN 1: Ikuti Arus =================
+        let vq1Prog = 0; let vq1Flow = "KANAN";
+        function resetVQ1() {
+            vq1Prog = 0; document.getElementById('vq1-progress').style.width = '0%';
+            document.getElementById('res-vq1').innerText = ""; document.getElementById('close-vq1').style.display = "none";
+            setVRandomFlow();
+        }
+        function setVRandomFlow() {
+            vq1Flow = Math.random() > 0.5 ? "KANAN" : "KIRI";
+            document.getElementById('vq1-indicator').innerText = vq1Flow === "KANAN" ? "Arus: KANAN ➔" : "⬅ Arus: KIRI";
+        }
+        function flowMove(dir) {
+            let res = document.getElementById('res-vq1');
+            if (dir === vq1Flow) {
+                vq1Prog++; document.getElementById('vq1-progress').style.width = (vq1Prog / 5 * 100) + '%';
+                res.innerText = "Bagus. Mengalir dengan alam."; res.style.color = "var(--success)";
+                if (vq1Prog >= 5) {
+                    res.innerText = "Berhasil! Kau selaras dengan arus Hutan Kelp.";
+                    document.getElementById('close-vq1').style.display = "block";
+                    document.getElementById('vq1-indicator').innerText = "Harmoni Tercapai";
+                } else setVRandomFlow();
+            } else {
+                vq1Prog = 0; document.getElementById('vq1-progress').style.width = '0%';
+                res.innerText = "Melawan arus! Terseret kembali."; res.style.color = "var(--danger)";
+                setVRandomFlow();
+            }
+        }
+
+        // ================= MG VEEN 2: QTE =================
+        const qteDirs = [ {id:'UP', icon:'⬆'}, {id:'DOWN', icon:'⬇'}, {id:'LEFT', icon:'⬅'}, {id:'RIGHT', icon:'➡'} ];
+        let vq2Score=0; let qteCurr=null; let qteBarInterval; let isQTE=false; let qteTime=100;
+        function resetVQ2() {
+            vq2Score=0; isQTE=false; clearInterval(qteBarInterval);
+            document.getElementById('vq2-score').innerText = "0"; document.getElementById('qte-dir').innerText = "❓";
+            document.getElementById('qte-timer-bar').style.width = '100%'; document.getElementById('res-vq2').innerText = "";
+            document.getElementById('btn-start-vq2').style.display = "block"; document.getElementById('close-vq2').style.display = "none";
+        }
+        function startQTE() { resetVQ2(); isQTE = true; document.getElementById('btn-start-vq2').style.display = "none"; nextQTE(); }
+        function nextQTE() {
+            if(!isQTE) return; clearInterval(qteBarInterval); qteTime=100; document.getElementById('qte-timer-bar').style.width = '100%';
+            qteCurr = qteDirs[Math.floor(Math.random() * qteDirs.length)]; document.getElementById('qte-dir').innerText = qteCurr.icon;
+            let dropRate = 2 + (vq2Score * 1.5);
+            qteBarInterval = setInterval(() => {
+                qteTime -= dropRate; if(qteTime<0) qteTime=0;
+                document.getElementById('qte-timer-bar').style.width = qteTime + '%';
+                if(qteTime<=0) failQTE("Terlambat bereaksi!");
+            }, 50);
+        }
+        function qtePress(dirId) {
+            if(!isQTE) return;
+            if(dirId === qteCurr.id) {
+                vq2Score++; document.getElementById('vq2-score').innerText = vq2Score;
+                if(vq2Score>=5) winQTE(); else nextQTE();
+            } else failQTE("Salah arah! Refleks gagal.");
+        }
+        function failQTE(msg) {
+            isQTE=false; clearInterval(qteBarInterval);
+            let res = document.getElementById('res-vq2'); res.innerText = msg; res.style.color = "var(--danger)";
+            document.getElementById('btn-start-vq2').style.display = "block"; document.getElementById('btn-start-vq2').innerText = "[ Coba Lagi ]";
+        }
+        function winQTE() {
+            isQTE=false; clearInterval(qteBarInterval); document.getElementById('qte-timer-bar').style.width='100%'; document.getElementById('qte-dir').innerText="✔";
+            let res = document.getElementById('res-vq2'); res.innerText = "Kelincahan insting luar biasa!"; res.style.color = "var(--success)";
+            document.getElementById('close-vq2').style.display = "block";
+        }
+
+        // ================= MG VEEN 3: Stealth Speed =================
+        let speed=0; let detection=0; let stealthTime=0; let isSwim=false; let stealthLoop;
+        function resetVQ3() {
+            speed=0; detection=0; stealthTime=0; isSwim=false; clearInterval(stealthLoop);
+            document.getElementById('vq3-pointer').style.left='0%'; document.getElementById('vq3-detection').style.width='0%';
+            document.getElementById('vq3-survive').innerText="Waktu Harmoni: 0s / 10s"; document.getElementById('vq3-survive').style.color="var(--veen-col)";
+            document.getElementById('res-vq3').innerText=""; document.getElementById('btn-swim').style.display="block"; document.getElementById('close-vq3').style.display="none";
+            stealthLoop = setInterval(logicVQ3, 100);
+        }
+        function startSwim(e) { if(e) e.preventDefault(); isSwim=true; }
+        function stopSwim(e) { if(e) e.preventDefault(); isSwim=false; }
+        function logicVQ3() {
+            if(isSwim) speed+=3.5; else speed-=2.5;
+            if(speed>100) speed=100; if(speed<0) speed=0;
+            document.getElementById('vq3-pointer').style.left = speed+'%';
+            let isSafe = (speed>=40 && speed<=60);
+            if(isSafe) {
+                stealthTime+=0.1; detection-=1; if(detection<0) detection=0;
+                document.getElementById('vq3-survive').innerText=`Waktu Harmoni: ${Math.floor(stealthTime)}s / 10s`; document.getElementById('vq3-survive').style.color="var(--success)";
+            } else { detection+=2.5; document.getElementById('vq3-survive').style.color="var(--danger)"; }
+            document.getElementById('vq3-detection').style.width = detection+'%';
+            
+            if(detection>=100) {
+                clearInterval(stealthLoop); isSwim=false;
+                document.getElementById('res-vq3').innerText="Terdeteksi! Gerakanmu tidak menyatu."; document.getElementById('res-vq3').style.color="var(--danger)";
+                document.getElementById('btn-swim').style.display="none"; setTimeout(resetVQ3, 2000);
+            } else if(stealthTime>=10) {
+                clearInterval(stealthLoop); isSwim=false;
+                document.getElementById('res-vq3').innerText="Sempurna. Menyatu bagai air."; document.getElementById('res-vq3').style.color="var(--success)";
+                document.getElementById('btn-swim').style.display="none"; document.getElementById('close-vq3').style.display="block";
+            }
+        }
+
+        // ================= MG TIDE 1: Riding the Wave =================
+        let tq1Int; let wavePos=0; let waveDir=1; let waveSpeed=2; let playerPos=10; let isHold=false; let tq1Prog=0;
+        function resetTQ1() {
+            clearInterval(tq1Int); wavePos=0; waveDir=1; waveSpeed=2; playerPos=10; isHold=false; tq1Prog=0;
+            document.getElementById('tq1-wave').style.left = '0%'; document.getElementById('tq1-player').style.left = '10%';
+            document.getElementById('tq1-prog').style.width = '0%'; document.getElementById('res-tq1').innerText = "";
+            document.getElementById('close-tq1').style.display = "none"; document.getElementById('btn-tq1').style.display = "block";
+            
+            tq1Int = setInterval(() => {
+                wavePos += waveDir * waveSpeed;
+                if(wavePos > 70 || wavePos < 0) { waveDir *= -1; waveSpeed = Math.random()*2 + 1; }
+                document.getElementById('tq1-wave').style.left = wavePos + '%';
+
+                if(isHold) playerPos += 3; else playerPos -= 3;
+                if(playerPos > 100) playerPos = 100; if(playerPos < 0) playerPos = 0;
+                document.getElementById('tq1-player').style.left = playerPos + '%';
+
+                if(playerPos >= wavePos && playerPos <= wavePos + 30) {
+                    tq1Prog += 0.5;
+                    if(tq1Prog >= 100) {
+                        tq1Prog = 100; clearInterval(tq1Int);
+                        document.getElementById('res-tq1').innerText = "Arus berhasil dimanfaatkan!"; document.getElementById('res-tq1').style.color = "var(--success)";
+                        document.getElementById('close-tq1').style.display = "block"; document.getElementById('btn-tq1').style.display = "none";
+                    }
+                } else { tq1Prog -= 0.2; if(tq1Prog < 0) tq1Prog = 0; }
+                document.getElementById('tq1-prog').style.width = tq1Prog + '%';
+            }, 50);
+        }
+        function tq1Hold(state) { isHold = state; }
+
+        // ================= MG TIDE 2: Minimalist Survival =================
+        let tq2Int; let zenEnergy = 100; let tq2Score = 0; let isZenActive = false;
+        function resetTQ2() {
+            clearInterval(tq2Int); zenEnergy = 100; tq2Score = 0; isZenActive = true;
+            document.getElementById('tq2-fill').style.height = '100%'; document.getElementById('tq2-score').innerText = '0';
+            document.getElementById('res-tq2').innerText = ""; document.getElementById('close-tq2').style.display = "none";
+            document.getElementById('btn-tq2-action').style.display = "block";
+            
+            tq2Int = setInterval(() => {
+                zenEnergy -= 1.5;
+                if(zenEnergy <= 0) {
+                    zenEnergy = 0; clearInterval(tq2Int); isZenActive = false;
+                    document.getElementById('res-tq2').innerText = "Energi habis. Kau terlalu lambat."; document.getElementById('res-tq2').style.color = "var(--danger)";
+                    setTimeout(resetTQ2, 2000);
+                }
+                document.getElementById('tq2-fill').style.height = zenEnergy + '%';
+            }, 50);
+        }
+        function tq2Refill() {
+            if(!isZenActive) return;
+            if(zenEnergy <= 20) {
+                tq2Score++; document.getElementById('tq2-score').innerText = tq2Score;
+                zenEnergy = 100;
+                if(tq2Score >= 3) {
+                    clearInterval(tq2Int); isZenActive = false;
+                    document.getElementById('res-tq2').innerText = "Sempurna. Mengambil hanya saat butuh."; document.getElementById('res-tq2').style.color = "var(--success)";
+                    document.getElementById('close-tq2').style.display = "block"; document.getElementById('btn-tq2-action').style.display = "none";
+                }
+            } else {
+                clearInterval(tq2Int); isZenActive = false;
+                document.getElementById('res-tq2').innerText = "Kau serakah! Tenaga terbuang sia-sia."; document.getElementById('res-tq2').style.color = "var(--danger)";
+                setTimeout(resetTQ2, 2000);
+            }
+        }
+
+        // ================= MG TIDE 3: Solusi Sederhana =================
+        let tq3Timeout; let tq3ProgInt; let tq3Prog = 0; let tq3Active = false;
+        function resetTQ3() {
+            clearTimeout(tq3Timeout); clearInterval(tq3ProgInt); tq3Prog = 0; tq3Active = true;
+            document.getElementById('tq3-prog').style.width = '0%'; document.getElementById('res-tq3').innerText = "";
+            document.getElementById('close-tq3').style.display = "none";
+            
+            tq3ProgInt = setInterval(() => {
+                if(!tq3Active) return;
+                tq3Prog += 20; document.getElementById('tq3-prog').style.width = tq3Prog + '%';
+            }, 1000);
+
+            tq3Timeout = setTimeout(() => {
+                if(!tq3Active) return;
+                tq3Active = false; clearInterval(tq3ProgInt);
+                document.getElementById('res-tq3').innerText = "Benar. Terkadang, menunggu adalah solusi terbaik."; document.getElementById('res-tq3').style.color = "var(--success)";
+                document.getElementById('close-tq3').style.display = "block";
+            }, 5000);
+        }
+        function tq3Fail() {
+            if(!tq3Active) return;
+            tq3Active = false; clearTimeout(tq3Timeout); clearInterval(tq3ProgInt);
+            document.getElementById('tq3-prog').style.width = '0%';
+            document.getElementById('res-tq3').innerText = "Melawan arus hanya akan membuatmu tenggelam. Tenangkan dirimu."; document.getElementById('res-tq3').style.color = "var(--danger)";
+            setTimeout(resetTQ3, 2000);
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function goBackToPemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => {
+                window.location.href = 'pemukiman.html'; 
+            }, 800);
+        }
+    </script>
+</body>
+</html>

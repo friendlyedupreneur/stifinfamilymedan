@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pertempuran Palung Ma'indra</title>
+    <style>
+        /* [SECTION: COLOR VARIABLES - MA'INDRA THEME] */
+        :root {
+            --maindra-deep: #020617;
+            --maindra-water: #0ea5e9;   /* Ocean Blue */
+            --maindra-glow: #38bdf8;    /* Light Cyan Glow */
+            --hp-green: #10b981;
+            --hp-red: #f43f5e;
+            --panel-bg: rgba(2, 12, 27, 0.95);
+            --border-glow: #0ea5e9;
+            --text-light: #e0f2fe;
+            --text-cyan: #7dd3fc;
+        }
+
+        /* [SECTION: BASE STYLES] */
+        body {
+            margin: 0; padding: 0; height: 100vh; 
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at bottom, #0c4a6e 0%, var(--maindra-deep) 100%);
+            color: var(--text-light); 
+            overflow: hidden; 
+            user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column;
+        }
+
+        /* [SECTION: AMBIENT WATER CURRENTS] */
+        .water-currents { 
+            position: absolute; width: 100%; height: 100%; 
+            pointer-events: none; opacity: 0.3; 
+            background: repeating-linear-gradient(0deg, transparent, transparent 40px, var(--maindra-water) 42px, transparent 44px); 
+            animation: currentFlow 4s linear infinite;
+        }
+        @keyframes currentFlow { 0% { transform: translateY(0); } 100% { transform: translateY(-84px); } }
+
+        /* [SECTION: BATTLE ARENA] */
+        .arena { 
+            flex: 1; display: flex; justify-content: space-around; 
+            align-items: center; padding: 40px; position: relative; z-index: 5;
+        }
+        
+        .entity { display: flex; flex-direction: column; align-items: center; width: 300px; }
+        .sprite-box { 
+            width: 180px; height: 180px; display: flex; justify-content: center; 
+            align-items: center; font-size: 100px; 
+            filter: drop-shadow(0 0 25px rgba(14, 165, 233, 0.4)); 
+            transition: 0.2s; position: relative;
+        }
+        
+        .entity-name { font-size: 20px; font-weight: 900; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 3px; color: var(--text-cyan); text-align: center;}
+        .entity-weapon { 
+            font-size: 12px; color: var(--maindra-glow); margin-bottom: 15px; 
+            background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 20px; 
+            font-weight: bold; border: 1px solid var(--maindra-water); text-align: center;
+        }
+        
+        /* [SECTION: HP BARS] */
+        .bar-bg { width: 100%; height: 22px; background: rgba(0,0,0,0.8); border: 2px solid #0c4a6e; border-radius: 15px; overflow: hidden; position: relative; }
+        .hp-fill { height: 100%; background: var(--hp-green); transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); width: 100%; }
+        .hp-text { position: absolute; width: 100%; text-align: center; font-size: 13px; font-weight: bold; line-height: 22px; top: 0; left: 0; text-shadow: 1px 1px 2px #000; }
+
+        /* [SECTION: ANIMATIONS] */
+        .anim-attack-right { animation: atkRight 0.3s ease-in; }
+        @keyframes atkRight { 0% {transform: translateX(0);} 50% {transform: translateX(120px) scale(1.3) rotate(15deg);} 100% {transform: translateX(0);} }
+        
+        .anim-attack-left { animation: atkLeft 0.3s ease-in; }
+        @keyframes atkLeft { 0% {transform: translateX(0);} 50% {transform: translateX(-120px) scale(1.3) rotate(-15deg);} 100% {transform: translateX(0);} }
+        
+        .anim-hit { animation: hitShake 0.3s ease-in-out; filter: brightness(2) contrast(2) !important; }
+        @keyframes hitShake { 0%,100% {transform: translate(0,0);} 25% {transform: translate(-20px, 10px);} 75% {transform: translate(20px, -10px);} }
+        
+        .global-shake { animation: bigShake 0.4s; }
+        @keyframes bigShake { 0%,100% {transform: translate(0,0);} 25% {transform: translate(-10px, 10px);} 75% {transform: translate(10px, -10px);} }
+        
+        .boss-aura { animation: pulseBoss 2s infinite alternate; filter: drop-shadow(0 0 50px #0284c7); }
+        @keyframes pulseBoss { from { transform: scale(1); } to { transform: scale(1.15); filter: drop-shadow(0 0 80px #06b6d4); } }
+        
+        .anim-dodge { animation: dodgeAnim 0.5s ease-out; }
+        @keyframes dodgeAnim { 0% { opacity: 1; transform: translateX(0); } 50% { opacity: 0.3; transform: translateX(-50px) scale(0.9); } 100% { opacity: 1; transform: translateX(0); } }
+
+        /* [SECTION: POPUPS] */
+        .dmg-popup { position: absolute; font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 10px var(--maindra-water), 2px 2px 0 #000; pointer-events: none; animation: floatUp 1s forwards; z-index: 10;}
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(0.5); } 100% { opacity: 0; transform: translateY(-100px) scale(1.5); } }
+
+        /* [SECTION: UI BOTTOM PANEL] */
+        .bottom-panel { height: 180px; background: var(--panel-bg); border-top: 4px solid var(--maindra-water); display: flex; z-index: 10; backdrop-filter: blur(20px);}
+        
+        .log-box { flex: 2; padding: 20px; border-right: 2px solid #0c4a6e; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;}
+        .log-text { font-size: 14px; margin: 5px 0; color: #bae6fd; font-weight: bold; }
+        .log-text.player-log { color: var(--text-cyan); }
+        .log-text.system-log { color: #fff; text-transform: uppercase; letter-spacing: 1px; }
+
+        .action-menu { flex: 1; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn-action { 
+            background: rgba(14, 165, 233, 0.1); color: var(--text-light); border: 1px solid var(--maindra-water); 
+            border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.3s; 
+            text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .btn-action:hover:not(:disabled) { background: var(--maindra-water); color: #000; transform: translateY(-5px); box-shadow: 0 5px 20px var(--maindra-water); }
+        .btn-action:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+        .action-icon { font-size: 28px; margin-bottom: 5px;}
+
+        /* [SECTION: END SCREEN] */
+        #end-screen { 
+            position: absolute; top:0; left:0; width: 100%; height: 100%; 
+            background: rgba(2, 6, 23, 0.95); z-index: 100; display: flex; 
+            flex-direction: column; justify-content: center; align-items: center; 
+            opacity: 0; pointer-events: none; transition: 0.8s;
+            backdrop-filter: blur(10px);
+        }
+        .end-title { font-size: 50px; font-weight: 900; margin-bottom: 20px; color: var(--text-cyan); text-shadow: 0 0 30px var(--maindra-water); }
+        .loot-box { 
+            background: rgba(14, 165, 233, 0.1); border: 1px solid var(--maindra-water); 
+            padding: 30px; border-radius: 20px; text-align: center; color: #fff;
+            min-width: 300px; line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div class="water-currents"></div>
+        
+        <div class="arena">
+            <div class="entity">
+                <div class="entity-name">BOS CC</div>
+                <div class="entity-weapon" id="ui-weapon">Senjata: Tangan Kosong</div>
+                <div class="sprite-box" id="player-sprite">🌊</div>
+                <div class="bar-bg">
+                    <div class="hp-fill" id="player-hp-fill"></div>
+                    <div class="hp-text" id="player-hp-text">150 / 150</div>
+                </div>
+            </div>
+
+            <div style="font-size: 50px; font-weight: 900; color: var(--maindra-water); font-style: italic; text-shadow: 0 0 20px #000;">VS</div>
+
+            <div class="entity">
+                <div class="entity-name" id="enemy-name">???</div>
+                <div class="entity-weapon" id="enemy-type">Tipe: ???</div>
+                <div class="sprite-box" id="enemy-sprite" style="font-size: 110px;">❓</div>
+                <div class="bar-bg" style="border-color: var(--maindra-water);">
+                    <div class="hp-fill" id="enemy-hp-fill" style="background: var(--hp-red);"></div>
+                    <div class="hp-text" id="enemy-hp-text">0 / 0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="log-box" id="combat-log">
+                <div class="log-text system-log">Mendeteksi anomali arus di sekitar Ma'indra...</div>
+            </div>
+            
+            <div class="action-menu">
+                <button class="btn-action" id="btn-atk" onclick="playerAttack()">
+                    <span class="action-icon">🔱</span> SERANG
+                </button>
+                <button class="btn-action" id="btn-heal" onclick="playerHeal()">
+                    <span class="action-icon">🧪</span> ELIKSIR (<span id="ui-ramuan-count">0</span>)
+                </button>
+                <button class="btn-action" id="btn-def" onclick="playerDefend()">
+                    <span class="action-icon">〰️</span> MENGALIR
+                </button>
+                <button class="btn-action" id="btn-flee" onclick="fleeCombat()">
+                    <span class="action-icon">🏃</span> KABUR
+                </button>
+            </div>
+        </div>
+
+        <div id="end-screen">
+            <div class="end-title" id="end-title">MENANG!</div>
+            <div class="loot-box" id="end-desc"></div>
+            <button class="btn-action" style="margin-top: 20px; padding: 15px 40px; width: auto;" onclick="kembaliKeMap()">KEMBALI KE PUSAT ARUS</button>
+        </div>
+    </div>
+
+    <script>
+        // --- [SECTION: DATA SYSTEM SINKRONISASI] ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+
+        // Ambil data global inventory
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        let player = { 
+            hp: 100, maxHp: 150, 
+            weapon: 'Tangan Kosong', weaponDamage: 0,
+            eliksirBening: 0, 
+            isDefending: false
+        };
+
+        // --- [SECTION: ENEMY DATABASE] ---
+        const enemies = [
+            { name: "Kepiting Karang", type: "Monster Biasa", hp: 120, maxHp: 120, sprite: "🦀", atkMin: 10, atkMax: 20, drops: { karangBiru: [1, 3], pasirPalung: [1, 2] } },
+            { name: "Anomali Kaku", type: "Pikiran Karat", hp: 250, maxHp: 250, sprite: "🗿", atkMin: 15, atkMax: 30, drops: { tetesanEmbun: [1, 2], taliArus: [1, 2] } },
+            { name: "Pusaran Liar", type: "Mini Boss", hp: 450, maxHp: 450, sprite: "🌀", atkMin: 25, atkMax: 45, drops: { refleksBening: [1, 2], getahDamai: [1, 2], pasirPalung: [3, 5] } }
+        ];
+
+        const finalBoss = { 
+            name: "Kraken Palung Purba", type: "FINAL BOSS", hp: 2000, maxHp: 2000, sprite: "🦑", 
+            atkMin: 40, atkMax: 80, drops: { jantungMaindra: [1, 1], taliArus: [5, 10] }, isBoss: true 
+        };
+        
+        let currentEnemy = {};
+        let isPlayerTurn = true;
+        let isCombatActive = true;
+
+        // --- [SECTION: INITIALIZATION] ---
+        window.onload = function() {
+            loadPlayerData();
+            spawnEnemy();
+            updateUI();
+        };
+
+        function loadPlayerData() {
+            let saved = localStorage.getItem('maindraVillageSave');
+            if (saved) {
+                let data = JSON.parse(saved);
+                player = { ...player, ...data };
+            }
+            
+            let wpnStr = player.weapon || 'Tangan Kosong';
+            let atkBonus = player.weaponDamage > 0 ? ` (+${player.weaponDamage})` : '';
+            document.getElementById('ui-weapon').innerText = `Senjata: ${wpnStr}${atkBonus}`;
+            
+            if (wpnStr === 'Trisula Karang') document.getElementById('player-sprite').innerText = "🔱";
+            if (wpnStr === 'Pusaka Arus Mahardika') document.getElementById('player-sprite').innerText = "🌀";
+        }
+
+        function savePlayerData() {
+            // Sinkronkan loot ke global inventory
+            globalInventory.karangBiru = player.karangBiru || globalInventory.karangBiru || 0;
+            globalInventory.pasirPalung = player.pasirPalung || globalInventory.pasirPalung || 0;
+            globalInventory.tetesanEmbun = player.tetesanEmbun || globalInventory.tetesanEmbun || 0;
+            globalInventory.taliArus = player.taliArus || globalInventory.taliArus || 0;
+            globalInventory.refleksBening = player.refleksBening || globalInventory.refleksBening || 0;
+            globalInventory.getahDamai = player.getahDamai || globalInventory.getahDamai || 0;
+            globalInventory.jantungMaindra = player.jantungMaindra || globalInventory.jantungMaindra || 0;
+            
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+            localStorage.setItem('maindraVillageSave', JSON.stringify(player));
+        }
+
+        function spawnEnemy() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('boss') === 'true') {
+                currentEnemy = JSON.parse(JSON.stringify(finalBoss));
+                document.getElementById('enemy-sprite').classList.add('boss-aura');
+                document.getElementById('game-wrapper').style.background = 'radial-gradient(circle at bottom, #082f49 0%, #000 100%)';
+                addLog(`PERINGATAN: Arus bergejolak hebat! Final Boss ${currentEnemy.name} telah bangkit!`, 'system-log');
+            } else {
+                let rand = Math.random();
+                let idx = 0; 
+                if (rand > 0.5 && rand <= 0.85) idx = 1; 
+                if (rand > 0.85) idx = 2; 
+                
+                currentEnemy = JSON.parse(JSON.stringify(enemies[idx]));
+                addLog(`Tekanan air meningkat! ${currentEnemy.name} menghalangi arusmu.`, 'system-log');
+            }
+
+            document.getElementById('enemy-name').innerText = currentEnemy.name;
+            document.getElementById('enemy-type').innerText = `Tipe: ${currentEnemy.type}`;
+            document.getElementById('enemy-sprite').innerText = currentEnemy.sprite;
+        }
+
+        // --- [SECTION: UI CORE] ---
+        function updateUI() {
+            document.getElementById('player-hp-fill').style.width = `${(player.hp / player.maxHp) * 100}%`;
+            document.getElementById('player-hp-text').innerText = `${player.hp} / ${player.maxHp}`;
+            
+            document.getElementById('enemy-hp-fill').style.width = `${(currentEnemy.hp / currentEnemy.maxHp) * 100}%`;
+            document.getElementById('enemy-hp-text').innerText = `${currentEnemy.hp} / ${currentEnemy.maxHp}`;
+
+            document.getElementById('ui-ramuan-count').innerText = player.eliksirBening || 0;
+            
+            const btns = document.querySelectorAll('.btn-action');
+            btns.forEach(b => b.disabled = !isPlayerTurn || !isCombatActive);
+            if((player.eliksirBening || 0) <= 0) document.getElementById('btn-heal').disabled = true;
+            
+            if(currentEnemy.isBoss) document.getElementById('btn-flee').disabled = true;
+        }
+
+        function addLog(msg, cls) {
+            const box = document.getElementById('combat-log');
+            const d = document.createElement('div');
+            d.className = `log-text ${cls}`;
+            d.innerText = msg;
+            box.appendChild(d);
+            box.scrollTop = box.scrollHeight; 
+            if(box.children.length > 6) box.removeChild(box.firstChild);
+        }
+
+        function showPop(id, val, color) {
+            const el = document.getElementById(id);
+            const p = document.createElement('div');
+            p.className = 'dmg-popup';
+            p.innerText = val;
+            p.style.color = color;
+            p.style.left = "50%";
+            el.appendChild(p);
+            setTimeout(() => p.remove(), 1000);
+        }
+
+        // --- [SECTION: PLAYER LOGIC] ---
+        function playerAttack() {
+            if(!isPlayerTurn) return;
+            isPlayerTurn = false; player.isDefending = false;
+            
+            const p = document.getElementById('player-sprite');
+            p.classList.add('anim-attack-right');
+            setTimeout(() => p.classList.remove('anim-attack-right'), 300);
+
+            let baseAtk = 10;
+            let equipAtk = player.weaponDamage || 0;
+            let dmg = baseAtk + equipAtk + Math.floor(Math.random() * 10);
+
+            setTimeout(() => {
+                currentEnemy.hp = Math.max(0, currentEnemy.hp - dmg);
+                const e = document.getElementById('enemy-sprite');
+                e.classList.add('anim-hit');
+                showPop('enemy-sprite', `-${dmg}`, 'var(--maindra-glow)');
+                addLog(`Bos CC menerjang ${currentEnemy.name}! (${dmg} DMG)`, 'player-log');
+                
+                if(dmg > 80) document.getElementById('game-wrapper').classList.add('global-shake');
+                setTimeout(() => {
+                    e.classList.remove('anim-hit');
+                    document.getElementById('game-wrapper').classList.remove('global-shake');
+                    updateUI();
+                    if(currentEnemy.hp <= 0) endBattle(true); else enemyTurn();
+                }, 400);
+            }, 300);
+        }
+
+        function playerHeal() {
+            if((player.eliksirBening || 0) <= 0 || !isPlayerTurn) return;
+            player.eliksirBening--;
+            let heal = 50;
+            player.hp = Math.min(player.maxHp, player.hp + heal);
+            addLog(`Bos CC meminum Eliksir Bening. Flow kembali stabil! (+${heal} HP)`, 'player-log');
+            showPop('player-sprite', `+${heal}`, 'var(--hp-green)');
+            updateUI();
+            isPlayerTurn = false;
+            setTimeout(enemyTurn, 1000);
+        }
+
+        function playerDefend() {
+            if(!isPlayerTurn) return;
+            player.isDefending = true;
+            
+            const p = document.getElementById('player-sprite');
+            p.classList.add('anim-dodge');
+            setTimeout(() => p.classList.remove('anim-dodge'), 500);
+
+            addLog(`Bos CC mengalir bersama air. Siap menghindari serangan!`, 'player-log');
+            isPlayerTurn = false;
+            updateUI();
+            setTimeout(enemyTurn, 1000);
+        }
+
+        // --- [SECTION: ENEMY LOGIC] ---
+        function enemyTurn() {
+            if(!isCombatActive) return;
+            addLog(`${currentEnemy.name} menyerang dengan tekanan tinggi!`, 'log-text');
+            
+            const e = document.getElementById('enemy-sprite');
+            e.classList.add('anim-attack-left');
+            setTimeout(() => e.classList.remove('anim-attack-left'), 300);
+
+            setTimeout(() => {
+                let range = currentEnemy.atkMax - currentEnemy.atkMin;
+                let dmg = currentEnemy.atkMin + Math.floor(Math.random() * range);
+                
+                const p = document.getElementById('player-sprite');
+                
+                if(player.isDefending) {
+                    let dodgeRoll = Math.random();
+                    if(dodgeRoll > 0.4) {
+                        dmg = 0;
+                        addLog(`Mulus! Bos CC berhasil menghindari serangan. (0 DMG)`, 'log-text');
+                        p.classList.add('anim-dodge');
+                        setTimeout(() => p.classList.remove('anim-dodge'), 500);
+                    } else {
+                        dmg = Math.floor(dmg * 0.4); 
+                        addLog(`Bos CC terbawa arus sedikit. Terkena ${dmg} DMG.`, 'log-text');
+                        p.classList.add('anim-hit');
+                        setTimeout(() => p.classList.remove('anim-hit'), 400);
+                    }
+                } else {
+                    addLog(`Serangan telak! Bos CC terkena ${dmg} DMG.`, 'log-text');
+                    p.classList.add('anim-hit');
+                    setTimeout(() => p.classList.remove('anim-hit'), 400);
+                }
+                
+                player.hp = Math.max(0, player.hp - dmg);
+                if(dmg > 0) showPop('player-sprite', `-${dmg}`, '#fff');
+                
+                setTimeout(() => {
+                    updateUI();
+                    if(player.hp <= 0) endBattle(false); else isPlayerTurn = true;
+                    updateUI();
+                }, 400);
+            }, 400);
+        }
+
+        // --- [SECTION: END GAME & LOOT] ---
+        function endBattle(win) {
+            isCombatActive = false;
+            const scr = document.getElementById('end-screen');
+            const desc = document.getElementById('end-desc');
+            
+            if(win) {
+                let lootText = "<b>LOOT DIPEROLEH:</b><br>";
+                
+                for (let [item, range] of Object.entries(currentEnemy.drops)) {
+                    let amount = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+                    if (amount > 0) {
+                        if (!player[item]) player[item] = 0;
+                        player[item] += amount;
+                        let namaItem = item.replace(/([A-Z])/g, ' $1').trim();
+                        namaItem = namaItem.charAt(0).toUpperCase() + namaItem.slice(1);
+                        lootText += `✨ +${amount} ${namaItem}<br>`;
+                    }
+                }
+                
+                if (currentEnemy.isBoss) {
+                    document.getElementById('end-title').innerText = "PALUNG DITAKLUKKAN!";
+                    lootText = "Tekanan air kembali normal, kedamaian menyelimuti Palung Ma'indra!<br><br>" + lootText;
+                    player.maindraCleared = true; 
+                } else {
+                    document.getElementById('end-title').innerText = "MUSUH TUMBANG!";
+                }
+
+                savePlayerData();
+                desc.innerHTML = lootText;
+            } else {
+                document.getElementById('end-title').innerText = "ARUS TENGGELAM";
+                desc.innerHTML = "Flow-mu terputus oleh tekanan air...<br>Kamu diselamatkan oleh arus dan kembali ke desa.";
+                player.hp = 20; 
+                savePlayerData();
+            }
+            
+            setTimeout(() => { scr.style.opacity = 1; scr.style.pointerEvents = "all"; }, 1000);
+        }
+
+        function fleeCombat() {
+            addLog("Mencoba mengalir pergi dari pertempuran...", "system-log");
+            setTimeout(kembaliKeMap, 800);
+        }
+
+        function kembaliKeMap() { 
+            const fade = document.getElementById('fade-overlay');
+            if(fade) fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>

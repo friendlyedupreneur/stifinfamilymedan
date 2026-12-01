@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ma'indra - Stasiun Arus Bawah (Dermaga)</title>
+    <style>
+        :root {
+            --abyss-dark: #020617; --station-bg: #0f172a;
+            --neon-cyan: #06b6d4; --neon-blue: #3b82f6;
+            --text-main: #e0f2fe; --panel-bg: rgba(15, 23, 42, 0.85);
+            --border-glow: rgba(6, 182, 212, 0.4);
+            --danger: #ef4444; --success: #10b981; --accent: #22d3ee;
+            --nexis-col: #38bdf8; --vandel-col: #8b5cf6;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at bottom, var(--station-bg) 0%, var(--abyss-dark) 100%);
+            color: var(--text-main); min-height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(34, 211, 238, 0.2);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--accent);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--accent), #4ade80); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid var(--accent); color: var(--accent);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--accent); color: #000; box-shadow: 0 0 15px var(--accent); }
+
+        /* Ambient Water Flow */
+        .ambient { position: absolute; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden;}
+        .water-flow {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(90deg, transparent 0%, rgba(6, 182, 212, 0.03) 10%, transparent 20%);
+            animation: flow-right 12s linear infinite; mix-blend-mode: screen;
+        }
+        @keyframes flow-right { 0% { transform: translateX(-20%); } 100% { transform: translateX(0%); } }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* BUTTONS */
+        .btn-action { background: linear-gradient(135deg, var(--station-bg), var(--neon-blue)); color: #fff; border: 1px solid #fff; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(6, 182, 212, 0.4); font-size: 13px;}
+        .btn-action:hover { filter: brightness(1.2); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(6, 182, 212, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #0f172a; border-color: #1e293b; cursor: not-allowed; box-shadow: none; transform: none; color: #38bdf8;}
+        
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--accent); border: 2px solid var(--accent); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--accent); color: #000; }
+
+        /* KOTAK HUB UTAMA */
+        .hub-container { 
+            width: 90vw; max-width: 1100px; height: 80vh; 
+            background: var(--panel-bg); border: 2px solid var(--neon-cyan); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 30px rgba(6, 182, 212, 0.2); 
+            display: grid; grid-template-columns: 1fr 1fr; backdrop-filter: blur(20px); overflow: hidden;
+        }
+
+        /* LEFT PANEL: VISUAL & ELDER */
+        .left-panel { background: rgba(0,0,0,0.4); border-right: 2px solid var(--border-glow); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 30px;}
+        
+        .station-gate { width: 280px; height: 280px; max-width: 100%; border: 8px solid #1e293b; border-radius: 50%; display: flex; justify-content: center; align-items: center; position: relative; box-shadow: inset 0 0 50px rgba(0,0,0,0.9), 0 0 40px rgba(6, 182, 212, 0.3); background: radial-gradient(circle at center, #020617, #0f172a); margin-bottom: 25px;}
+        .gate-ring { width: 220px; height: 220px; border-radius: 50%; border: 2px dashed var(--neon-cyan); animation: spin-slow 20s linear infinite; opacity: 0.8; }
+        @keyframes spin-slow { 100% { transform: rotate(360deg); } }
+        .transport-pod { position: absolute; width: 90px; height: 40px; background: linear-gradient(90deg, #1e293b, #334155); border-radius: 20px; border: 2px solid var(--neon-blue); box-shadow: 0 0 25px var(--neon-blue); animation: hover-pod 4s ease-in-out infinite alternate; }
+        .transport-pod::after { content: ''; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 15px var(--accent); animation: pulse-light 2s infinite alternate; }
+        @keyframes hover-pod { 0% { transform: translateY(-8px); } 100% { transform: translateY(8px); } }
+        @keyframes pulse-light { from { opacity: 0.5; } to { opacity: 1; } }
+
+        .elder-box { background: rgba(0,0,0,0.6); padding: 20px; border-radius: 15px; border-left: 4px solid var(--accent); width: 100%;}
+        .elder-header { display: flex; align-items: center; gap: 15px; margin-bottom: 10px;}
+        .elder-avatar { font-size: 40px; background: rgba(0,0,0,0.5); width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; border-radius: 50%; border: 2px solid var(--accent);}
+        .elder-name { color: var(--accent); font-weight: bold; font-size: 18px; text-transform: uppercase; letter-spacing: 2px;}
+        .elder-dialog { color: #cbd5e1; font-style: italic; font-size: 14px; line-height: 1.5;}
+
+        /* RIGHT PANEL: ACTIONS */
+        .right-panel { padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px; overflow-y: auto;}
+        .right-panel::-webkit-scrollbar { display: none; }
+        .area-title { font-size: 26px; color: var(--accent); text-transform: uppercase; border-bottom: 2px dashed var(--neon-cyan); padding-bottom: 10px; text-align: center; font-weight: bold; letter-spacing: 3px;}
+        
+        .sub-npc-card { background: rgba(0,0,0,0.5); border: 1px solid var(--border-glow); border-radius: 15px; padding: 20px; display: flex; align-items: center; gap: 20px; transition: 0.3s; cursor: pointer;}
+        .sub-npc-card:hover { background: rgba(6, 182, 212, 0.2); transform: translateX(-5px);}
+        .sub-npc-card.nexis:hover { border-color: var(--nexis-col); }
+        .sub-npc-card.vandel:hover { border-color: var(--vandel-col); }
+        .sub-avatar { font-size: 40px; }
+        .sub-info h3 { color: #fff; margin: 0 0 5px 0; font-size: 18px;}
+        .sub-info p { color: #bae6fd; margin: 0; font-size: 12px;}
+
+        /* Psycho Test Button (Locked by Default) */
+        .btn-psycho { margin-top: 20px; background: linear-gradient(90deg, #0284c7, #06b6d4); border: none; color: #000; padding: 18px; border-radius: 12px; cursor: pointer; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 8px 25px rgba(6, 182, 212, 0.5); display: none; transition: 0.3s; text-align: center; animation: pulse-btn 2s infinite alternate; font-size: 14px; }
+        .btn-psycho:hover { transform: translateY(-3px); filter: brightness(1.2); }
+        @keyframes pulse-btn { 0% { box-shadow: 0 0 10px var(--neon-cyan); } 100% { box-shadow: 0 0 30px var(--neon-cyan); } }
+
+        /* QUEST BOARD SCENE */
+        .quest-board-container { width: 95vw; max-width: 1000px; height: 85vh; background: var(--panel-bg); border: 2px solid var(--accent); border-radius: 20px; display: flex; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.9);}
+        .qb-left { flex: 1; border-right: 2px dashed var(--accent); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .qb-avatar { font-size: 80px; margin: 20px 0; background: rgba(0,0,0,0.6); width: 130px; height: 130px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--accent); box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);}
+        .qb-dialog { background: rgba(0,0,0,0.7); color: #e0f2fe; padding: 20px; border-radius: 15px; font-size: 14px; line-height: 1.6; border-left: 4px solid var(--accent); margin-bottom: auto; font-style: italic;}
+        
+        .qb-right { flex: 1.5; padding: 30px; overflow-y: auto; }
+        .qb-right::-webkit-scrollbar { display: none; }
+        .quest-card { background: rgba(0,0,0,0.6); border: 1px solid #0f172a; border-left: 4px solid #1e293b; padding: 20px; margin-bottom: 15px; border-radius: 12px; transition: 0.3s;}
+        .quest-card.active { background: rgba(6, 182, 212, 0.05); box-shadow: 0 0 15px rgba(6, 182, 212, 0.1); }
+        .quest-card.nexis.active { border-left-color: var(--nexis-col); border-top: 1px solid var(--nexis-col); border-right: 1px solid var(--nexis-col); border-bottom: 1px solid var(--nexis-col); }
+        .quest-card.vandel.active { border-left-color: var(--vandel-col); border-top: 1px solid var(--vandel-col); border-right: 1px solid var(--vandel-col); border-bottom: 1px solid var(--vandel-col); }
+        .quest-card.completed { opacity: 0.6; border-left-color: var(--success) !important; }
+        .q-title { font-size: 16px; font-weight: bold; margin: 0 0 8px 0; color: #fff; text-transform: uppercase;}
+        .q-desc { font-size: 13px; color: #bae6fd; margin-bottom: 15px; line-height: 1.5;}
+
+        /* MINI-GAME SCENES */
+        .minigame-scene { background: rgba(2, 6, 23, 0.98); backdrop-filter: blur(15px); }
+        .mg-board { background: #081121; padding: 40px; border-radius: 20px; border: 2px solid var(--accent); box-shadow: 0 0 50px rgba(6, 182, 212, 0.2); text-align: center; width: 90%; max-width: 600px; }
+        .mg-title { color: var(--accent); font-size: 24px; text-transform: uppercase; margin-bottom: 10px; font-weight: bold; letter-spacing: 2px;}
+        .mg-inst { color: #bae6fd; font-size: 14px; margin-bottom: 30px; line-height: 1.6;}
+
+        /* MG Nexis 1: Pilihan Seimbang (Balance Bar) */
+        .balance-area { width: 100%; height: 30px; background: #1e293b; border-radius: 15px; position: relative; margin-bottom: 20px; overflow: hidden; border: 1px solid var(--nexis-col);}
+        .balance-safe { position: absolute; left: 35%; width: 30%; height: 100%; background: rgba(56, 189, 248, 0.3); border-left: 2px dashed var(--nexis-col); border-right: 2px dashed var(--nexis-col);}
+        .balance-dot { position: absolute; left: 50%; top: -5px; width: 40px; height: 40px; background: #fff; border-radius: 50%; transform: translateX(-50%); box-shadow: 0 0 15px #fff; transition: left 0.1s linear;}
+        .balance-controls { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 20px;}
+        .btn-bal { flex: 1; padding: 15px; font-size: 18px; background: rgba(0,0,0,0.5); border: 2px solid var(--nexis-col); color: #fff; border-radius: 10px; cursor: pointer; font-weight: bold;}
+        .btn-bal:active { background: var(--nexis-col); color: #000; }
+
+        /* MG Nexis 2: Dua Jalan Arus (Match Align) */
+        .align-area { display: flex; justify-content: center; gap: 40px; margin-bottom: 30px;}
+        .align-box { width: 80px; height: 80px; border: 3px solid #fff; border-radius: 15px; display: flex; justify-content: center; align-items: center; font-size: 40px; font-weight: bold; background: #0f172a;}
+        
+        /* MG Nexis 3: Menentukan Tanpa Ragu (Speed Choice) */
+        .rapid-choices { display: flex; gap: 20px; justify-content: center; margin-bottom: 20px;}
+        .rapid-btn { width: 100px; height: 100px; background: #1e293b; border: 2px solid var(--nexis-col); color: #fff; font-size: 30px; border-radius: 15px; cursor: pointer; transition: 0.1s; display: flex; justify-content: center; align-items: center;}
+        .rapid-btn:hover { background: var(--nexis-col); color: #000; transform: scale(1.05);}
+        .rapid-timer { width: 100%; height: 10px; background: #1e293b; border-radius: 5px; overflow: hidden; margin-bottom: 20px;}
+        .rapid-fill { width: 100%; height: 100%; background: var(--danger); transition: width 0.1s linear;}
+
+        /* MG Vandel 1: Mengikuti Tujuan (Blind Pulse) */
+        .pulse-arena { width: 100%; height: 200px; background: #000; border: 2px dashed var(--vandel-col); border-radius: 15px; position: relative; overflow: hidden; margin-bottom: 20px; cursor: crosshair;}
+        .pulse-ripple { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 3px solid var(--vandel-col); transform: translate(-50%, -50%) scale(0); opacity: 1;}
+        @keyframes ripple-anim { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(4); opacity: 0; } }
+
+        /* MG Vandel 2: Arus yang Memanggil (Breathing Ring) */
+        .breath-arena { display: flex; justify-content: center; align-items: center; height: 200px; position: relative; margin-bottom: 20px;}
+        .breath-target { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px dashed var(--success); }
+        .breath-circle { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: rgba(139, 92, 246, 0.5); border: 2px solid var(--vandel-col); transition: width 0.1s, height 0.1s; }
+
+        /* MG Vandel 3: Langkah Tanpa Peta (Smooth Slider) */
+        .smooth-container { margin-bottom: 30px; width: 100%; padding: 20px; background: rgba(0,0,0,0.5); border-radius: 15px; border: 1px solid var(--border-glow);}
+        input[type="range"].smooth-slider { -webkit-appearance: none; width: 100%; height: 15px; background: #1e293b; border: 1px solid var(--vandel-col); border-radius: 10px; outline: none; }
+        input[type="range"].smooth-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 35px; height: 35px; border-radius: 50%; background: var(--vandel-col); cursor: pointer; box-shadow: 0 0 15px var(--vandel-col); }
+
+        /* Psycho Decision Modal */
+        .psycho-box { background: rgba(0,0,0,0.7); border: 1px solid var(--border-glow); padding: 40px; border-radius: 20px; max-width: 800px; text-align: center; box-shadow: 0 0 50px rgba(6, 182, 212, 0.15); margin: 0 auto;}
+        .psycho-text { font-size: 17px; color: #e0f2fe; font-style: italic; line-height: 1.7; margin-bottom: 35px; }
+        .psycho-text strong { color: var(--accent); }
+        .btn-choices { display: flex; gap: 20px; justify-content: center; width: 100%; }
+        @media (max-width: 650px) { .btn-choices { flex-direction: column; } .psycho-box { padding: 25px; } }
+        .btn-stay { flex: 1; padding: 25px 20px; background: linear-gradient(135deg, #0369a1, #06b6d4); border: 2px solid #06b6d4; color: #000; font-weight: bold; font-size: 16px; border-radius: 15px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; gap: 12px; letter-spacing: 1px; }
+        .btn-stay:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(6, 182, 212, 0.5); background: linear-gradient(135deg, #06b6d4, #67e8f9);}
+        .btn-leave { flex: 1; padding: 25px 20px; background: linear-gradient(135deg, #3730a3, #6d28d9); border: 2px solid #8b5cf6; color: #fff; font-weight: bold; font-size: 16px; border-radius: 15px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; gap: 12px; letter-spacing: 1px; }
+        .btn-leave:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(139, 92, 246, 0.5); background: linear-gradient(135deg, #4f46e5, #8b5cf6);}
+        .choice-sub { font-size: 13px; font-weight: normal; opacity: 0.9; color: inherit;}
+
+        /* Final Cutscene */
+        .cutscene-container { text-align: center; padding: 20px; max-width: 800px;}
+        .title-reveal { font-size: 40px; font-weight: bold; text-transform: uppercase; margin-bottom: 25px; opacity: 0; transition: 1s ease-out; text-shadow: 0 0 20px currentColor;}
+        .desc-reveal { font-size: 18px; color: #cbd5e1; margin: 0 auto; line-height: 1.7; opacity: 0; transition: 1s ease-out; transition-delay: 0.8s; font-style: italic;}
+
+        /* Shared UI Elements */
+        .result-text { font-size: 18px; font-weight: bold; margin-top: 15px; min-height: 25px; text-align: center; letter-spacing: 1px;}
+        .btn-close-modal { margin-top: 25px; padding: 15px 35px; background: var(--success); border: none; color: #000; font-weight: bold; cursor: pointer; border-radius: 30px; display: none; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 5px 20px rgba(16, 185, 129, 0.4); transition: 0.3s; margin-left: auto; margin-right: auto;}
+        .btn-close-modal:hover { background: #059669; transform: translateY(-3px);}
+        
+        /* TOAST */
+        .quest-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(2, 6, 23, 0.95); color: #fff; padding: 15px 30px; border-radius: 30px; border: 1px solid var(--accent); font-weight: bold; z-index: 9999; opacity: 0; pointer-events: none; transition: 0.4s; box-shadow: 0 10px 30px rgba(6, 182, 212, 0.4); text-align: center; text-transform: uppercase; letter-spacing: 1px;}
+        .quest-toast.show { opacity: 1; top: 40px; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #020617; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="goBackToPemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="ambient"><div class="water-flow"></div></div>
+    <div id="quest-toast" class="quest-toast">Pesan Sistem...</div>
+
+    <div id="scene-hub" class="scene scene-active">
+        <div class="hub-container">
+            <div class="left-panel">
+                <div class="station-gate">
+                    <div class="gate-ring"></div>
+                    <div class="transport-pod"></div>
+                </div>
+                <div class="elder-box">
+                    <div class="elder-header">
+                        <div class="elder-avatar">👁️‍🗨️</div>
+                        <div class="elder-name">Interyx Navar</div>
+                    </div>
+                    <div class="elder-dialog">
+                        "Selamat datang di gerbang terakhir, Pengembara. Di sini, rasio harus ditanggalkan. Temui Nexis untuk menguji kecepatan pilihanmu, dan Vandel untuk melepaskan peta di kepalamu. Hanya insting murni yang bisa membuka gerbang ini."
+                    </div>
+                </div>
+            </div>
+            <div class="right-panel">
+                <div>
+                    <h1 class="area-title">Stasiun Arus Bawah</h1>
+                    <div style="text-align: center; color: var(--neon-cyan); margin-bottom: 20px; font-size: 13px;">Titik Penentuan Sektor Ma'indra (In)</div>
+                </div>
+                
+                <div class="sub-npc-card nexis" onclick="openQuestBoard('nexis')">
+                    <div class="sub-avatar">⚡</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--nexis-col);">Nexis</h3>
+                        <p>Penjaga Keseimbangan Spontan (3 Ujian)</p>
+                    </div>
+                </div>
+
+                <div class="sub-npc-card vandel" onclick="openQuestBoard('vandel')">
+                    <div class="sub-avatar">🧭</div>
+                    <div class="sub-info">
+                        <h3 style="color: var(--vandel-col);">Vandel</h3>
+                        <p>Pemutus Arah & Peta (3 Ujian)</p>
+                    </div>
+                </div>
+
+                <button class="btn-psycho" id="btn-psycho" onclick="openGame('modal-psycho')">
+                    🔥 HADAPI PANGGILAN INSTING 🔥
+                </button>
+
+                <button class="btn-map" style="margin-top: auto;" onclick="goBackToPemukiman()">⬅ KEMBALI KE PUSAT ARUS</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- [SISA SCENE QUEST BOARD & MINIGAME SAMA PERSIS SEPERTI ASLINYA, TIDAK ADA PERUBAHAN LOGIKA] -->
+    <div id="scene-qb-nexis" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--nexis-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--nexis-col);">⚡</div>
+                <h2 style="color: var(--nexis-col); margin-bottom: 10px;">NEXIS</h2>
+                <div class="qb-dialog">
+                    "Pilihan yang benar bukanlah yang dipikirkan paling lama, melainkan yang pertama kali muncul di hatimu."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--nexis-col); color: var(--nexis-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card nexis active" id="nq1">
+                    <div class="q-title" style="color: var(--nexis-col);">1. Pilihan Seimbang</div>
+                    <p class="q-desc">Titik keseimbangan terus bergeser. Gunakan instingmu untuk menyeimbangkannya tanpa berpikir. Tahan di zona aman.</p>
+                    <button class="btn-action" style="background: var(--nexis-col); color: #000;" onclick="openGame('mg-nq1')">[ MULAI UJIAN ]</button>
+                </div>
+                <div class="quest-card nexis active" id="nq2">
+                    <div class="q-title" style="color: var(--nexis-col);">2. Dua Jalan Arus</div>
+                    <p class="q-desc">Dua simbol berputar acak. Hentikan tepat saat mereka selaras. Rasakan ritmenya.</p>
+                    <button class="btn-action" style="background: var(--nexis-col); color: #000;" onclick="openGame('mg-nq2')">[ MULAI UJIAN ]</button>
+                </div>
+                <div class="quest-card nexis active" id="nq3">
+                    <div class="q-title" style="color: var(--nexis-col);">3. Menentukan Tanpa Ragu</div>
+                    <p class="q-desc">Pilih 1 dari 3 opsi dalam waktu 1.5 detik. Apapun yang kau pilih adalah benar, yang diuji adalah spontanitasmu.</p>
+                    <button class="btn-action" style="background: var(--nexis-col); color: #000;" onclick="openGame('mg-nq3')">[ MULAI UJIAN ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scene-qb-vandel" class="scene scene-hidden">
+        <div class="quest-board-container" style="border-color: var(--vandel-col);">
+            <div class="qb-left">
+                <div class="qb-avatar" style="border-color: var(--vandel-col);">🧭</div>
+                <h2 style="color: var(--vandel-col); margin-bottom: 10px;">VANDEL</h2>
+                <div class="qb-dialog">
+                    "Buang petamu. Jika kau tidak tahu ke mana harus pergi, biarkan insting yang menggerakkan kakimu."
+                </div>
+                <button class="btn-map" style="margin-top: 20px; border-color: var(--vandel-col); color: var(--vandel-col);" onclick="closeQuestBoard()">⬅ KEMBALI</button>
+            </div>
+            <div class="qb-right">
+                <div class="quest-card vandel active" id="vq1">
+                    <div class="q-title" style="color: var(--vandel-col);">1. Mengikuti Tujuan</div>
+                    <p class="q-desc">Sebuah titik tak terlihat memancarkan sinyal. Klik tepat di titik itu saat radar berdenyut.</p>
+                    <button class="btn-action" style="background: var(--vandel-col); color: #000;" onclick="openGame('mg-vq1')">[ MULAI UJIAN ]</button>
+                </div>
+                <div class="quest-card vandel active" id="vq2">
+                    <div class="q-title" style="color: var(--vandel-col);">2. Arus yang Memanggil</div>
+                    <p class="q-desc">Lepaskan nafasmu (tombol) tepat saat lingkaran insting selaras dengan batas luar.</p>
+                    <button class="btn-action" style="background: var(--vandel-col); color: #000;" onclick="openGame('mg-vq2')">[ MULAI UJIAN ]</button>
+                </div>
+                <div class="quest-card vandel active" id="vq3">
+                    <div class="q-title" style="color: var(--vandel-col);">3. Langkah Tanpa Peta</div>
+                    <p class="q-desc">Tarik garis perjalananmu tanpa berhenti sejenak pun. Keraguan sekecil apapun akan mengembalikanmu ke awal.</p>
+                    <button class="btn-action" style="background: var(--vandel-col); color: #000;" onclick="openGame('mg-vq3')">[ MULAI UJIAN ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="mg-nq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--nexis-col);">
+            <div class="mg-title" style="color: var(--nexis-col);">Pilihan Seimbang</div>
+            <div class="mg-inst">Tahan tombol Kiri/Kanan untuk menjaga titik tetap di Zona Aman selama 5 detik.</div>
+            <div style="font-weight: bold; color: var(--nexis-col); font-size: 18px; margin-bottom: 10px;" id="nq1-time">Waktu: 0 / 5s</div>
+            <div class="balance-area">
+                <div class="balance-safe"></div>
+                <div class="balance-dot" id="nq1-dot"></div>
+            </div>
+            <div class="balance-controls">
+                <button class="btn-bal" onmousedown="balMove(-1)" onmouseup="balMove(0)" ontouchstart="balMove(-1)" ontouchend="balMove(0)">⬅ KIRI</button>
+                <button class="btn-bal" onmousedown="balMove(1)" onmouseup="balMove(0)" ontouchstart="balMove(1)" ontouchend="balMove(0)">KANAN ➡</button>
+            </div>
+            <div id="res-nq1" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--nexis-col);" onclick="closeGame('mg-nq1')">BATAL</button>
+            <button class="btn-close-modal" id="close-nq1" onclick="closeModal('mg-nq1', 'nq1')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-nq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--nexis-col);">
+            <div class="mg-title" style="color: var(--nexis-col);">Dua Jalan Arus</div>
+            <div class="mg-inst">Klik SELARASKAN tepat saat kedua simbol menunjukkan arah yang sama!</div>
+            <div class="align-area">
+                <div class="align-box" id="align-left" style="color: var(--neon-blue);">⬆</div>
+                <div class="align-box" id="align-right" style="color: var(--neon-cyan);">⬇</div>
+            </div>
+            <button class="btn-action" style="background: var(--nexis-col); color: #000; padding: 15px; font-size: 18px; margin-bottom: 20px;" id="btn-nq2" onclick="checkAlign()">[ SELARASKAN ]</button>
+            <div id="res-nq2" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--nexis-col);" onclick="closeGame('mg-nq2')">BATAL</button>
+            <button class="btn-close-modal" id="close-nq2" onclick="closeModal('mg-nq2', 'nq2')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-nq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--nexis-col);">
+            <div class="mg-title" style="color: var(--nexis-col);">Menentukan Tanpa Ragu</div>
+            <div class="mg-inst">Waktu berjalan! Pilih salah satu simbol sebelum bar merah habis. Apapun pilihanmu benar, asal cepat!</div>
+            <div class="rapid-timer"><div class="rapid-fill" id="nq3-timer"></div></div>
+            <div class="rapid-choices">
+                <button class="rapid-btn" onclick="rapidSelect('A')">A</button>
+                <button class="rapid-btn" onclick="rapidSelect('B')">B</button>
+                <button class="rapid-btn" onclick="rapidSelect('C')">C</button>
+            </div>
+            <button class="btn-action" style="background: var(--nexis-col); color: #000; margin-bottom: 20px;" id="btn-start-nq3" onclick="startRapid()">[ MULAI ]</button>
+            <div id="res-nq3" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--nexis-col);" onclick="closeGame('mg-nq3')">BATAL</button>
+            <button class="btn-close-modal" id="close-nq3" onclick="closeModal('mg-nq3', 'nq3')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-vq1" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--vandel-col);">
+            <div class="mg-title" style="color: var(--vandel-col);">Mengikuti Tujuan</div>
+            <div class="mg-inst">Titik tujuan tak terlihat. Perhatikan kilatan sinyal dan klik tepat di pusatnya sesegera mungkin!</div>
+            <div class="pulse-arena" id="vq1-arena" onclick="checkPulseClick(event)"></div>
+            <button class="btn-action" style="background: var(--vandel-col); color: #000; margin-bottom: 20px;" id="btn-start-vq1" onclick="startPulse()">[ MULAI PENCARIAN ]</button>
+            <div id="res-vq1" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--vandel-col);" onclick="closeGame('mg-vq1')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq1" onclick="closeModal('mg-vq1', 'vq1')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-vq2" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--vandel-col);">
+            <div class="mg-title" style="color: var(--vandel-col);">Arus yang Memanggil</div>
+            <div class="mg-inst">Tahan tombol agar lingkaran ungu membesar. LEPASKAN tepat saat menyentuh batas hijau!</div>
+            <div class="breath-arena">
+                <div class="breath-target"></div>
+                <div class="breath-circle" id="vq2-circle"></div>
+            </div>
+            <button class="btn-action" style="background: var(--vandel-col); color: #000; padding: 15px; font-size: 18px; margin-bottom: 20px;" id="btn-vq2" 
+                onmousedown="startBreath()" onmouseup="stopBreath()" onmouseleave="stopBreath()"
+                ontouchstart="startBreath()" ontouchend="stopBreath()">[ TAHAN & LEPASKAN ]</button>
+            <div id="res-vq2" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--vandel-col);" onclick="closeGame('mg-vq2')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq2" onclick="closeModal('mg-vq2', 'vq2')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div id="mg-vq3" class="scene scene-hidden minigame-scene">
+        <div class="mg-board" style="border-color: var(--vandel-col);">
+            <div class="mg-title" style="color: var(--vandel-col);">Langkah Tanpa Peta</div>
+            <div class="mg-inst">Geser slider ke ujung kanan. Syarat mutlak: <b>JANGAN BERHENTI/RAGU!</b> Jika gerakanmu terhenti > 0.3 detik, kau akan kembali ke awal.</div>
+            <div class="smooth-container">
+                <input type="range" class="smooth-slider" id="vq3-slider" min="0" max="100" value="0" oninput="checkSmoothMove()">
+            </div>
+            <div id="res-vq3" class="result-text"></div>
+            <button class="btn-map" style="border-color: var(--vandel-col);" onclick="closeGame('mg-vq3')">BATAL</button>
+            <button class="btn-close-modal" id="close-vq3" onclick="closeModal('mg-vq3', 'vq3')">Selesaikan</button>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-psycho">
+        <h2 class="modal-title" style="margin-bottom: 30px;">Panggilan Insting Terakhir</h2>
+        <div class="psycho-box">
+            <div class="psycho-text">
+                "Pengembara... Di Ma'indra, kau telah membuktikan bahwa kau bisa bertahan hanya dengan keluwesan dan kecepatan refleksmu. Kau menyatu dengan kami, mengalir tanpa beban pikiran yang merusak kedamaian.<br><br>
+                Di sini, kau tidak perlu lagi merencanakan hari esok. Arus akan selalu membawamu ke tempat yang tepat, asalkan kau membiarkannya. <strong>Kedamaian absolut ada di genggamanmu.</strong><br><br>
+                Namun... stasiun ini juga memiliki arus liar yang mengarah ke permukaan dan dunia baru. Pertanyaannya: Apakah kau siap melepaskan kendali seutuhnya dan <strong>menetap (mengalir bersama kami selamanya)</strong>, atau apakah instingmu masih liar dan lapar akan <strong>kejutan-kejutan baru di luar sana</strong>?"
+            </div>
+            <div class="btn-choices">
+                <button class="btn-stay" onclick="makeFinalDecision('stay')">
+                    <span style="font-size: 20px;">🌊 MENETAP DI SINI</span>
+                    <span class="choice-sub">Menjadi Air, Menikmati Kedamaian & Harmoni</span>
+                </button>
+                <button class="btn-leave" onclick="makeFinalDecision('leave')">
+                    <span style="font-size: 20px;">🌪️ IKUTI ARUS LIAR</span>
+                    <span class="choice-sub">Keluar dari Ma'indra, Jelajahi Dunia Baru</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-ending">
+        <div class="cutscene-container">
+            <div class="title-reveal" id="final-title"></div>
+            <div class="desc-reveal" id="final-desc"></div>
+            <button class="btn-close-modal" id="btn-done-final" onclick="closeFinal()">Tutup Jurnal Ma'indra</button>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        // --- GLOBAL SYSTEM ---
+        let completedCount = 0;
+        let questState = { nq1: false, nq2: false, nq3: false, vq1: false, vq2: false, vq3: false };
+
+        function showToast(msg, isReward = false) {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = msg;
+            toast.className = 'quest-toast show' + (isReward ? ' reward' : '');
+            toast.style.borderColor = isReward ? 'var(--neon-cyan)' : 'var(--success)';
+            setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function checkGlobalCompletion() {
+            if (completedCount === 6) {
+                document.getElementById('btn-psycho').style.display = 'block';
+                showToast("Semua Ujian Selesai! Hadapi Panggilan Insting di Terminal.", true);
+            }
+        }
+
+        function claimReward(questId) {
+            if (questState[questId]) return;
+            questState[questId] = true;
+            completedCount++;
+            
+            let qCard = document.getElementById(questId);
+            qCard.classList.add('completed');
+            qCard.querySelector('.btn-action').innerText = "[ SELESAI ]";
+            qCard.querySelector('.btn-action').disabled = true;
+
+            showToast(`Ujian Insting Terselesaikan!`, true);
+            checkGlobalCompletion();
+        }
+
+        // --- SCENE ROUTING ---
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 400);
+        }
+
+        function openQuestBoard(npc) { switchScene('scene-hub', `scene-qb-${npc}`); }
+        function closeQuestBoard() { 
+            document.getElementById('scene-qb-nexis').classList.replace('scene-active', 'scene-hidden');
+            document.getElementById('scene-qb-vandel').classList.replace('scene-active', 'scene-hidden');
+            setTimeout(() => document.getElementById('scene-hub').classList.replace('scene-hidden', 'scene-active'), 400);
+        }
+
+        function openGame(id) {
+            document.getElementById(id).classList.add('active');
+            if(id==='mg-nq1') resetNQ1(); if(id==='mg-nq2') resetNQ2(); if(id==='mg-nq3') resetNQ3();
+            if(id==='mg-vq1') resetVQ1(); if(id==='mg-vq2') resetVQ2(); if(id==='mg-vq3') resetVQ3();
+        }
+
+        function closeGame(id) {
+            document.getElementById(id).classList.remove('active');
+            clearInterval(nq1Int); clearInterval(nq2Int); clearInterval(nq3Int);
+            clearTimeout(vq1Timeout); clearInterval(vq2Int);
+        }
+
+        function closeModal(minigameId, questId) {
+            setTimeout(() => { closeGame(minigameId); claimReward(questId); }, 300);
+        }
+
+        // ================= MG NEXIS 1: Pilihan Seimbang =================
+        let nq1Int; let nq1Pos = 50; let nq1Vel = 0; let nq1Time = 0; let nq1Input = 0;
+        function resetNQ1() {
+            clearInterval(nq1Int); nq1Pos = 50; nq1Vel = 0; nq1Time = 0; nq1Input = 0;
+            document.getElementById('nq1-dot').style.left = '50%'; document.getElementById('nq1-time').innerText = "Waktu: 0 / 5s";
+            document.getElementById('res-nq1').innerText = ""; document.getElementById('close-nq1').style.display = "none";
+            
+            nq1Int = setInterval(() => {
+                nq1Vel += (Math.random() - 0.5) * 1.5; 
+                nq1Vel += nq1Input * 2; 
+                nq1Vel *= 0.8; 
+                nq1Pos += nq1Vel;
+
+                if(nq1Pos > 100 || nq1Pos < 0) {
+                    clearInterval(nq1Int); document.getElementById('res-nq1').innerText = "Keseimbangan goyah. Terlalu banyak ragu.";
+                    document.getElementById('res-nq1').style.color = "var(--danger)"; setTimeout(resetNQ1, 2000); return;
+                }
+                
+                document.getElementById('nq1-dot').style.left = nq1Pos + '%';
+
+                if(nq1Pos >= 35 && nq1Pos <= 65) {
+                    nq1Time += 0.05; document.getElementById('nq1-time').innerText = `Waktu: ${Math.floor(nq1Time)} / 5s`;
+                    if(nq1Time >= 5) {
+                        clearInterval(nq1Int); document.getElementById('res-nq1').innerText = "Harmoni insting tercapai.";
+                        document.getElementById('res-nq1').style.color = "var(--success)"; document.getElementById('close-nq1').style.display = "block";
+                    }
+                } else { nq1Time = 0; document.getElementById('nq1-time').innerText = "Waktu: 0 / 5s"; }
+            }, 50);
+        }
+        function balMove(dir) { nq1Input = dir; }
+
+        // ================= MG NEXIS 2: Dua Jalan =================
+        let nq2Int; const syms = ['⬆','⬇','⬅','➡','⬈','⬊','⬋','⬉'];
+        function resetNQ2() {
+            clearInterval(nq2Int); document.getElementById('btn-nq2').style.display = "block";
+            document.getElementById('res-nq2').innerText = ""; document.getElementById('close-nq2').style.display = "none";
+            nq2Int = setInterval(() => {
+                document.getElementById('align-left').innerText = syms[Math.floor(Math.random()*syms.length)];
+                document.getElementById('align-right').innerText = syms[Math.floor(Math.random()*syms.length)];
+            }, 150); 
+        }
+        function checkAlign() {
+            clearInterval(nq2Int); document.getElementById('btn-nq2').style.display = "none";
+            let l = document.getElementById('align-left').innerText; let r = document.getElementById('align-right').innerText;
+            if(l === r) {
+                document.getElementById('res-nq2').innerText = "Selaras! Instingmu menangkap momen yang tepat.";
+                document.getElementById('res-nq2').style.color = "var(--success)"; document.getElementById('close-nq2').style.display = "block";
+            } else {
+                document.getElementById('res-nq2').innerText = "Meleset. Jangan dipikirkan, rasakan ritmenya.";
+                document.getElementById('res-nq2').style.color = "var(--danger)"; setTimeout(resetNQ2, 1500);
+            }
+        }
+
+        // ================= MG NEXIS 3: Rapid Choice =================
+        let nq3Int; let nq3Time = 100; let isRapidActive = false;
+        function resetNQ3() {
+            clearInterval(nq3Int); nq3Time = 100; isRapidActive = false;
+            document.getElementById('nq3-timer').style.width = '100%'; document.getElementById('btn-start-nq3').style.display = "block";
+            document.getElementById('res-nq3').innerText = ""; document.getElementById('close-nq3').style.display = "none";
+        }
+        function startRapid() {
+            resetNQ3(); isRapidActive = true; document.getElementById('btn-start-nq3').style.display = "none";
+            nq3Int = setInterval(() => {
+                nq3Time -= 4; 
+                if(nq3Time < 0) nq3Time = 0;
+                document.getElementById('nq3-timer').style.width = nq3Time + '%';
+                if(nq3Time <= 0) {
+                    clearInterval(nq3Int); isRapidActive = false;
+                    document.getElementById('res-nq3').innerText = "Kau ragu! Insting tidak butuh waktu untuk memilih.";
+                    document.getElementById('res-nq3').style.color = "var(--danger)"; setTimeout(resetNQ3, 2000);
+                }
+            }, 50);
+        }
+        function rapidSelect(val) {
+            if(!isRapidActive) return;
+            clearInterval(nq3Int); isRapidActive = false;
+            document.getElementById('res-nq3').innerText = `Pilihan ${val} diterima! Kecepatan adalah kuncinya.`;
+            document.getElementById('res-nq3').style.color = "var(--success)"; document.getElementById('close-nq3').style.display = "block";
+        }
+
+        // ================= MG VANDEL 1: Blind Pulse =================
+        let vq1Timeout; let vq1Active = false; let vX=0; let vY=0;
+        function resetVQ1() {
+            clearTimeout(vq1Timeout); vq1Active = false; document.getElementById('vq1-arena').innerHTML = "";
+            document.getElementById('res-vq1').innerText = ""; document.getElementById('btn-start-vq1').style.display = "block";
+            document.getElementById('close-vq1').style.display = "none";
+        }
+        function startPulse() {
+            resetVQ1(); vq1Active = true; document.getElementById('btn-start-vq1').style.display = "none";
+            let rect = document.getElementById('vq1-arena').getBoundingClientRect();
+            vX = Math.random() * (rect.width - 60) + 30; vY = Math.random() * (rect.height - 60) + 30;
+            triggerPulse();
+        }
+        function triggerPulse() {
+            if(!vq1Active) return;
+            let p = document.createElement('div'); p.className = 'pulse-ripple';
+            p.style.left = vX + 'px'; p.style.top = vY + 'px'; p.style.animation = 'ripple-anim 1s ease-out';
+            document.getElementById('vq1-arena').appendChild(p);
+            setTimeout(() => p.remove(), 1000);
+            vq1Timeout = setTimeout(triggerPulse, Math.random() * 1500 + 1000); 
+        }
+        function checkPulseClick(e) {
+            if(!vq1Active) return;
+            let rect = document.getElementById('vq1-arena').getBoundingClientRect();
+            let cX = e.clientX - rect.left; let cY = e.clientY - rect.top;
+            let dist = Math.hypot(cX - vX, cY - vY);
+            if(dist < 50) {
+                vq1Active = false; clearTimeout(vq1Timeout);
+                document.getElementById('res-vq1').innerText = "Tepat Sasaran! Kau mengikuti panggilan tak terlihat.";
+                document.getElementById('res-vq1').style.color = "var(--success)"; document.getElementById('close-vq1').style.display = "block";
+            } else {
+                vq1Active = false; clearTimeout(vq1Timeout);
+                document.getElementById('res-vq1').innerText = "Meleset. Jangan menerka, rasakan posisinya.";
+                document.getElementById('res-vq1').style.color = "var(--danger)"; setTimeout(resetVQ1, 1500);
+            }
+        }
+
+        // ================= MG VANDEL 2: Breathing Ring =================
+        let vq2Int; let vq2Size = 20; let isBreathing = false;
+        function resetVQ2() {
+            clearInterval(vq2Int); vq2Size = 20; isBreathing = false;
+            document.getElementById('vq2-circle').style.width = '20px'; document.getElementById('vq2-circle').style.height = '20px';
+            document.getElementById('res-vq2').innerText = ""; document.getElementById('close-vq2').style.display = "none";
+            document.getElementById('btn-vq2').style.display = "block";
+        }
+        function startBreath() {
+            if(!document.getElementById('close-vq2').style.display || document.getElementById('close-vq2').style.display === 'none') {
+                isBreathing = true;
+                clearInterval(vq2Int);
+                vq2Int = setInterval(() => {
+                    vq2Size += 4; if(vq2Size > 250) vq2Size = 250;
+                    document.getElementById('vq2-circle').style.width = vq2Size + 'px';
+                    document.getElementById('vq2-circle').style.height = vq2Size + 'px';
+                }, 30);
+            }
+        }
+        function stopBreath() {
+            if(isBreathing) {
+                isBreathing = false; clearInterval(vq2Int); document.getElementById('btn-vq2').style.display = "none";
+                if(vq2Size >= 110 && vq2Size <= 130) { 
+                    document.getElementById('res-vq2').innerText = "Harmoni sempurna."; document.getElementById('res-vq2').style.color = "var(--success)";
+                    document.getElementById('close-vq2').style.display = "block";
+                } else {
+                    document.getElementById('res-vq2').innerText = "Momentum hilang."; document.getElementById('res-vq2').style.color = "var(--danger)";
+                    setTimeout(resetVQ2, 1500);
+                }
+            }
+        }
+
+        // ================= MG VANDEL 3: Smooth Slider =================
+        let lastMoveTime = 0; let sliderProg = 0;
+        function resetVQ3() {
+            sliderProg = 0; document.getElementById('vq3-slider').value = 0; lastMoveTime = 0;
+            document.getElementById('res-vq3').innerText = ""; document.getElementById('close-vq3').style.display = "none";
+        }
+        function checkSmoothMove() {
+            let val = parseInt(document.getElementById('vq3-slider').value);
+            let now = Date.now();
+            
+            if(val > 0 && lastMoveTime > 0) {
+                let delta = now - lastMoveTime;
+                if(delta > 300) { 
+                    document.getElementById('res-vq3').innerText = "Kau ragu dan berhenti! Mulai lagi tanpa henti.";
+                    document.getElementById('res-vq3').style.color = "var(--danger)";
+                    document.getElementById('vq3-slider').value = 0; lastMoveTime = 0; return;
+                }
+            }
+            lastMoveTime = now;
+            
+            if(val >= 100) {
+                document.getElementById('res-vq3').innerText = "Perjalanan mulus tanpa keraguan.";
+                document.getElementById('res-vq3').style.color = "var(--success)";
+                document.getElementById('close-vq3').style.display = "block";
+                document.getElementById('vq3-slider').disabled = true;
+            }
+        }
+
+        // ================= FINAL ENDING LOGIC =================
+        let finalChoice = "";
+        function makeFinalDecision(choice) {
+            finalChoice = choice; closeGame('modal-psycho');
+            document.getElementById('btn-psycho').style.display = 'none';
+            setupCutscene();
+        }
+
+        function setupCutscene() {
+            openGame('modal-ending');
+            let titleEl = document.getElementById('final-title'); let descEl = document.getElementById('final-desc');
+            let btnDone = document.getElementById('btn-done-final');
+            
+            if(finalChoice === 'stay') {
+                document.getElementById('modal-ending').style.background = "radial-gradient(circle at center, #082f49, #020617)";
+                titleEl.innerText = "🌊 JANTUNG SAMUDERA 🌊"; titleEl.style.color = "#22d3ee";
+                descEl.innerText = "Instingmu memilih kedamaian. Kau melepaskan segala bentuk rencana dan kekhawatiran masa depan. Menyatu sepenuhnya dengan arus Ma'indra, kau kini menjadi bagian dari ekosistem ini—merespons, beradaptasi, dan menjaga harmoni tanpa perlu berpikir. Kau menemukan 'Rumah' di dalam aliran yang abadi.";
+            } else {
+                document.getElementById('modal-ending').style.background = "radial-gradient(circle at center, #2e1065, #000000)";
+                titleEl.innerText = "🌪️ ARUS LIAR TAK TERDUGA 🌪️"; titleEl.style.color = "#a78bfa";
+                descEl.innerText = "Instingmu menolak untuk diam. Kedamaian memang indah, tapi bagimu, hidup adalah tentang bereaksi terhadap bahaya dan kejutan baru. Pod transportasi melesat membawamu keluar dari Ma'indra. Kau meninggalkan kenyamanan demi sebuah dunia baru di permukaan, di mana insting bertahan hidupmu akan kembali diuji pada batas maksimalnya.";
+            }
+
+            setTimeout(() => { titleEl.style.opacity = 1; }, 500);
+            setTimeout(() => { descEl.style.opacity = 1; }, 1500);
+            setTimeout(() => { btnDone.style.display = "block"; }, 3500);
+        }
+
+        function closeFinal() {
+            // Simpan state tamat (SINKRONISASI GLOBAL)
+            let stats = JSON.parse(localStorage.getItem('maindraVillageSave')) || {};
+            stats.gameCompleted = true; 
+            stats.finalEnding = finalChoice; 
+            stats.completionDate = new Date().toLocaleString();
+            localStorage.setItem('maindraVillageSave', JSON.stringify(stats));
+
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            
+            setTimeout(() => { window.location.href = '../index.html'; }, 800); // Balik ke Dashboard Utama
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function goBackToPemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>
