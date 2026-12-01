@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Narakta - Kawah Jantung Merona</title>
+    <style>
+        :root {
+            --bg-dark: #1a0b12;
+            --heart-glow: #e11d48;
+            --heart-core: #fda4af;
+            --panel-bg: rgba(30, 15, 20, 0.85);
+            --border-color: #9f1239;
+            --text-main: #ffe4e6;
+            --accent: #fb7185;
+            --gold: #fbbf24;
+            --success: #10b981;
+            --epic: #f43f5e; --rare: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            font-family: 'Trebuchet MS', 'Lucida Sans Unicode', sans-serif;
+            background: radial-gradient(circle at center, #4c0519 0%, var(--bg-dark) 80%);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(20, 10, 15, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--heart-glow); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(225, 29, 72, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--heart-glow);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--heart-glow), var(--heart-core)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(20, 10, 15, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--heart-glow); color: var(--heart-core);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--heart-glow); color: #fff; box-shadow: 0 0 15px var(--heart-glow); }
+
+        /* Ambient Embers */
+        .ambient { position: absolute; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+        .ember {
+            position: absolute; bottom: -20px; width: 6px; height: 6px;
+            background: var(--heart-core); border-radius: 50%;
+            filter: drop-shadow(0 0 10px var(--heart-glow));
+            animation: float-up linear infinite;
+        }
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-110vh) scale(0.5) translateX(40px); opacity: 0; }
+        }
+
+        /* KOTAK UTAMA (DESKTOP/WEBVIEW) */
+        .dock-container {
+            width: 1200px; height: 700px; background: var(--panel-bg);
+            border: 1px solid var(--border-color); border-top: 4px solid var(--heart-glow); border-radius: 20px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.9), inset 0 0 50px rgba(159, 18, 57, 0.2);
+            display: flex; position: relative; z-index: 10;
+            backdrop-filter: blur(20px); overflow: hidden;
+        }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1); opacity: 1; pointer-events: all; }
+        .scene-hidden { opacity: 0 !important; pointer-events: none !important; z-index: -1; transform: scale(0.95); }
+
+        /* DIALOG OVERLAY (INTRO) */
+        #dialog-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 5, 10, 0.95);
+            z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 40px; text-align: center; transition: opacity 0.8s ease;
+        }
+        .npc-avatar-big { font-size: 80px; margin-bottom: 20px; filter: drop-shadow(0 0 20px var(--heart-glow)); animation: floatBig 2.5s infinite alternate ease-in-out; }
+        @keyframes floatBig { from { transform: translateY(0) scale(1); } to { transform: translateY(-15px) scale(1.05); } }
+        .d-name { font-size: 26px; color: var(--heart-core); font-weight: bold; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 20px; text-shadow: 0 0 15px var(--heart-glow);}
+        .d-text { font-size: 18px; color: #f8fafc; line-height: 1.8; font-style: italic; display: flex; flex-direction: column; gap: 15px; max-width: 800px;}
+        .d-text p { margin: 0; opacity: 0; transform: translateY(15px); transition: all 1s ease; }
+        .d-text p.visible { opacity: 1; transform: translateY(0); }
+        .btn-next-intro { background: transparent; border: 2px solid var(--heart-core); color: var(--heart-core); padding: 12px 35px; border-radius: 30px; font-size: 16px; font-weight: bold; cursor: pointer; letter-spacing: 2px; text-transform: uppercase; transition: 0.3s; margin-top: 40px; opacity: 0; pointer-events: none;}
+        .btn-next-intro.show { opacity: 1; pointer-events: all; }
+        .btn-next-intro:hover { background: var(--heart-core); color: #000; box-shadow: 0 0 25px var(--heart-glow); transform: scale(1.05); }
+
+        /* PANEL KIRI (Visual Kawah) */
+        .npc-panel { flex: 1; background: rgba(0,0,0,0.4); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;}
+        .area-info { position: absolute; top: 30px; left: 0; width: 100%; text-align: center; z-index: 10;}
+        .area-title { font-size: 24px; font-weight: 900; color: var(--heart-core); letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 0 15px var(--heart-glow);}
+        .area-sub { font-size: 13px; color: var(--accent); font-style: italic; }
+        .btn-leave-hub { background: transparent; border: 1px dashed var(--accent); color: var(--accent); padding: 8px 20px; border-radius: 15px; margin-top: 20px; cursor: pointer; transition: 0.3s; font-size: 12px; }
+        .btn-leave-hub:hover { background: var(--heart-glow); color: #fff; border-color: var(--heart-glow);}
+        
+        .lava-heart {
+            width: 250px; height: 250px;
+            background: radial-gradient(circle, var(--heart-core) 20%, var(--heart-glow) 60%, transparent 80%);
+            border-radius: 50%;
+            filter: drop-shadow(0 0 50px var(--heart-glow));
+            animation: heartbeat 1.5s ease-in-out infinite alternate;
+        }
+        @keyframes heartbeat {
+            0% { transform: scale(0.95); opacity: 0.8; filter: drop-shadow(0 0 30px var(--heart-glow)); }
+            100% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 80px var(--heart-core)); }
+        }
+
+        /* PANEL KANAN (Quest Board) */
+        .quest-panel { flex: 2; padding: 30px; display: flex; flex-direction: column; }
+        .columns-wrapper { display: flex; gap: 20px; flex: 1; }
+        
+        .quest-col { flex: 1; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 15px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: inset 0 0 20px rgba(0,0,0,0.5);}
+        .col-title { font-size: 16px; color: var(--text-main); text-transform: uppercase; border-bottom: 1px dashed var(--heart-glow); padding-bottom: 8px; margin-bottom: 5px; font-weight: bold; display: flex; justify-content: space-between;}
+        
+        .quest-btn { background: rgba(15, 5, 10, 0.8); border: 1px solid var(--border-color); color: var(--text-main); padding: 15px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.3s; text-align: left; }
+        .quest-btn:hover:not(.locked):not(.done) { background: rgba(225, 29, 72, 0.2); border-color: var(--heart-core); box-shadow: inset 0 0 20px rgba(225, 29, 72, 0.2); transform: translateX(5px);}
+        .quest-btn.locked { opacity: 0.4; pointer-events: none; filter: grayscale(1); border-style: dashed;}
+        .quest-btn.done { border-color: var(--success); background: rgba(16, 185, 129, 0.1); color: #6ee7b7; pointer-events: none;}
+        .quest-info strong { display: block; font-size: 14px; margin-bottom: 4px; letter-spacing: 1px; color: var(--heart-core); text-transform: uppercase;}
+        .quest-btn.done .quest-info strong { color: var(--success); }
+        .quest-info span { font-size: 11px; color: #cbd5e1; }
+        .quest-mark { font-size: 18px; }
+
+        .btn-boss { background: linear-gradient(45deg, #9f1239, #e11d48); border: 2px solid var(--heart-core); color: #fff; padding: 15px; border-radius: 15px; font-weight: bold; font-size: 16px; cursor: pointer; text-transform: uppercase; letter-spacing: 3px; margin-top: 20px; transition: 0.3s; box-shadow: 0 10px 20px rgba(225, 29, 72, 0.3); text-align: center;}
+        .btn-boss:hover:not(.locked) { transform: scale(1.02); filter: brightness(1.2); box-shadow: 0 15px 30px rgba(225, 29, 72, 0.6);}
+        .btn-boss.locked { background: #334155; color: #64748b; border-color: #475569; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        /* SCENE MINIGAME UMUM */
+        .mg-board { width: 100%; height: 100%; background: var(--panel-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .mg-header { position: absolute; top: 40px; text-align: center; }
+        .mg-title { font-size: 24px; color: var(--heart-core); letter-spacing: 3px; text-transform: uppercase; text-shadow: 0 0 15px var(--heart-glow); margin-bottom: 5px;}
+        .mg-desc { color: #f8fafc; font-style: italic; font-size: 15px; max-width: 600px;}
+        .btn-back-mg { position: absolute; bottom: 40px; background: transparent; border: 1px solid var(--accent); color: var(--accent); padding: 10px 25px; border-radius: 20px; cursor: pointer; transition: 0.3s; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;}
+        .btn-back-mg:hover { background: var(--heart-glow); color: #fff; border-color: var(--heart-glow);}
+        
+        .mg-result { font-size: 18px; font-weight: bold; margin-top: 30px; min-height: 25px; text-align: center; letter-spacing: 1px; color: var(--success); }
+        .btn-action { background: rgba(225,29,72,0.2); border: 2px solid var(--heart-glow); color: #fff; padding: 12px 30px; border-radius: 30px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; text-transform: uppercase; letter-spacing: 2px;}
+        .btn-action:hover { background: var(--heart-glow); box-shadow: 0 0 20px var(--heart-glow); transform: scale(1.05);}
+
+        /* ================= EMPHARION MG ================= */
+        .sync-container { position: relative; width: 250px; height: 250px; display: flex; justify-content: center; align-items: center; margin-bottom: 40px; }
+        .sync-target { position: absolute; width: 160px; height: 160px; border: 4px dashed var(--accent); border-radius: 50%; opacity: 0.6; }
+        .sync-pulse { position: absolute; width: 20px; height: 20px; background: radial-gradient(circle, var(--heart-core), var(--heart-glow)); border-radius: 50%; filter: drop-shadow(0 0 15px var(--heart-glow)); pointer-events: none;}
+
+        .choice-container { display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;}
+        .memory-card { width: 280px; height: 180px; border: 1px solid var(--border-color); border-radius: 15px; display: flex; justify-content: center; align-items: center; text-align: center; padding: 25px; cursor: pointer; background: rgba(0, 0, 0, 0.6); transition: all 0.4s; font-size: 16px; line-height: 1.6; color: #e2e8f0; font-style: italic; position: relative; overflow: hidden; }
+        .memory-card::after { content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent); transform: skewX(-20deg); transition: 0.5s; }
+        .memory-card:hover { background: rgba(225, 29, 72, 0.2); border-color: var(--heart-core); transform: translateY(-10px); box-shadow: 0 15px 30px rgba(0,0,0,0.5), 0 0 20px rgba(225, 29, 72, 0.3); }
+        .memory-card:hover::after { left: 200%; }
+
+        .pressure-container { width: 400px; height: 50px; border: 2px solid #52525b; border-radius: 25px; overflow: hidden; margin-bottom: 40px; position: relative; background: #000; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);}
+        .pressure-bar { height: 100%; width: 50%; background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b, #ef4444); transition: width 0.1s, background 0.2s; }
+        .pressure-safe-zone { position: absolute; top: 0; left: 25%; width: 50%; height: 100%; border-left: 3px dashed #fff; border-right: 3px dashed #fff; box-sizing: border-box; background: rgba(255,255,255,0.05); }
+
+        /* ================= AFFELION MG ================= */
+        .fire-gauge-container { width: 60px; height: 300px; border: 2px solid var(--border-color); border-radius: 30px; position: relative; background: #000; overflow: hidden; margin-bottom: 30px; box-shadow: inset 0 0 15px #000;}
+        .fire-gauge-fill { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; background: linear-gradient(to top, #9f1239, #e11d48, #fbbf24); transition: height 0.1s linear; }
+        .fire-gauge-mark { position: absolute; top: 10%; left: 0; width: 100%; border-top: 3px dashed #fff; }
+        
+        .defend-arena { width: 300px; height: 300px; border-radius: 50%; border: 2px dashed var(--border-color); position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 20px;}
+        .core-flame { width: 50px; height: 50px; background: radial-gradient(circle, #fbbf24, #e11d48); border-radius: 50%; box-shadow: 0 0 30px #e11d48; animation: heartbeat 1s infinite alternate;}
+        .defend-node { position: absolute; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 20px; transition: 0.2s; }
+        .defend-node.enemy { background: rgba(0,0,0,0.8); border: 2px solid #fff; box-shadow: 0 0 15px #fff; transform: scale(1.2); }
+        .defend-node.enemy::after { content: '❄️'; }
+        
+        .tune-container { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 30px;}
+        .tune-glow-box { width: 200px; height: 200px; border-radius: 50%; border: 2px solid var(--border-color); background: #000; transition: background 0.3s, box-shadow 0.3s; display: flex; justify-content: center; align-items: center; font-size: 50px;}
+        .tune-slider { width: 350px; cursor: pointer; accent-color: var(--heart-core); }
+
+        /* LOOT SCREEN & BOSS */
+        #loot-screen { background: rgba(10, 5, 10, 0.98); z-index: 200; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .loot-grid { display: flex; gap: 25px; margin: 40px 0; }
+        .loot-box { background: rgba(20, 5, 10, 0.8); border: 1px solid var(--heart-glow); padding: 25px; border-radius: 15px; width: 160px; animation: popIn 0.5s ease backwards; box-shadow: inset 0 0 20px rgba(225, 29, 72, 0.2);}
+        .loot-box.rare { border-color: var(--rare); box-shadow: 0 0 25px rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.05); }
+        .loot-box.epic { border-color: var(--epic); box-shadow: 0 0 35px rgba(244, 63, 94, 0.5); background: rgba(244, 63, 94, 0.1); }
+        .loot-icon { font-size: 50px; margin-bottom: 15px; animation: floatBig 2s infinite alternate;}
+        .loot-name { font-size: 14px; color: var(--heart-core); margin-top: 5px; text-transform: uppercase; font-weight: bold;}
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 80% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+        
+        #modal-boss { background: rgba(10, 0, 5, 0.98); z-index: 300; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .boss-dialog-box { background: rgba(20, 5, 10, 0.9); border: 2px solid var(--heart-core); padding: 50px; border-radius: 20px; max-width: 900px; box-shadow: 0 0 50px rgba(225, 29, 72, 0.3);}
+        .btn-choices { display: flex; gap: 30px; justify-content: center; }
+        .btn-end { flex: 1; padding: 25px; border-radius: 15px; border: 2px solid; color: #fff; font-weight: 900; font-size: 18px; cursor: pointer; transition: 0.3s; letter-spacing: 2px;}
+        .btn-end.stay { background: linear-gradient(45deg, #9f1239, #e11d48); border-color: #fbbf24; box-shadow: 0 10px 30px rgba(225, 29, 72, 0.4);}
+        .btn-end.leave { background: linear-gradient(45deg, #1e3a8a, #0ea5e9); border-color: #7dd3fc; box-shadow: 0 10px 30px rgba(14, 165, 233, 0.4);}
+        .btn-end:hover { transform: translateY(-5px); filter: brightness(1.2); }
+
+        .toast { position: absolute; top: -50px; left: 50%; transform: translateX(-50%); background: rgba(20, 5, 10, 0.95); color: var(--heart-core); padding: 15px 30px; border-radius: 30px; border: 1px solid var(--heart-core); font-weight: bold; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.4s ease; box-shadow: 0 10px 30px rgba(225, 29, 72, 0.3); letter-spacing: 1px; text-transform: uppercase; text-align: center; }
+        .toast.show { opacity: 1; top: 30px; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="goBackToPemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="ambient" id="ambient"></div>
+    <div id="toast" class="toast">Notifikasi</div>
+
+    <div class="dock-container">
+
+        <div id="dialog-overlay">
+            <div class="npc-avatar-big">🌋</div>
+            <div class="d-name">Ketua Merovian</div>
+            <div class="d-text" id="intro-text"></div>
+            <button class="btn-next-intro" id="btn-start-hub" onclick="tutupIntro()">Masuki Kawah</button>
+        </div>
+
+        <div id="scene-hub" class="scene">
+            <div class="npc-panel">
+                <div class="area-info">
+                    <div class="area-title">Kawah Jantung Merona</div>
+                    <div class="area-sub">Pusat Emosi & Gairah Narakta</div>
+                    <button class="btn-leave-hub" onclick="goBackToPemukiman()">Kembali ke Pemukiman</button>
+                </div>
+                <div class="lava-heart"></div>
+            </div>
+
+            <div class="quest-panel">
+                <div class="columns-wrapper">
+                    <div class="quest-col">
+                        <div class="col-title"><span>🎭 Empharion</span> <span id="e-prog">0/3</span></div>
+                        <div class="quest-btn" id="e-q1" onclick="bukaMG('e', 1)">
+                            <div class="quest-info"><strong>1. Denyut Kawah</strong><span>Sinkronkan emosimu.</span></div>
+                            <div class="quest-mark">📝</div>
+                        </div>
+                        <div class="quest-btn locked" id="e-q2" onclick="bukaMG('e', 2)">
+                            <div class="quest-info"><strong>2. Lepas Beban</strong><span>Pilih emosi untuk dilepas.</span></div>
+                            <div class="quest-mark">🧩</div>
+                        </div>
+                        <div class="quest-btn locked" id="e-q3" onclick="bukaMG('e', 3)">
+                            <div class="quest-info"><strong>3. Emosi Tersembunyi</strong><span>Hadapi tekanan batin.</span></div>
+                            <div class="quest-mark">👁️</div>
+                        </div>
+                    </div>
+
+                    <div class="quest-col">
+                        <div class="col-title"><span>🔥 Affelion</span> <span id="a-prog">0/3</span></div>
+                        <div class="quest-btn" id="a-q1" onclick="bukaMG('a', 1)">
+                            <div class="quest-info"><strong>1. Kenangan Hangat</strong><span>Bangkitkan api gairah.</span></div>
+                            <div class="quest-mark">📝</div>
+                        </div>
+                        <div class="quest-btn locked" id="a-q2" onclick="bukaMG('a', 2)">
+                            <div class="quest-info"><strong>2. Lindungi Nyala</strong><span>Tepis gangguan dingin.</span></div>
+                            <div class="quest-mark">🛡️</div>
+                        </div>
+                        <div class="quest-btn locked" id="a-q3" onclick="bukaMG('a', 3)">
+                            <div class="quest-info"><strong>3. Rasa yang Pudar</strong><span>Temukan frekuensi murni.</span></div>
+                            <div class="quest-mark">📻</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn-boss locked" id="btn-boss" onclick="switchScene('scene-hub', 'modal-boss')">🌋 Hadap Ketua Merovian 🌋</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-e-1" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Sinkronisasi Denyut</div><div class="mg-desc">Tekan [SYNC] tepat saat bola energi api menyentuh batas putus-putus!</div></div>
+                <div class="sync-container">
+                    <div class="sync-target"></div>
+                    <div class="sync-pulse" id="e1-pulse"></div>
+                </div>
+                <button class="btn-action" id="btn-e1" onclick="checkSync()">SYNC DETAK!</button>
+                <div class="mg-result" id="e1-result"></div>
+                <button class="btn-action" id="close-e1" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('e', 1)">Selesai</button>
+                <button class="btn-back-mg" onclick="tutupMG('e', 1)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-e-2" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Melepas Beban</div><div class="mg-desc">Dua memori muncul. Pilih salah satu untuk kau peluk dan jadikan kekuatan.</div></div>
+                <div class="choice-container">
+                    <div class="memory-card" onclick="selectMemory('Memaafkan Luka Lama')">"Memaafkan mereka yang telah menorehkan luka, dan melepaskan beban batin ini ke udara."</div>
+                    <div class="memory-card" onclick="selectMemory('Menyimpan Amarah')">"Menyimpan amarah ini, menjadikannya bahan bakar abadi untuk ambisiku ke depan."</div>
+                </div>
+                <div class="mg-result" id="e2-result"></div>
+                <button class="btn-action" id="close-e2" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('e', 2)">Simpan Fragmen</button>
+                <button class="btn-back-mg" onclick="tutupMG('e', 2)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-e-3" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Emosi Tersembunyi</div><div class="mg-desc">Tekanan naik! TAHAN (Hold) tombol untuk meredamnya di zona aman selama 5 detik!</div></div>
+                <div class="pressure-container">
+                    <div class="pressure-safe-zone"></div>
+                    <div class="pressure-bar" id="e3-bar"></div>
+                </div>
+                <button class="btn-action" id="btn-e3" onmousedown="startHold()" onmouseup="stopHold()" onmouseleave="stopHold()">TAHAN EMOSI (HOLD)</button>
+                <div class="mg-result" id="e3-result" style="font-size: 24px;">0.0s / 5.0s</div>
+                <button class="btn-action" id="close-e3" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('e', 3)">Selesai</button>
+                <button class="btn-back-mg" onclick="tutupMG('e', 3)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-a-1" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Bangkitkan Api</div><div class="mg-desc">Tekan tombol berulang kali dengan cepat untuk menyalakan api kenangan hingga penuh!</div></div>
+                <div class="fire-gauge-container">
+                    <div class="fire-gauge-mark"></div>
+                    <div class="fire-gauge-fill" id="a1-fill"></div>
+                </div>
+                <button class="btn-action" id="btn-a1" style="padding: 20px 50px; font-size:20px;" onclick="tapA1()">🔥 POMPA API! 🔥</button>
+                <div class="mg-result" id="a1-result"></div>
+                <button class="btn-action" id="close-a1" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('a', 1)">Selesai</button>
+                <button class="btn-back-mg" onclick="tutupMG('a', 1)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-a-2" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Lindungi Nyala</div><div class="mg-desc">Tepis gangguan beku (❄️) yang muncul di sekitar api sebelum menghilang! Tepis 10 kali.</div></div>
+                
+                <div class="defend-arena" id="a2-arena">
+                    <div class="core-flame"></div>
+                    </div>
+
+                <div class="mg-result" id="a2-result" style="color:var(--text-main);">Berhasil: 0/10 | Meleset: 0/3</div>
+                <button class="btn-action" id="close-a2" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('a', 2)">Selesai</button>
+                <button class="btn-back-mg" onclick="tutupMG('a', 2)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-mg-a-3" class="scene scene-hidden">
+            <div class="mg-board">
+                <div class="mg-header"><div class="mg-title">Rasa yang Pudar</div><div class="mg-desc">Geser slider untuk mencari frekuensi emosi murni yang tersembunyi di kegelapan.</div></div>
+                
+                <div class="tune-container">
+                    <div class="tune-glow-box" id="a3-box">❔</div>
+                    <input type="range" min="0" max="100" value="0" class="tune-slider" id="a3-slider" oninput="tuneA3()">
+                </div>
+
+                <div class="mg-result" id="a3-result">Sinyal Lemah...</div>
+                <button class="btn-action" id="btn-a3" style="display:none; margin-top:10px; background:var(--heart-glow);" onclick="lockA3()">KUNCI FREKUENSI</button>
+                <button class="btn-action" id="close-a3" style="display:none; margin-top:10px; background:#10b981; border-color:#fff;" onclick="winMinigame('a', 3)">Selesai</button>
+                <button class="btn-back-mg" onclick="tutupMG('a', 3)">Batal</button>
+            </div>
+        </div>
+
+        <div id="loot-screen" class="scene scene-hidden">
+            <h1 style="color: var(--heart-core); letter-spacing: 4px; text-transform: uppercase;">Materi Batin</h1>
+            <p style="color: #cbd5e1; font-style: italic; font-size: 18px;">"Cahaya kawah membentuk kristal emosi murni di tanganmu."</p>
+            <div class="loot-grid" id="loot-container"></div>
+            <button class="btn-boss" style="width: 300px; margin-top: 20px;" onclick="tutupLoot()">Simpan & Lanjut</button>
+        </div>
+
+        <div id="modal-boss" class="scene scene-hidden">
+            <div class="npc-avatar-big" style="font-size: 100px;">🌋</div>
+            <h2 class="d-name" style="font-size: 36px; margin-bottom: 30px;">Merovian: Sang Pelebur</h2>
+            <div class="boss-dialog-box">
+                <p class="boss-text">
+                    "Api telah mengujimu, Pengembara. Kau tidak hancur oleh beban Empharion, dan kau berhasil menyalakan kembali kehangatan Affelion.<br><br>
+                    Di Kawah Jantung Merona ini, pilihan selalu ada di tanganmu. Apakah kau ingin mengabdi sebagai <b>Ksatria Api</b>, atau melanjutkan takdirmu ke ufuk yang berbeda?"
+                </p>
+                <div class="btn-choices">
+                    <button class="btn-end stay" onclick="finalize('stay')">🌋 TINGGAL & MEMBARA</button>
+                    <button class="btn-end leave" onclick="finalize('leave')">🌊 PERGI BERKELANA</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. EFEK AMBIENT & TOAST ---
+        const ambient = document.getElementById('ambient');
+        for(let i=0; i<30; i++) {
+            let e = document.createElement('div');
+            e.className = 'ember';
+            e.style.left = Math.random() * 100 + 'vw';
+            e.style.animationDelay = Math.random() * 3 + 's';
+            e.style.animationDuration = (Math.random() * 3 + 4) + 's';
+            e.style.opacity = Math.random() * 0.8 + 0.2;
+            ambient.appendChild(e);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg; t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // --- 2. ENGINE NARASI (MEROVIAN) ---
+        const introText = [
+            "Selamat datang di Kawah Jantung Merona, Pengembara.",
+            "Di sini, suhu batinmu akan diuji oleh panasnya kejujuran.",
+            "Selesaikan ujian dari utusanku, Empharion dan Affelion.",
+            "Setelah kau menyeimbangkan pelepasan dan pemeliharaan api...",
+            "Temui aku untuk menentukan akhir peleburanmu."
+        ];
+        let iIndex = 0;
+        window.onload = () => { startIntroDialog(); initA2Arena(); };
+        function startIntroDialog() {
+            if (iIndex < introText.length) {
+                let p = document.createElement('p');
+                p.innerHTML = introText[iIndex];
+                document.getElementById('intro-text').appendChild(p);
+                void p.offsetWidth; p.classList.add('visible');
+                iIndex++; setTimeout(startIntroDialog, 2000);
+            } else { document.getElementById('btn-start-hub').classList.add('show'); }
+        }
+        function tutupIntro() {
+            document.getElementById('dialog-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('dialog-overlay').style.display = 'none'; }, 800);
+        }
+
+        // --- 3. SCENE & STATE ---
+        let state = { e: 0, a: 0 }; 
+        let activeNpc = ''; let activeLevel = 0; 
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => { document.getElementById(showId).classList.remove('scene-hidden'); }, 600);
+        }
+
+        function bukaMG(npc, level) {
+            activeNpc = npc; activeLevel = level;
+            if(npc === 'e') {
+                if(level === 1) startE1(); if(level === 2) resetE2(); if(level === 3) startE3();
+            } else if (npc === 'a') {
+                if(level === 1) startA1(); if(level === 2) startA2(); if(level === 3) startA3();
+            }
+            switchScene('scene-hub', `scene-mg-${npc}-${level}`);
+        }
+        
+        function tutupMG(npc, level) { 
+            cancelAnimationFrame(e1Anim); clearInterval(e3Int); clearInterval(a1Int); clearInterval(a2SpawnInt);
+            switchScene(`scene-mg-${npc}-${level}`, 'scene-hub'); 
+        }
+
+        // ================= 4. EMPHARION (E) MINIGAMES =================
+        // E1: Pulse
+        let e1Anim; let e1Scale = 1; let e1Grow = true;
+        function startE1() {
+            e1Scale = 1; document.getElementById('e1-result').innerText = ""; 
+            document.getElementById('btn-e1').style.display = "block";
+            document.getElementById('close-e1').style.display = "none";
+            animateE1();
+        }
+        function animateE1() {
+            if(e1Grow) e1Scale += 0.15; else e1Scale -= 0.15;
+            if(e1Scale >= 10) e1Grow = false; if(e1Scale <= 1) e1Grow = true;
+            document.getElementById('e1-pulse').style.transform = `scale(${e1Scale})`;
+            e1Anim = requestAnimationFrame(animateE1);
+        }
+        function checkSync() {
+            let pxSize = e1Scale * 20; 
+            let res = document.getElementById('e1-result');
+            if(pxSize > 140 && pxSize < 180) {
+                res.innerText = "Sinkronisasi Sempurna!"; res.style.color = "var(--success)";
+                cancelAnimationFrame(e1Anim);
+                document.getElementById('btn-e1').style.display = "none";
+                document.getElementById('close-e1').style.display = "block";
+            } else {
+                res.innerText = "Tidak Sinkron! Fokuskan matamu."; res.style.color = "var(--epic)";
+            }
+        }
+
+        // E2: Choice
+        function resetE2() {
+            document.getElementById('e2-result').innerHTML = "";
+            document.getElementById('close-e2').style.display = "none";
+        }
+        function selectMemory(choice) {
+            document.getElementById('e2-result').innerHTML = `Kau memilih jalur:<br><span style="color:var(--heart-core); font-size:24px;">"${choice}"</span>`;
+            document.getElementById('close-e2').style.display = "block";
+        }
+
+        // E3: Hold Pressure
+        let e3Pres = 50; let e3Int; let isHolding = false; let e3Time = 0;
+        function startE3() {
+            e3Pres = 50; e3Time = 0; isHolding = false;
+            updateE3UI();
+            document.getElementById('btn-e3').style.display = "block";
+            document.getElementById('close-e3').style.display = "none";
+            document.getElementById('e3-result').style.color = "#fff";
+            clearInterval(e3Int);
+            e3Int = setInterval(loopE3, 100);
+        }
+        function loopE3() {
+            if(!isHolding) e3Pres += 2.0; else e3Pres -= 3.5;
+            if(e3Pres > 100) e3Pres = 100; if(e3Pres < 0) e3Pres = 0;
+            updateE3UI();
+            if(e3Pres > 75 || e3Pres < 25) {
+                e3Time = 0; document.getElementById('e3-result').innerText = "TIDAK STABIL! TAHAN DI ZONA TENGAH!";
+                document.getElementById('e3-result').style.color = "var(--epic)";
+            } else {
+                e3Time += 0.1; document.getElementById('e3-result').innerText = `${e3Time.toFixed(1)}s / 5.0s`;
+                document.getElementById('e3-result').style.color = "var(--success)";
+                if(e3Time >= 5) {
+                    clearInterval(e3Int);
+                    document.getElementById('e3-result').innerText = "Kendalimu Sempurna!";
+                    document.getElementById('btn-e3').style.display = "none";
+                    document.getElementById('close-e3').style.display = "block";
+                }
+            }
+        }
+        function updateE3UI() {
+            let bar = document.getElementById('e3-bar'); bar.style.width = e3Pres + '%';
+            if(e3Pres > 75) bar.style.background = "var(--epic)";
+            else if(e3Pres < 25) bar.style.background = "#3b82f6";
+            else bar.style.background = "linear-gradient(90deg, #10b981, #f59e0b)";
+        }
+        function startHold(e) { if(e) e.preventDefault(); isHolding = true; }
+        function stopHold(e) { if(e) e.preventDefault(); isHolding = false; }
+
+
+        // ================= 5. AFFELION (A) MINIGAMES =================
+        // A1: Spam Click
+        let a1Score = 0; let a1Int;
+        function startA1() {
+            a1Score = 0; document.getElementById('a1-fill').style.height = '0%';
+            document.getElementById('a1-result').innerText = "";
+            document.getElementById('btn-a1').style.display = "block";
+            document.getElementById('close-a1').style.display = "none";
+            clearInterval(a1Int);
+            a1Int = setInterval(() => {
+                a1Score -= 1.5; if(a1Score < 0) a1Score = 0;
+                document.getElementById('a1-fill').style.height = a1Score + '%';
+            }, 100);
+        }
+        function tapA1() {
+            a1Score += 8;
+            if(a1Score >= 100) {
+                a1Score = 100; clearInterval(a1Int);
+                document.getElementById('a1-fill').style.height = '100%';
+                document.getElementById('a1-result').innerText = "Api Gairah Bangkit!";
+                document.getElementById('btn-a1').style.display = "none";
+                document.getElementById('close-a1').style.display = "block";
+            }
+        }
+
+        // A2: Defend (Whack)
+        let a2Nodes = []; let a2Hits = 0; let a2Miss = 0; let a2SpawnInt;
+        function initA2Arena() {
+            let arena = document.getElementById('a2-arena');
+            let radius = 100; 
+            for(let i=0; i<6; i++) {
+                let angle = (i * 60) * (Math.PI / 180);
+                let x = Math.cos(angle) * radius;
+                let y = Math.sin(angle) * radius;
+                let node = document.createElement('div');
+                node.className = 'defend-node';
+                node.style.transform = `translate(${x}px, ${y}px)`;
+                node.onclick = () => hitA2Node(node);
+                arena.appendChild(node);
+                a2Nodes.push(node);
+            }
+        }
+        function startA2() {
+            a2Hits = 0; a2Miss = 0; updateA2UI();
+            document.getElementById('close-a2').style.display = "none";
+            a2Nodes.forEach(n => n.classList.remove('enemy'));
+            clearInterval(a2SpawnInt);
+            a2SpawnInt = setInterval(spawnA2Enemy, 900);
+        }
+        function spawnA2Enemy() {
+            let emptyNodes = a2Nodes.filter(n => !n.classList.contains('enemy'));
+            if(emptyNodes.length === 0) return;
+            let target = emptyNodes[Math.floor(Math.random() * emptyNodes.length)];
+            target.classList.add('enemy');
+            
+            setTimeout(() => {
+                if(target.classList.contains('enemy')) {
+                    target.classList.remove('enemy');
+                    a2Miss++; updateA2UI();
+                    if(a2Miss >= 3) { clearInterval(a2SpawnInt); showToast("Api Padam! Coba lagi."); setTimeout(startA2, 1500); }
+                }
+            }, 800);
+        }
+        function hitA2Node(node) {
+            if(node.classList.contains('enemy')) {
+                node.classList.remove('enemy');
+                a2Hits++; updateA2UI();
+                if(a2Hits >= 10) {
+                    clearInterval(a2SpawnInt);
+                    document.getElementById('a2-result').innerText = "Nyala Berhasil Dilindungi!";
+                    document.getElementById('close-a2').style.display = "block";
+                }
+            }
+        }
+        function updateA2UI() {
+            document.getElementById('a2-result').innerText = `Berhasil: ${a2Hits}/10 | Meleset: ${a2Miss}/3`;
+            if(a2Miss > 0) document.getElementById('a2-result').style.color = "var(--epic)";
+            else document.getElementById('a2-result').style.color = "var(--text-main)";
+        }
+
+        // A3: Tuning
+        let a3Target = 0;
+        function startA3() {
+            a3Target = Math.floor(Math.random() * 80) + 10;
+            document.getElementById('a3-slider').value = 0;
+            document.getElementById('a3-result').innerText = "Sinyal Lemah...";
+            document.getElementById('btn-a3').style.display = "none";
+            document.getElementById('close-a3').style.display = "none";
+            tuneA3();
+        }
+        function tuneA3() {
+            let val = document.getElementById('a3-slider').value;
+            let diff = Math.abs(val - a3Target);
+            let box = document.getElementById('a3-box');
+            let res = document.getElementById('a3-result');
+            let btn = document.getElementById('btn-a3');
+
+            let opacity = Math.max(0, 1 - (diff / 30)); 
+            box.style.background = `rgba(251, 191, 36, ${opacity})`;
+            box.style.boxShadow = `0 0 ${opacity * 50}px var(--gold)`;
+
+            if(diff > 20) { res.innerText = "Sinyal Lemah..."; box.innerText = "❔"; btn.style.display = "none";}
+            else if(diff > 5) { res.innerText = "Terasa Sesuatu..."; box.innerText = "✨"; btn.style.display = "none";}
+            else { 
+                res.innerText = "Frekuensi Murni Ditemukan!"; res.style.color = "var(--success)";
+                box.innerText = "❤️‍🔥"; btn.style.display = "block";
+            }
+        }
+        function lockA3() {
+            document.getElementById('btn-a3').style.display = "none";
+            document.getElementById('a3-slider').disabled = true;
+            document.getElementById('close-a3').style.display = "block";
+        }
+
+
+        // ================= 6. ALUR & REWARD =================
+        function winMinigame(npc, level) {
+            if(level === 1 || level === 2) {
+                suksesQuestBiasa(npc, level);
+            } else if (level === 3) {
+                switchScene(`scene-mg-${npc}-${level}`, 'loot-screen');
+                generateLoot();
+            }
+        }
+
+        function suksesQuestBiasa(npc, level) {
+            let qId = `${npc}-q${level}`;
+            let questBtn = document.getElementById(qId);
+            questBtn.classList.add('done'); questBtn.classList.remove('locked');
+            questBtn.querySelector('.quest-mark').innerText = "✅";
+
+            state[npc] = level;
+            document.getElementById(`${npc}-prog`).innerText = `${state[npc]}/3`;
+
+            let nextLevel = level + 1;
+            if (nextLevel <= 3) {
+                let nextEl = document.getElementById(`${npc}-q${nextLevel}`);
+                nextEl.classList.remove('locked');
+            }
+
+            showToast(`Tahap ${level} Selesai!`);
+            switchScene(`scene-mg-${npc}-${level}`, 'scene-hub');
+        }
+
+        function generateLoot() {
+            const container = document.getElementById('loot-container');
+            container.innerHTML = ''; 
+            const pool = [
+                { id: 'bara', name: 'Bara Gairah', icon: '🔥', rare: false, epic: false },
+                { id: 'abu', name: 'Abu Kenangan', icon: '💨', rare: false, epic: false },
+                { id: 'kristal', name: 'Air Mata Lava', icon: '💎', rare: true, epic: false },
+                { id: 'kelopak', name: 'Teratai Api', icon: '🌺', rare: true, epic: false },
+                { id: 'heartcore', name: 'Heartcore Murni', icon: '❤️‍🔥', rare: false, epic: true },
+            ];
+
+            let gRoll = Math.random(); let chosen;
+            if (gRoll < 0.1) chosen = pool[4];
+            else if (gRoll < 0.4) chosen = pool[Math.random() > 0.5 ? 2 : 3];
+            else chosen = pool[Math.random() > 0.5 ? 0 : 1];
+
+            // Simpan loot ke Global Inventory
+            let lootId = chosen.id;
+            if(lootId === 'bara') lootId = 'baraGairah';
+            if(lootId === 'abu') lootId = 'abuKenangan';
+            if(lootId === 'kristal') lootId = 'airMataLava';
+            if(lootId === 'kelopak') lootId = 'terataiApi';
+            if(lootId === 'heartcore') lootId = 'heartcoreMurni';
+            
+            globalInventory[lootId] = (globalInventory[lootId] || 0) + 1;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+
+            let box = document.createElement('div');
+            box.className = `loot-box ${chosen.epic ? 'epic' : chosen.rare ? 'rare' : ''}`;
+            box.innerHTML = `<div class="loot-icon">${chosen.icon}</div>
+                             <div class="loot-name">${chosen.name}</div>`;
+            container.appendChild(box);
+        }
+
+        function tutupLoot() {
+            let qId = `${activeNpc}-q3`;
+            let questBtn = document.getElementById(qId);
+            questBtn.classList.add('done'); questBtn.classList.remove('locked');
+            questBtn.querySelector('.quest-mark').innerText = "✅";
+
+            state[activeNpc] = 3;
+            document.getElementById(`${activeNpc}-prog`).innerText = `${state[activeNpc]}/3`;
+
+            if(state.e === 3 && state.a === 3) {
+                document.getElementById('btn-boss').classList.remove('locked');
+                document.getElementById('btn-boss').style.animation = "pulse-sun 2s infinite alternate";
+                showToast("Semua Evaluasi Sempurna! Ketua Merovian Memanggil.");
+            }
+
+            switchScene('loot-screen', 'scene-hub');
+        }
+
+        function finalize(choice) {
+            let nData = JSON.parse(localStorage.getItem('naraktaVillageSave')) || {};
+            nData.kawahCleared = true; nData.kawahChoice = choice;
+            localStorage.setItem('naraktaVillageSave', JSON.stringify(nData));
+
+            document.querySelector('.boss-dialog-box').innerHTML = `
+                <h2 style="color:var(--heart-core); font-size:32px;">Keputusan Terukir di Lava.</h2>
+                <p style="color:#fff; font-style:italic; font-size:18px;">Bersiaplah, jalur menuju Pemukiman akan segera terbuka...</p>
+            `;
+            
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 2000);
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function goBackToPemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>

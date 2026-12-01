@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Desa Narakta - Pemukiman Bara Kasih</title>
+    <style>
+        :root {
+            --narakta-bg: #1a050a; --panel-bg: rgba(45, 15, 25, 0.85);
+            --fire-red: #e11d48; --fire-orange: #f97316; --fire-gold: #fbbf24;
+            --text-warm: #ffe4e6; --glass-border: rgba(225, 29, 72, 0.4);
+            --danger: #be123c; --success: #10b981; --rare-gold: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #4c0519 0%, var(--narakta-bg) 100%);
+            color: var(--text-warm); overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(20, 10, 15, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--fire-orange); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(249, 115, 22, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--fire-orange);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--fire-red), var(--fire-orange)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(20, 10, 15, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--fire-orange); color: var(--fire-orange);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--fire-orange); color: #000; box-shadow: 0 0 15px var(--fire-orange); }
+
+        /* Container Desktop Sentris */
+        #game-wrapper {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+
+        /* Animasi Embers Latar Belakang */
+        .ambient-embers { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .ember {
+            position: absolute; bottom: -20px; width: 5px; height: 5px; background: var(--fire-gold);
+            border-radius: 50%; opacity: 0.6; filter: drop-shadow(0 0 10px var(--fire-orange));
+            animation: rise-ember linear infinite;
+        }
+        @keyframes rise-ember {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-110vh) scale(0.3) translateX(30px); opacity: 0; }
+        }
+
+        /* === CSS: SCENE MANAGER === */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* === GLOBAL BTN === */
+        .btn-action { background: linear-gradient(135deg, var(--fire-red), #9f1239); color: #fff; border: 1px solid var(--fire-gold); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(225, 29, 72, 0.4); font-size: 12px; white-space: nowrap;}
+        .btn-action:hover { background: linear-gradient(135deg, var(--fire-orange), var(--fire-red)); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(249, 115, 22, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #4c0519; border-color: #881337; cursor: not-allowed; box-shadow: none; transform: none; color: #fda4af;}
+
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--fire-orange); border: 2px solid var(--fire-orange); padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--fire-orange); color: #000; }
+
+        /* === KOTAK UTAMA HUB NARAKTA === */
+        .hub-container { 
+            width: 90vw; max-width: 1200px; height: 85vh; margin-top: 40px;
+            background: var(--panel-bg); border: 2px solid var(--glass-border); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 30px rgba(225, 29, 72, 0.15); 
+            display: grid; grid-template-columns: 350px 1fr; backdrop-filter: blur(25px); overflow: hidden;
+        }
+        
+        /* PANEL KIRI: STATUS & INVENTORY */
+        .left-panel { background: rgba(0,0,0,0.4); padding: 20px; border-right: 2px solid var(--glass-border); display: flex; flex-direction: column; overflow-y: auto;}
+        
+        .left-panel::-webkit-scrollbar { width: 6px; }
+        .left-panel::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        .left-panel::-webkit-scrollbar-thumb { background: var(--fire-red); border-radius: 10px; }
+        
+        .char-box { text-align: center; margin-bottom: 15px; background: rgba(225, 29, 72, 0.1); padding: 15px; border-radius: 15px; border: 1px dashed var(--fire-red);}
+        .avatar { font-size: 45px; filter: drop-shadow(0 0 10px var(--fire-red)); animation: hover-avatar 2s infinite alternate ease-in-out;}
+        @keyframes hover-avatar { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+        .hp-bar-bg { width: 100%; height: 12px; background: #3f0f1c; border-radius: 10px; overflow: hidden; border: 1px solid #881337; margin-top: 5px;}
+        .hp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--fire-red), var(--fire-gold)); transition: width 0.3s; }
+
+        .inv-title { font-size: 11px; font-weight: bold; margin: 20px 0 8px; color: var(--fire-gold); text-transform: uppercase; border-bottom: 1px dashed var(--glass-border); padding-bottom: 5px; letter-spacing: 1px;}
+        .inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;}
+        .inv-item { background: rgba(255,255,255,0.05); border: 1px solid #881337; border-radius: 8px; padding: 8px 4px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3);}
+        .inv-icon { font-size: 18px; margin-bottom: 4px; }
+        .inv-val { font-weight: bold; font-size: 12px; color: var(--fire-orange);}
+        .inv-label { font-size: 9px; color: #fda4af; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        
+        .item-rare { border-color: var(--rare-gold); box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.15); }
+        .item-epic { border-color: var(--fire-red); box-shadow: inset 0 0 8px rgba(225, 29, 72, 0.3); background: rgba(225, 29, 72, 0.1);}
+
+        /* PERLENGKAPAN BOX */
+        .equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; margin-bottom: 10px; }
+        .equip-box { background: rgba(0,0,0,0.6); border: 1px solid var(--fire-orange); border-radius: 10px; padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;}
+        .equip-header { font-size: 10px; color: var(--fire-orange); font-weight: bold; margin-bottom: 4px; text-transform: uppercase;}
+        .equip-content { font-size: 12px; color: var(--text-warm); font-weight: bold; display: flex; align-items: center; gap: 5px;}
+
+        /* Kategori Inventaris Dinamis */
+        .inv-category { display: none; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+
+        /* PANEL KANAN: ELDER & QUEST */
+        .right-panel { padding: 20px 35px; display: flex; flex-direction: column; gap: 15px;}
+        
+        .elder-section { display: flex; gap: 20px; align-items: flex-start; position: relative;}
+        .btn-intro-replay { position: absolute; top: -10px; left: 10px; background: var(--fire-red); color: #fff; font-size: 10px; font-weight: bold; padding: 4px 10px; border-radius: 10px; border: none; cursor: pointer; transition: 0.2s;}
+        
+        .elder-avatar { font-size: 60px; background: rgba(0,0,0,0.6); min-width: 90px; height: 90px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--fire-red); box-shadow: 0 0 20px rgba(225, 29, 72, 0.3); margin-top: 15px;}
+        .dialog-box { background: rgba(0,0,0,0.6); color: #fecdd3; padding: 15px 20px; border-radius: 15px; border-left: 4px solid var(--fire-red); flex: 1; font-size: 14px; line-height: 1.6; min-height: 80px; font-style: italic; margin-top: 15px;}
+
+        .quest-section { display: flex; flex-direction: column; flex: 1; }
+        .hub-title { font-size: 18px; font-weight: bold; color: var(--fire-gold); border-bottom: 1px dashed var(--glass-border); padding-bottom: 8px; margin: 0 0 10px 0; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; letter-spacing: 2px;}
+        .day-counter { font-size: 14px; color: #fda4af; font-weight: bold; letter-spacing: 1px; }
+
+        .checklist { display: flex; flex-direction: column; gap: 10px; margin-top: 5px; flex: 1; overflow-y: auto;}
+        .check-item { background: rgba(0,0,0,0.5); border: 1px solid #881337; padding: 12px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 13px; transition: 0.3s;}
+        .check-item.done { background: rgba(16, 185, 129, 0.15); border-color: var(--success); color: var(--success); }
+
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;}
+
+        /* --- QUEST BOARD EMBERLYN --- */
+        .quest-container { width: 90%; max-width: 900px; height: 80%; background: rgba(45, 15, 25, 0.95); border: 2px solid var(--glass-border); border-radius: 20px; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.9); display: flex; overflow: hidden;}
+        .npc-panel { flex: 1; border-right: 2px dashed var(--glass-border); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.5); text-align: center; justify-content: center;}
+        .npc-avatar-board { font-size: 80px; margin-bottom: 15px; background: rgba(0,0,0,0.6); width: 120px; height: 120px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--fire-orange); box-shadow: 0 0 20px rgba(249, 115, 22, 0.4);}
+        .npc-chat-board { background: rgba(0,0,0,0.7); color: #fecdd3; padding: 15px; border-radius: 10px; font-size: 14px; line-height: 1.5; border-left: 4px solid var(--fire-orange); margin-bottom: 20px; font-style: italic;}
+        .board-quest-panel { flex: 1.5; padding: 25px; overflow-y: auto; background: rgba(0,0,0,0.3); }
+        .board-quest-panel::-webkit-scrollbar { display: none; }
+        
+        .quest-card { background: rgba(0,0,0,0.6); border: 1px solid #881337; border-left: 4px solid #881337; padding: 15px; margin-bottom: 15px; border-radius: 10px; transition: 0.3s;}
+        .quest-card.active { border-left-color: var(--fire-orange); background: rgba(249, 115, 22, 0.05); box-shadow: 0 0 15px rgba(249, 115, 22, 0.2); }
+        .quest-card.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .q-title { font-size: 15px; font-weight: bold; margin: 0 0 8px 0; color: var(--fire-gold); text-transform: uppercase;}
+        .q-desc { font-size: 12px; color: #fda4af; margin-bottom: 12px; line-height: 1.4;}
+
+        /* --- MINI GAMES OVERLAYS --- */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(10, 2, 5, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(15px); }
+        .mg-board { background: #2d0b14; padding: 30px; border-radius: 15px; border: 2px solid var(--fire-red); box-shadow: 0 0 40px rgba(225, 29, 72, 0.3); text-align: center; width: 90%; max-width: 700px; position: relative;}
+        .mg-title { color: var(--fire-gold); font-size: 22px; text-transform: uppercase; margin-bottom: 8px; font-weight: 300; letter-spacing: 2px;}
+
+        /* MG 1: Tangkap Kata */
+        .falling-area { width: 100%; height: 250px; border: 2px dashed #881337; border-radius: 10px; position: relative; overflow: hidden; background: rgba(0,0,0,0.5); }
+        .catch-word { position: absolute; padding: 10px 20px; border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.2s; user-select: none; border: 1px solid transparent;}
+        .catch-word.good { background: rgba(16, 185, 129, 0.2); border-color: var(--success); color: var(--success); }
+        .catch-word.bad { background: rgba(225, 29, 72, 0.2); border-color: var(--fire-red); color: var(--fire-red); }
+
+        /* MG 2: Clear Noise */
+        .noise-container { display: flex; flex-wrap: wrap; gap: 15px; width: 100%; justify-content: center; min-height: 200px; align-items: center;}
+        .noise-bubble { width: 70px; height: 70px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 11px; font-weight: bold; cursor: pointer; text-align: center; background: radial-gradient(circle, #881337, #4c0519); border: 2px solid #fda4af; transition: 0.3s; color: #fff;}
+        .noise-bubble.core { background: radial-gradient(circle, var(--fire-gold), var(--fire-orange)); border-color: #fff; color: #000;}
+        .noise-bubble:hover { transform: scale(1.1); }
+        .noise-bubble.cleared { opacity: 0; pointer-events: none; transform: scale(0); }
+
+        /* MG 3: Balance Bar */
+        .warmth-container { width: 40px; height: 250px; border: 2px solid #881337; border-radius: 20px; background: #000; position: relative; overflow: hidden; }
+        .warmth-fill { position: absolute; bottom: 0; width: 100%; height: 50%; background: linear-gradient(to top, #3b82f6, var(--success), var(--fire-red)); transition: height 0.1s linear;}
+        .warmth-target { position: absolute; top: 40%; height: 20%; width: 100%; border-top: 2px dashed #fff; border-bottom: 2px dashed #fff; background: rgba(255,255,255,0.2); z-index: 2;}
+        .btn-tap { width: 120px; height: 120px; border-radius: 50%; background: rgba(225, 29, 72, 0.2); border: 4px solid var(--fire-red); color: #fff; font-size: 18px; font-weight: bold; cursor: pointer; user-select: none;}
+        .btn-tap:active { background: var(--fire-red); transform: scale(0.95); }
+        .flex-row-center { display: flex; align-items: center; gap: 60px; justify-content: center; margin: 30px 0;}
+
+        /* === LAYAR ISTIRAHAT & SAVE === */
+        #hearth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 2, 5, 0.98); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 1s; backdrop-filter: blur(10px); }
+        .hearth-core { font-size: 90px; animation: breathe-fire 2s infinite alternate ease-in-out; filter: drop-shadow(0 0 40px var(--fire-orange)); }
+        @keyframes breathe-fire { 0% { transform: scale(0.9); filter: drop-shadow(0 0 20px var(--fire-red)); } 100% { transform: scale(1.1); filter: drop-shadow(0 0 60px var(--fire-gold)); } }
+        .hearth-text { color: var(--fire-orange); font-style: italic; letter-spacing: 4px; margin-top: 30px; font-size: 16px; font-weight: bold; text-shadow: 0 0 10px var(--fire-red); }
+
+        /* TOAST */
+        .toast { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); background: rgba(45, 15, 25, 0.95); color: var(--fire-gold); padding: 12px 25px; border-radius: 30px; font-weight: bold; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; box-shadow: 0 5px 15px rgba(0,0,0,0.8); text-transform: uppercase; white-space: nowrap; border: 1px solid var(--fire-gold);}
+        .toast.show { opacity: 1; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">🥷</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePeta()">[ ← PETA UTAMA ]</button>
+
+    <div id="game-wrapper">
+        <div class="ambient-embers" id="ember-container"></div>
+
+        <div id="hearth-screen">
+            <div class="hearth-core">🔥</div>
+            <div class="hearth-text" id="hearth-msg">M E N G H A N G A T K A N   B A T I N . . .</div>
+        </div>
+
+        <div class="toast" id="sys-toast">Pesan Sistem...</div>
+
+        <div id="scene-hub" class="scene scene-active">
+            <div class="hub-container">
+                
+                <div class="left-panel">
+                    <div class="char-box">
+                        <div class="avatar">❤️‍🔥</div>
+                        <h3 style="margin: 5px 0; color: var(--fire-gold); font-size: 16px; font-weight: bold; letter-spacing: 2px;">BOS CC</h3>
+                        <div style="font-size: 11px; color: #fda4af; font-weight: bold; margin-bottom: 5px;">ENERGI EMPATI: <span id="val-hp" style="color: #fff;">150</span> / <span id="val-maxhp">150</span></div>
+                        <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-bar"></div></div>
+                    </div>
+
+                    <div class="equip-grid">
+                        <div class="equip-box">
+                            <div class="equip-header">SENJATA</div>
+                            <div class="equip-content"><span id="weap-icon" style="font-size: 16px;">✊</span> <span id="val-weapon" style="font-size:10px;">Kosong</span></div>
+                        </div>
+                        <div class="equip-box" style="border-color: var(--success);">
+                            <div class="equip-header" style="color: var(--success);">RELIK</div>
+                            <div class="equip-content"><span style="font-size: 16px;">🏺</span> <span id="val-potion-equip" style="font-size:10px;">Tidak Ada</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Kategori Ardhaqal -->
+                    <div id="cat-ardhaqal" class="inv-category">
+                        <div class="inv-title">Material Ardhaqal</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">🪨</div><div class="inv-val" id="val-pasirBesi">0</div><div class="inv-label">Pasir Besi</div></div>
+                            <div class="inv-item"><div class="inv-icon">🌿</div><div class="inv-val" id="val-kelpBiru">0</div><div class="inv-label">Kelp Biru</div></div>
+                            <div class="inv-item"><div class="inv-icon">🍃</div><div class="inv-val" id="val-seratDaunSuci">0</div><div class="inv-label">Daun Suci</div></div>
+                            <div class="inv-item"><div class="inv-icon">🔪</div><div class="inv-val" id="val-obsidianTajam">0</div><div class="inv-label">Obsidian</div></div>
+                            <div class="inv-item item-rare"><div class="inv-icon">💎</div><div class="inv-val" id="val-intanBumi">0</div><div class="inv-label">Intan Bumi</div></div>
+                            <div class="inv-item item-epic" style="grid-column: span 3;"><div class="inv-icon">🔥</div><div class="inv-val" style="color:var(--fire-red);" id="val-laharKristal">0</div><div class="inv-label">LAHAR KRISTAL</div></div>
+                        </div>
+                    </div>
+
+                    <!-- Kategori Vayurah -->
+                    <div id="cat-vayurah" class="inv-category">
+                        <div class="inv-title">Material Vayurah</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">☁️</div><div class="inv-val" id="val-cloudBerry">0</div><div class="inv-label">Kapas</div></div>
+                            <div class="inv-item"><div class="inv-icon">🌪️</div><div class="inv-val" id="val-windBamboo">0</div><div class="inv-label">Bambu</div></div>
+                            <div class="inv-item item-epic" style="grid-column: span 2;"><div class="inv-icon">🪶</div><div class="inv-val" style="color:var(--fire-red);" id="val-garudaFeather">0</div><div class="inv-label">BULU GARUDA</div></div>
+                        </div>
+                    </div>
+
+                    <!-- Kategori Khava -->
+                    <div id="cat-khava" class="inv-category">
+                        <div class="inv-title">Material Khava</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">✨</div><div class="inv-val" id="val-sporaPendar">0</div><div class="inv-label">Spora Pendar</div></div>
+                            <div class="inv-item"><div class="inv-icon">💧</div><div class="inv-val" id="val-embunIlusi">0</div><div class="inv-label">Embun Ilusi</div></div>
+                            <div class="inv-item"><div class="inv-icon">🌟</div><div class="inv-val" id="val-serpihanLeyline">0</div><div class="inv-label">Leyline</div></div>
+                            <div class="inv-item"><div class="inv-icon">🍯</div><div class="inv-val" id="val-getahInduk">0</div><div class="inv-label">Getah Pohon</div></div>
+                        </div>
+                    </div>
+
+                    <!-- Kategori Narakta (Aktif) -->
+                    <div id="cat-narakta">
+                        <div class="inv-title" style="color: #fff;">Material Narakta (Biasa)</div>
+                        <div class="inv-grid">
+                            <div class="inv-item"><div class="inv-icon">🍂</div><div class="inv-val" id="val-daunGugur">0</div><div class="inv-label">Daun Gugur</div></div>
+                            <div class="inv-item"><div class="inv-icon">🪵</div><div class="inv-val" id="val-kayuHangat">0</div><div class="inv-label">Kayu Hangat</div></div>
+                            <div class="inv-item"><div class="inv-icon">🪨</div><div class="inv-val" id="val-batuBara">0</div><div class="inv-label">Batu Bara</div></div>
+                            <div class="inv-item"><div class="inv-icon">💧</div><div class="inv-val" id="val-airMata">0</div><div class="inv-label">Air Mata</div></div>
+                        </div>
+
+                        <div class="inv-title" style="color: #fff;">Material Khusus Emosi</div>
+                        <div class="inv-grid">
+                            <div class="inv-item item-rare"><div class="inv-icon">🫂</div><div class="inv-val" id="val-debuMaaf">0</div><div class="inv-label">Debu Maaf</div></div>
+                            <div class="inv-item item-rare"><div class="inv-icon">📻</div><div class="inv-val" id="val-gemaSuara">0</div><div class="inv-label">Gema Hati</div></div>
+                            <div class="inv-item item-rare"><div class="inv-icon">💎</div><div class="inv-val" id="val-batuNgerti">0</div><div class="inv-label">Kristal Paham</div></div>
+                            <div class="inv-item item-rare"><div class="inv-icon">🔗</div><div class="inv-val" id="val-taliKasih">0</div><div class="inv-label">Tali Kasih</div></div>
+                            <div class="inv-item item-epic" style="grid-column: span 4;"><div class="inv-icon">🏮</div><div class="inv-val" style="color: var(--fire-gold);" id="val-jantungNarakta">0</div><div class="inv-label">JANTUNG NARAKTA</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="elder-section">
+                        <button class="btn-intro-replay" onclick="ulangiIntro()">🔄 INTRO</button>
+                        <div class="elder-avatar">🧙‍♂️</div>
+                        <div class="dialog-box" id="elder-dialog"></div>
+                    </div>
+
+                    <button class="btn-action" id="btn-quest-emberlyn" style="background: var(--fire-orange); color: #000; font-size: 14px; padding: 15px;" onclick="bukaQuestBoard()">✨ TEMUI EMBERLYN (MISI SOSIAL)</button>
+                    <button class="btn-action" id="btn-patroli" style="background: var(--danger); font-size: 14px; padding: 15px; display: none;" onclick="patroliAcak()">🎲 PAPAN EKSPLORASI (3 TERSISA)</button>
+                    <button class="btn-action" id="btn-eval" style="background: transparent; color: var(--rare-gold); border: 2px solid var(--rare-gold); font-size: 14px; padding: 15px; display: none;" onclick="evaluasiSesepuh()">MINTA PETUNJUK SESEPUH</button>
+
+                    <div class="quest-section">
+                        <div class="hub-title"><span>Catatan Batin</span> <span class="day-counter" id="day-display">SIKLUS 1</span></div>
+                        
+                        <div class="checklist">
+                            <div class="check-item" id="chk-kawah"><span>🌋 Kawah Amarah</span><span id="icon-kawah">❌</span></div>
+                            <div class="check-item" id="chk-lentera"><span>🏮 Sanctuary Lentera</span><span id="icon-lentera">❌</span></div>
+                            <div class="check-item" id="chk-lembah" style="opacity: 0.5;"><span>🌫️ Lembah Duka</span><span id="icon-lembah">🔒</span></div>
+                        </div>
+
+                        <div class="action-row">
+                            <button class="btn-action" style="background: var(--fire-gold); color: #000;" onclick="istirahat()">⛺ Perapian (-10 Kayu)</button>
+                            <button class="btn-action" style="background: transparent; color: var(--fire-orange); border: 1px solid var(--fire-orange);" onclick="keBengkel()">⚒️ Bengkel Pusaka</button>
+                            <button class="btn-action" style="background: transparent; color: #cbd5e1; border: 1px solid #881337;" onclick="simpanProgres()">💾 Simpan Instan</button>
+                            <button class="btn-map" onclick="kembaliKePeta()">🗺️ Peta Utama</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-quest-board" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar-board">💃</div>
+                    <div class="npc-chat-board">
+                        "Hai Bos! Penduduk desa sedang gelisah. Bantu aku menyelesaikan 3 Misi Sosial ini untuk mengembalikan kehangatan di Pemukiman kita!"
+                    </div>
+                    <button class="btn-map" style="margin-top: auto;" onclick="kembaliKeHub()">⬅ KEMBALI KE BALAI</button>
+                </div>
+                <div class="board-quest-panel">
+                    <h2 style="margin-top:0; color: var(--fire-orange); border-bottom: 2px dashed #881337; padding-bottom: 10px; font-size: 16px; letter-spacing: 1px;">MISI PEMULIHAN SOSIAL</h2>
+
+                    <div class="quest-card active" id="card-q1">
+                        <div class="q-title">1. Jaring Simpati</div>
+                        <p class="q-desc">Kata-kata melayang di udara. Tangkap emosi positif (Empati/Peduli) dan hindari sikap egois.</p>
+                        <button class="btn-action" id="btn-q1" onclick="bukaPuzzle(1)">[ BANTU PENDUDUK 1 ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q2">
+                        <div class="q-title">2. Pendengar Setia</div>
+                        <p class="q-desc">Banyak keluhan yang menutupi masalah asli. Singkirkan gangguan hingga tersisa Inti Cerita.</p>
+                        <button class="btn-action" id="btn-q2" onclick="bukaPuzzle(2)">[ BANTU PENDUDUK 2 ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q3">
+                        <div class="q-title">3. Penjaga Kehangatan</div>
+                        <p class="q-desc">Emosi sangat rentan. Jaga suhu relasi agar tetap stabil di zona nyaman selama beberapa detik.</p>
+                        <button class="btn-action" id="btn-q3" onclick="bukaPuzzle(3)">[ BANTU PENDUDUK 3 ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MINI GAMES (SAMA PERSIS) -->
+        <div id="scene-puzzle-1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">Misi 1: Jaring Simpati</div>
+                <p style="color: #fda4af; font-size: 14px; font-weight: bold;">Kumpulkan 5 kata positif (Hijau). Awas kata negatif!</p>
+                <div class="falling-area" id="mg1-area"></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px;">
+                    <div id="res-1" style="font-size: 16px; font-weight:bold; color:var(--fire-gold);">Skor: 0/5</div>
+                    <button class="btn-action" style="width:auto; padding: 10px 30px;" id="btn-start-1" onclick="startMG1()">Mulai Berbaur</button>
+                </div>
+                <button class="btn-map" style="width: 250px; margin: 25px auto 0;" onclick="tutupPuzzle(1)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--fire-orange);">
+                <div class="mg-title" style="color: var(--fire-orange);">Misi 2: Pendengar Setia</div>
+                <p style="color: #fda4af; font-size: 14px; font-weight: bold;">Klik semua Distraksi (Abu-abu) hingga tersisa Inti Cerita.</p>
+                <div class="noise-container" id="mg2-area"></div>
+                <div id="res-2" style="font-size: 16px; font-weight:bold; color:var(--success); margin-top:15px;"></div>
+                <button class="btn-action" style="width:250px; margin: 20px auto; padding: 12px;" id="btn-start-2" onclick="startMG2()">Mulai Mendengar</button>
+                <button class="btn-map" style="width: 250px; margin: 0 auto; border-color: var(--fire-orange);" onclick="tutupPuzzle(2)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--fire-gold);">
+                <div class="mg-title" style="color: var(--fire-gold);">Misi 3: Penjaga Kehangatan</div>
+                <p style="color: #fda4af; font-size: 14px; font-weight: bold;">Ketuk berulang kali untuk menjaga suhu di area target (5 detik).</p>
+                <div class="flex-row-center">
+                    <div class="warmth-container"><div class="warmth-target"></div><div class="warmth-fill" id="mg3-fill"></div></div>
+                    <button class="btn-tap" id="btn-tap" onmousedown="tapMG3()" ontouchstart="tapMG3()">KETUK!</button>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px;">
+                    <div id="res-3" style="font-size: 16px; font-weight:bold; color:#fff;">0.0s / 5.0s</div>
+                    <button class="btn-action" style="width:auto; padding: 10px 30px;" id="btn-start-3" onclick="startMG3()">Mulai Jaga</button>
+                </div>
+                <button class="btn-map" style="width: 250px; margin: 25px auto 0; border-color: var(--fire-gold);" onclick="tutupPuzzle(3)">BATAL</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. AMBIENT & TOAST ---
+        function createNodes() {
+            const container = document.getElementById('ember-container');
+            for(let i=0; i<40; i++) {
+                let l = document.createElement('div'); l.className = 'ember';
+                l.style.left = Math.random() * 100 + '%';
+                l.style.animationDuration = (Math.random() * 5 + 3) + 's';
+                l.style.animationDelay = Math.random() * 3 + 's';
+                container.appendChild(l);
+            }
+        }
+        createNodes();
+
+        function showToast(msg) {
+            const toast = document.getElementById('sys-toast');
+            toast.innerHTML = msg; toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // --- 2. STATE MANAGEMENT LENGKAP ---
+        let playerStats = { 
+            day: 1, hp: 150, maxHp: 150, patrolsToday: 0,
+            
+            // Database Semua Pulau
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            cloudBerry: 0, windBamboo: 0, garudaFeather: 0,
+            sporaPendar: 0, embunIlusi: 0, serpihanLeyline: 0, getahInduk: 0, akarEmas: 0,
+            jamurAbadi: 0, kristalDetecron: 0, intiOptimyra: 0, cerminRetak: 0, intiPerfaelis: 0,
+            
+            // Narakta Items
+            daunGugur: 15, kayuHangat: 20, batuBara: 5, airMata: 0,
+            debuMaaf: 0, gemaSuara: 0, batuNgerti: 0, taliKasih: 0, jantungNarakta: 0,
+            weapon: 'Tangan Kosong', potion: 'Tidak Ada',
+            
+            // Quest State
+            naraktaQuestStep: 1, kawahCleared: false, lenteraCleared: false, lembahCleared: false,
+            q1Solved: false, q2Solved: false, q3Solved: false
+        };
+
+        const TEKS_INTRO = "Hawa hangat Narakta menyambutmu. Penduduk di sini kehilangan percikan empati mereka. Bantu Emberlyn menyelesaikan masalah batin mereka sebelum menjelajah lebih jauh.";
+        const TEKS_RETURNING = "Kehangatanmu sangat terasa, Bos. Papan eksplorasi siap. Jaga emosimu di luar sana, monster rasa sakit seringkali menyerang tiba-tiba.";
+        const TEKS_REST = "Energi empati-mu terkuras habis hari ini. Duduklah di <strong>Perapian (-10 Kayu Hangat)</strong> untuk meresapi kembali kehangatan, atau tekan <strong>Simpan</strong> untuk rehat sejenak.";
+
+        function loadData() {
+            const savedData = localStorage.getItem('naraktaVillageSave');
+            if(savedData) {
+                playerStats = { ...playerStats, ...JSON.parse(savedData) };
+                if(playerStats.naraktaQuestStep === undefined) playerStats.naraktaQuestStep = 1;
+                if(playerStats.patrolsToday === undefined) playerStats.patrolsToday = 0;
+            }
+
+            // Timpa material dengan global inventory
+            playerStats.kayuHangat = globalInventory.kayuHangat || 0;
+            playerStats.daunGugur = globalInventory.daunGugur || 0;
+            playerStats.batuBara = globalInventory.batuBara || 0;
+            playerStats.airMata = globalInventory.airMata || 0;
+            playerStats.debuMaaf = globalInventory.debuMaaf || 0;
+            playerStats.gemaSuara = globalInventory.gemaSuara || 0;
+            playerStats.batuNgerti = globalInventory.batuNgerti || 0;
+            playerStats.taliKasih = globalInventory.taliKasih || 0;
+            playerStats.jantungNarakta = globalInventory.jantungNarakta || 0;
+
+            updateUI();
+            
+            if(playerStats.naraktaQuestStep < 2) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_INTRO;
+            } else {
+                setPemukimanSelesai();
+            }
+            checkGlobalAnomalies();
+        }
+
+        function saveData() { 
+            localStorage.setItem('naraktaVillageSave', JSON.stringify(playerStats)); 
+            // Sinkronkan balik ke global
+            globalInventory.kayuHangat = playerStats.kayuHangat;
+            globalInventory.daunGugur = playerStats.daunGugur;
+            globalInventory.batuBara = playerStats.batuBara;
+            globalInventory.airMata = playerStats.airMata;
+            globalInventory.debuMaaf = playerStats.debuMaaf;
+            globalInventory.gemaSuara = playerStats.gemaSuara;
+            globalInventory.batuNgerti = playerStats.batuNgerti;
+            globalInventory.taliKasih = playerStats.taliKasih;
+            globalInventory.jantungNarakta = playerStats.jantungNarakta;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+        
+        function simpanProgres() { 
+            saveData(); 
+            const screen = document.getElementById('hearth-screen');
+            document.getElementById('hearth-msg').innerText = "M E N Y I M P A N   I N G A T A N . . .";
+            screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+            
+            setTimeout(() => { 
+                screen.style.opacity = '0'; screen.style.pointerEvents = 'none'; 
+                showToast("Ingatan Batin Tersimpan!"); 
+            }, 1500);
+        }
+        
+        function keBengkel() { saveData(); window.location.href = 'bengkel.html'; }
+        
+        function kembaliKePeta() { 
+            saveData(); 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'index.html'; }, 800);
+        }
+
+        function updateUI() {
+            document.getElementById('day-display').innerText = `SIKLUS ${playerStats.day}`;
+            
+            if(playerStats.kawahCleared) { document.getElementById('chk-kawah').classList.add('done'); document.getElementById('icon-kawah').innerText = '✅'; }
+            if(playerStats.lenteraCleared) { document.getElementById('chk-lentera').classList.add('done'); document.getElementById('icon-lentera').innerText = '✅'; }
+            if(playerStats.lembahCleared) { document.getElementById('chk-lembah').classList.add('done'); document.getElementById('icon-lembah').innerText = '✅'; document.getElementById('chk-lembah').style.opacity = '1'; }
+            else if (playerStats.kawahCleared && playerStats.lenteraCleared) { document.getElementById('chk-lembah').style.opacity = '1'; document.getElementById('icon-lembah').innerText = '❌'; }
+
+            document.getElementById('val-hp').innerText = playerStats.hp;
+            document.getElementById('val-maxhp').innerText = playerStats.maxHp;
+            let hpPercent = (playerStats.hp / playerStats.maxHp) * 100;
+            document.getElementById('hp-bar').style.width = `${hpPercent}%`;
+
+            // Cek Kategori
+            let sumArdhaqal = (playerStats.pasirBesi||0) + (playerStats.kelpBiru||0) + (playerStats.seratDaunSuci||0) + (playerStats.obsidianTajam||0) + (playerStats.intanBumi||0) + (playerStats.laharKristal||0);
+            document.getElementById('cat-ardhaqal').style.display = sumArdhaqal > 0 ? 'block' : 'none';
+            
+            let sumVayurah = (playerStats.cloudBerry||0) + (playerStats.windBamboo||0) + (playerStats.garudaFeather||0);
+            document.getElementById('cat-vayurah').style.display = sumVayurah > 0 ? 'block' : 'none';
+            
+            let sumKhava = (playerStats.sporaPendar||0) + (playerStats.embunIlusi||0) + (playerStats.serpihanLeyline||0) + (playerStats.getahInduk||0);
+            document.getElementById('cat-khava').style.display = sumKhava > 0 ? 'block' : 'none';
+
+            // Gabungkan Inventory
+            let combinedInv = { ...globalInventory, ...playerStats };
+            const allInvKeys = ['pasirBesi','kelpBiru','seratDaunSuci','obsidianTajam','intanBumi','laharKristal','cloudBerry','windBamboo','garudaFeather','sporaPendar','embunIlusi','serpihanLeyline','getahInduk','daunGugur', 'kayuHangat', 'batuBara', 'airMata', 'debuMaaf', 'gemaSuara', 'batuNgerti', 'taliKasih', 'jantungNarakta'];
+            allInvKeys.forEach(k => { if(document.getElementById(`val-${k}`)) document.getElementById(`val-${k}`).innerText = combinedInv[k] || 0; });
+
+            document.getElementById('val-weapon').innerText = playerStats.weapon || 'Kosong';
+            document.getElementById('val-potion-equip').innerText = playerStats.potion || 'Tidak Ada';
+
+            if(playerStats.q1Solved) { document.getElementById('btn-q1').innerText = "✅ SELESAI"; document.getElementById('btn-q1').disabled = true; }
+            if(playerStats.q2Solved) { document.getElementById('btn-q2').innerText = "✅ SELESAI"; document.getElementById('btn-q2').disabled = true; }
+            if(playerStats.q3Solved) { document.getElementById('btn-q3').innerText = "✅ SELESAI"; document.getElementById('btn-q3').disabled = true; }
+        }
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function bukaQuestBoard() { switchScene('scene-hub', 'scene-quest-board'); }
+        function kembaliKeHub() { switchScene('scene-quest-board', 'scene-hub'); }
+        function ulangiIntro() { document.getElementById('elder-dialog').innerHTML = TEKS_INTRO; showToast("Memutar ulang memori..."); }
+
+        function setPemukimanSelesai() {
+            document.getElementById('btn-quest-emberlyn').style.display = 'none';
+            document.getElementById('btn-patroli').style.display = 'block'; 
+            document.getElementById('btn-eval').style.display = 'block';
+
+            if (playerStats.patrolsToday >= 3) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_REST;
+                document.getElementById('btn-patroli').disabled = true;
+                document.getElementById('btn-patroli').innerText = "💤 BATAS EKSPLORASI (ISTIRAHAT)";
+            } else {
+                document.getElementById('elder-dialog').innerHTML = TEKS_RETURNING;
+                document.getElementById('btn-patroli').disabled = false;
+                document.getElementById('btn-patroli').innerText = `🎲 PAPAN EKSPLORASI (${3 - playerStats.patrolsToday} TERSISA)`;
+            }
+        }
+
+        function patroliAcak() {
+            if (playerStats.patrolsToday >= 3) return;
+            playerStats.patrolsToday += 1; saveData();
+            
+            let roll = Math.random();
+            if (roll < 0.33) { showToast("Menuju Kawah Amarah!"); setTimeout(()=>window.location.href='kawah.html', 1000); } 
+            else if (roll < 0.66) { showToast("Menuju Sanctuary Lentera!"); setTimeout(()=>window.location.href='lentera.html', 1000); } 
+            else { showToast("ANOMALI! Diserang monster rasa sakit!"); setTimeout(()=>window.location.href='combat.html', 1000); }
+        }
+
+        function istirahat() {
+            if (playerStats.hp >= playerStats.maxHp && playerStats.patrolsToday === 0) { showToast("Energi penuh & belum beraktivitas!"); return; }
+            if (playerStats.kayuHangat >= 10) {
+                const screen = document.getElementById('hearth-screen');
+                document.getElementById('hearth-msg').innerText = "M E N G H A N G A T K A N   B A T I N . . .";
+                screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+                
+                playerStats.kayuHangat -= 10; playerStats.hp = playerStats.maxHp;
+
+                setTimeout(() => {
+                    playerStats.day += 1; playerStats.patrolsToday = 0; saveData(); updateUI();
+                    if(playerStats.naraktaQuestStep >= 2) {
+                        setPemukimanSelesai();
+                        document.getElementById('elder-dialog').innerHTML = "Bara api menyala kembali. Siklus baru dimulai. Papan eksplorasi siap.";
+                    }
+                }, 1500);
+                setTimeout(() => { screen.style.opacity = '0'; screen.style.pointerEvents = 'none'; showToast("Kehangatan pulih & Eksplorasi di-reset!"); }, 3500);
+            } else { showToast("Kayu Hangat tidak cukup! (Butuh 10)"); }
+        }
+
+        function evaluasiSesepuh() {
+            const dialog = document.getElementById('elder-dialog');
+            const btn = document.getElementById('btn-eval');
+
+            if (playerStats.lembahCleared) {
+                dialog.innerHTML = "Luar biasa... Kau berhasil melewati Lembah Duka. Final Boss Narakta telah menantimu. Persiapkan senjatamu.";
+                btn.innerText = "FINAL BOSS DIBUKA"; btn.disabled = true; return;
+            }
+            if (playerStats.kawahCleared && playerStats.lenteraCleared && !playerStats.lembahCleared) {
+                dialog.innerHTML = "Emosi telah stabil. Jalan menuju Lembah Duka telah terbuka di Peta Utama. Hadapi kesedihan terdalammu.";
+                if(playerStats.naraktaQuestStep < 3) playerStats.naraktaQuestStep = 3; saveData(); btn.innerText = "LEMBAH DIBUKA"; btn.disabled = true; updateUI(); return;
+            }
+            dialog.innerHTML = "Masih banyak konflik. Jelajahi Kawah Amarah dan nyalakan Sanctuary Lentera sebelum menuju pusat duka.";
+        }
+
+        // ==========================================
+        // MINI GAMES EMBERLYN (NARAKTA PUZZLES)
+        // ==========================================
+        function bukaPuzzle(num) { 
+            if(num === 1 && !playerStats.q1Solved) { document.getElementById('card-q1').classList.remove('active'); document.getElementById('btn-start-1').style.display="block"; document.getElementById('res-1').innerText="Skor: 0/5";}
+            if(num === 2 && !playerStats.q2Solved) { document.getElementById('card-q2').classList.remove('active'); initMG2(); }
+            if(num === 3 && !playerStats.q3Solved) { document.getElementById('card-q3').classList.remove('active'); document.getElementById('btn-start-3').style.display="block"; document.getElementById('res-3').innerText="0.0s / 5.0s"; document.getElementById('mg3-fill').style.height="10%";}
+            switchScene('scene-quest-board', `scene-puzzle-${num}`); 
+        }
+        function tutupPuzzle(num) { 
+            clearInterval(mg1Int); clearInterval(mg3Int);
+            if(num===1) document.getElementById('mg1-area').innerHTML = "";
+            switchScene(`scene-puzzle-${num}`, 'scene-quest-board'); 
+        }
+
+        function checkGlobalAnomalies() {
+            if(playerStats.q1Solved) { document.getElementById('card-q2').classList.remove('locked'); document.getElementById('card-q2').classList.add('active'); }
+            if(playerStats.q2Solved) { document.getElementById('card-q3').classList.remove('locked'); document.getElementById('card-q3').classList.add('active'); }
+            if(playerStats.q1Solved && playerStats.q2Solved && playerStats.q3Solved) {
+                if(playerStats.naraktaQuestStep < 2) {
+                    playerStats.naraktaQuestStep = 2; saveData(); setPemukimanSelesai();
+                    alert("EMBERLYN: 'Terima kasih Bos! Pemukiman kita kembali hangat. Silakan bicara dengan Tetua Kindralis.'");
+                    switchScene('scene-quest-board', 'scene-hub');
+                }
+            }
+        }
+
+        // --- MG 1: Tangkap Kata ---
+        let mg1Score = 0; let mg1Int;
+        function startMG1() {
+            mg1Score = 0; document.getElementById('res-1').innerText = "Skor: 0/5";
+            document.getElementById('btn-start-1').style.display = "none";
+            let area = document.getElementById('mg1-area'); area.innerHTML = "";
+            
+            mg1Int = setInterval(() => {
+                let isGood = Math.random() > 0.4;
+                let w = document.createElement('div');
+                w.className = `catch-word ${isGood ? 'good' : 'bad'}`;
+                w.innerText = isGood ? ["Empati","Peduli","Dengar"][Math.floor(Math.random()*3)] : ["Egois","Cuek","Abaikan"][Math.floor(Math.random()*3)];
+                w.style.left = Math.random() * (area.offsetWidth - 100) + 'px';
+                w.style.top = '-40px';
+                w.onclick = () => {
+                    w.remove();
+                    if(isGood) { 
+                        mg1Score++; document.getElementById('res-1').innerText = `Skor: ${mg1Score}/5`;
+                        if(mg1Score >= 5) { 
+                            clearInterval(mg1Int); 
+                            playerStats.q1Solved = true; saveData(); updateUI(); showToast("MISI 1 SELESAI!");
+                            setTimeout(() => { tutupPuzzle(1); checkGlobalAnomalies(); }, 1500);
+                        }
+                    } else {
+                        mg1Score = Math.max(0, mg1Score-1); document.getElementById('res-1').innerText = `Skor: ${mg1Score}/5`; showToast("Sikap egois mengurangi relasi!");
+                    }
+                };
+                area.appendChild(w);
+                
+                let dropInt = setInterval(() => {
+                    let top = parseInt(w.style.top); top += 3; w.style.top = top + 'px';
+                    if(top > 250) { clearInterval(dropInt); w.remove(); }
+                }, 30);
+            }, 800);
+        }
+
+        // --- MG 2: Clear Noise ---
+        function initMG2() {
+            let area = document.getElementById('mg2-area'); area.innerHTML = "";
+            document.getElementById('btn-start-2').style.display = "block";
+            document.getElementById('res-2').innerText = "";
+        }
+        function startMG2() {
+            document.getElementById('btn-start-2').style.display = "none";
+            let area = document.getElementById('mg2-area'); area.innerHTML = "";
+            let totalNoises = 8; let noiseCleared = 0;
+            
+            let core = document.createElement('div'); core.className = "noise-bubble core"; core.innerText = "Inti Cerita";
+            core.onclick = () => { 
+                if(noiseCleared < totalNoises) showToast("Singkirkan distraksi (abu-abu) dulu!"); 
+                else { 
+                    document.getElementById('res-2').innerText = "Kisah dipahami sepenuhnya!"; core.style.transform="scale(1.5)";
+                    playerStats.q2Solved = true; saveData(); updateUI(); showToast("MISI 2 SELESAI!");
+                    setTimeout(() => { tutupPuzzle(2); checkGlobalAnomalies(); }, 1500);
+                } 
+            };
+            area.appendChild(core);
+
+            for(let i=0; i<totalNoises; i++) {
+                let n = document.createElement('div'); n.className = "noise-bubble"; n.innerText = "Distraksi";
+                n.onclick = () => { n.classList.add('cleared'); noiseCleared++; };
+                area.appendChild(n);
+            }
+            for (let i = area.children.length; i >= 0; i--) { area.appendChild(area.children[Math.random() * i | 0]); }
+        }
+
+        // --- MG 3: Balance Bar ---
+        let mg3Val = 10; let mg3Time = 0; let mg3Int; let isMg3Run = false;
+        function startMG3() {
+            isMg3Run = true; mg3Val = 10; mg3Time = 0;
+            document.getElementById('btn-start-3').style.display = "none";
+            document.getElementById('res-3').style.color = "#fff";
+            clearInterval(mg3Int);
+            mg3Int = setInterval(() => {
+                mg3Val -= 2.5;
+                if(mg3Val < 0) mg3Val = 0; if(mg3Val > 100) mg3Val = 100;
+                document.getElementById('mg3-fill').style.height = mg3Val + '%';
+                
+                if(mg3Val >= 40 && mg3Val <= 60) {
+                    mg3Time += 0.1; document.getElementById('res-3').innerText = `${mg3Time.toFixed(1)}s / 5.0s`; document.getElementById('res-3').style.color = "var(--success)";
+                    if(mg3Time >= 5) {
+                        clearInterval(mg3Int); isMg3Run = false; document.getElementById('res-3').innerText = "Relasi kuat dan hangat!";
+                        playerStats.q3Solved = true; saveData(); updateUI(); showToast("MISI 3 SELESAI!");
+                        setTimeout(() => { tutupPuzzle(3); checkGlobalAnomalies(); }, 1500);
+                    }
+                } else {
+                    mg3Time = 0; document.getElementById('res-3').innerText = "Suhu emosi goyah!"; document.getElementById('res-3').style.color = "var(--danger)";
+                }
+            }, 100);
+        }
+        function tapMG3(e) { if(e) e.preventDefault(); if(isMg3Run) mg3Val += 12; }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>
