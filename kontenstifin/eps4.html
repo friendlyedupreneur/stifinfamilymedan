@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STIFIn Ep.04 – Insting</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#02050f;overflow:hidden;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#fff}
+body.pz *{animation-play-state:paused!important}
+#stage{position:absolute;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;background:radial-gradient(1000px 1000px at 50% 40%,#16204a,#080f27 55%,#030612)}
+#stage::before{content:"";position:absolute;inset:0;opacity:.06;background:repeating-linear-gradient(0deg,#ffe27a 0 1px,transparent 1px 60px),repeating-linear-gradient(90deg,#ffe27a 0 1px,transparent 1px 60px)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 55%,rgba(0,0,0,.7));z-index:9;pointer-events:none}
+canvas{position:absolute;inset:0}
+.brand,.ep{position:absolute;top:96px;font-weight:800;letter-spacing:.2em;font-size:28px;opacity:.7;z-index:6}.brand{left:70px}.ep{right:70px}
+.scene{position:absolute;inset:0;display:none}.scene.on,.scene.out{display:block}
+.scene.out{animation:out .6s forwards}
+@keyframes out{to{opacity:0;transform:scale(1.08);filter:blur(14px)}}
+.scene::before{content:"";position:absolute;left:90px;top:280px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,0,.3),transparent 65%);animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.15);opacity:.7}}
+svg.w{position:absolute;inset:0;width:1080px;height:1920px;overflow:visible}
+.rs{position:absolute;left:0;width:100%;text-align:center;font-weight:900}
+.on .rs{animation:rise .8s var(--d,0s) cubic-bezier(.2,.9,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(70px) scale(.9);filter:blur(10px)}}
+.on .pp{animation:pop .7s var(--d,0s) cubic-bezier(.2,1.5,.4,1) both;transform-box:fill-box;transform-origin:center}@keyframes pop{from{opacity:0;transform:scale(0)}}
+.on .fi{animation:fi .8s var(--d,0s) both}@keyframes fi{from{opacity:0}}
+.t{font-size:150px;color:#FFD600;text-shadow:0 0 40px #FFB300}
+.sub{font-size:48px;font-weight:600;color:#e8eeff;padding:0 70px;line-height:1.2}.sub b{font-weight:900;color:#FFD600}
+.st{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dsh{stroke-dasharray:14 16;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-60}}
+.wv{animation:wv 1.6s linear infinite}@keyframes wv{to{transform:translateX(300px)}}
+.ring{fill:none;stroke:#FFD600;stroke-width:5;transform-box:fill-box;transform-origin:center;animation:ring 2.2s ease-out infinite}
+@keyframes ring{from{transform:scale(.4);opacity:.9}to{transform:scale(3);opacity:0}}
+.sp{animation:spd 1.2s linear infinite}@keyframes spd{from{transform:translateX(300px);opacity:0}30%{opacity:.8}to{transform:translateX(-900px);opacity:0}}
+.bolt{transform-box:fill-box;transform-origin:center;animation:bolt .9s ease-in-out infinite}@keyframes bolt{0%,100%{opacity:1;transform:scale(1)}8%,16%{opacity:.4}12%{opacity:1;transform:scale(1.08)}}
+.rot{animation:spin 9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.fg path{fill:none;stroke:#FFD600;stroke-width:18;stroke-linecap:round;stroke-linejoin:round}.fg .hd{fill:#FFD600}
+[data-f]{filter:drop-shadow(0 0 14px #FFB300)}
+.ball{fill:#FFB300;stroke:#fff;stroke-width:4}
+.ob{fill:rgba(255,179,0,.25);stroke:#FFD600;stroke-width:6;stroke-linejoin:round}
+.words span{display:inline-block;margin:0 12px;opacity:0;animation:word .5s cubic-bezier(.2,.9,.2,1) forwards}
+@keyframes word{from{opacity:0;transform:translateX(120px) skewX(-25deg) scale(.7);filter:blur(14px)}to{opacity:1;transform:none;filter:none}}
+#k1 span:last-child{color:#FFD600;text-shadow:0 0 30px #FFB300}
+/* S1 */
+.z1{transform-origin:540px 800px;animation:z1 4s ease-in-out both}@keyframes z1{0%{transform:scale(.9)}28%{transform:scale(1)}34%{transform:scale(1.35)}58%{transform:scale(1.45)}100%{transform:scale(1.7)}}
+.b1{animation:b1 4s both}@keyframes b1{0%,18%{transform:translateX(330px);opacity:1}28%{transform:translateX(0)}31%{transform:translateX(-60px);opacity:1}36%{transform:translateX(-400px);opacity:0}100%{opacity:0;transform:translateX(-400px)}}
+.bur{animation:bur 4s both}@keyframes bur{0%,30%{opacity:0;transform:scale(.4)}33%{opacity:1;transform:scale(1)}56%{opacity:1;transform:scale(1.1)}62%,100%{opacity:0}}
+.bur{transform-box:fill-box;transform-origin:center}
+.frz{animation:frz 4s both}@keyframes frz{0%,30%{opacity:0}32%{opacity:.7}40%{opacity:.12}56%{opacity:.12}62%,100%{opacity:0}}
+/* S3 */
+.b3{animation:b3 4s infinite}@keyframes b3{0%,18%{transform:translateX(700px);opacity:0}20%{opacity:1}28%{transform:translateX(0)}40%{transform:translateX(-700px);opacity:1}41%,100%{opacity:0}}
+.x3{animation:x3 4s infinite}@keyframes x3{0%,68%{transform:translateY(-600px);opacity:0}70%{opacity:1}78%{transform:translateY(0)}84%{transform:translateY(0)}86%,100%{opacity:0}}
+.er{transform-box:fill-box;transform-origin:center;fill:none;stroke:#FFD600;stroke-width:6;animation:er 4s infinite;opacity:0}
+@keyframes er{0%,28%{transform:scale(.3);opacity:0}30%{opacity:.9}42%{transform:scale(3.2);opacity:0}78%{transform:scale(.3);opacity:0}80%{opacity:.9}92%{transform:scale(3.2);opacity:0}100%{opacity:0}}
+/* S4 */
+.sa{animation:sa 8s both}.sb{animation:sb 8s both}.sc{animation:sc 8s both}
+@keyframes sa{0%,31%{opacity:1}33%,100%{opacity:0}}@keyframes sb{0%,31%{opacity:0}33%,64%{opacity:1}66%,100%{opacity:0}}@keyframes sc{0%,64%{opacity:0}66%,100%{opacity:1}}
+.b4{animation:b4 8s both}@keyframes b4{0%,6%{transform:translateX(520px);opacity:0}8%{opacity:1}11%{transform:translateX(40px)}14%{transform:translateX(-80px);opacity:0}100%{opacity:0}}
+.o4{animation:o4 8s both}@keyframes o4{0%,34%{transform:translateX(520px);opacity:0}35%{opacity:1}38%{transform:translateX(60px)}42%{transform:translateX(-400px);opacity:0}100%{opacity:0}}
+.f4{animation:f4 8s both}@keyframes f4{0%,62%{transform:translateY(-420px);opacity:0}63%{opacity:1}69%{transform:translateY(0)}73%,100%{opacity:0}}
+.swp{animation:swp 8s both}@keyframes swp{0%,30%{transform:translateX(-1300px)}36%{transform:translateX(1300px)}62%{transform:translateX(-1300px)}68%,100%{transform:translateX(1300px)}}
+/* S5 */
+.ev{animation:evk 3.5s infinite;animation-delay:var(--ld,0s)}@keyframes evk{0%,15%{transform:translateX(480px);opacity:0}18%{opacity:1}28%{transform:translateX(0)}36%{transform:translateX(-260px);opacity:1}38%,100%{opacity:0}}
+.evy{animation:evy 3.5s infinite;animation-delay:var(--ld,0s)}@keyframes evy{0%,15%{transform:translateY(-170px);opacity:0}18%{opacity:1}28%{transform:translateY(0)}36%{opacity:1}38%,100%{opacity:0}}
+/* S6 */
+.cv{fill:none;stroke:#FFD600;stroke-width:5;transform-box:fill-box;transform-origin:center;animation:cv 1.4s var(--d,0s) cubic-bezier(.6,0,.2,1) both}@keyframes cv{from{transform:scale(3.4);opacity:0}}
+#halo{position:absolute;left:190px;top:260px;width:700px;height:700px;border-radius:50%;background:conic-gradient(#FFD600,#FFB300,#fff,#FFD600);filter:blur(90px);opacity:0}
+.on #halo{animation:halo 1.5s 1.3s forwards,spin 12s linear infinite}@keyframes halo{to{opacity:.5}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}.on #flash{animation:fl .7s 1.4s ease-out}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+#logo{top:500px;font-size:150px;background:linear-gradient(90deg,#FFD600,#fff,#FFB300);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 25px rgba(255,214,0,.6))}
+#wipe{position:absolute;left:-700px;top:-200px;width:2480px;height:2320px;z-index:7;pointer-events:none;opacity:0;background:linear-gradient(100deg,transparent 40%,#FFD600 50%,transparent 60%)}
+#wipe.go{animation:sweep .7s ease-in-out}@keyframes sweep{0%{opacity:.9;transform:translateX(-90%)}100%{opacity:0;transform:translateX(90%)}}
+#tl{position:absolute;left:100px;right:100px;top:1760px;display:flex;gap:8px;z-index:8}
+.seg{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}.seg b{display:block;height:100%;width:0;background:#FFD600}
+#ui{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;gap:12px;align-items:center;justify-content:center;z-index:20;background:#02050f}
+#ui button{font:700 15px sans-serif;padding:9px 20px;border-radius:30px;border:1.5px solid #FFD600;background:transparent;color:#FFD600;cursor:pointer}
+#ui button:hover{background:#FFD600;color:#02050f}#tm{font:600 15px monospace;opacity:.7}body.rec #ui{display:none}
+</style><style id="gen"></style></head><body>
+<div id="stage"><canvas id="cv" width="1080" height="1920"></canvas>
+<div class="brand">STIFIn Family App</div><div class="ep">EPISODE 04</div>
+
+<section class="scene" id="s1">
+<svg class="w" viewBox="0 0 1080 1920"><g class="z1">
+<path class="st" stroke="#FFD600" stroke-width="5" opacity=".6" d="M120 1075H960"/>
+<g class="b1"><rect x="560" y="772" width="360" height="16" rx="8" fill="url(#tr)"/><circle class="ball" cx="560" cy="780" r="34"/></g>
+<g data-f="p1" transform="translate(470 900) scale(1.2)"></g>
+<g class="bur"><g class="st" stroke="#fff" stroke-width="6" style="filter:drop-shadow(0 0 12px #FFD600)"><path d="M500 780L330 700M500 780L320 780M500 780L340 870M500 780L430 640M500 780L450 930M500 780L600 640"/></g><circle class="ring" style="animation-iteration-count:1" cx="500" cy="780" r="60"/></g>
+</g><defs><linearGradient id="tr" x1="0" x2="1"><stop offset="0" stop-color="#FFB300" stop-opacity="0"/><stop offset="1" stop-color="#FFD600"/></linearGradient></defs></svg>
+<div class="frz" style="position:absolute;inset:0;background:#fff;mix-blend-mode:overlay"></div>
+<div class="rs words" id="k1" style="top:1230px;font-size:84px;line-height:1.1;padding:0 30px"></div>
+</section>
+
+<section class="scene" id="s2">
+<svg class="w" viewBox="0 0 1080 1920">
+<g class="st" stroke="#FFB300" stroke-width="5" opacity=".7"><path class="wv" d="M-300 640Q-225 540 -150 640T0 640T150 640T300 640T450 640T600 640T750 640"/><path class="wv" style="animation-duration:2.4s;opacity:.6" d="M-300 700Q-225 640 -150 700T0 700T150 700T300 700T450 700T600 700T750 700"/><path class="wv" style="animation-duration:1.1s;opacity:.5" d="M-300 580Q-225 520 -150 580T0 580T150 580T300 580T450 580T600 580T750 580"/></g>
+<circle class="ring" cx="540" cy="640" r="100"/><circle class="ring" style="animation-delay:.7s" cx="540" cy="640" r="100"/><circle class="ring" style="animation-delay:1.4s" cx="540" cy="640" r="100"/>
+<g class="pp" style="--d:.3s"><circle cx="540" cy="640" r="200" fill="rgba(255,214,0,.12)" stroke="#FFD600" stroke-width="5"/>
+<polygon class="bolt" fill="#FFD600" style="filter:drop-shadow(0 0 30px #FFB300)" transform="translate(540 640) scale(.78) translate(-300 -300)" points="330,70 190,330 290,330 250,530 410,250 305,250"/></g>
+</svg>
+<div class="rs" style="top:1010px;font-size:190px;color:#FFD600;text-shadow:0 0 40px #FFB300;--d:.5s">IN<span class="fi" style="--d:1.6s;color:#fff;text-shadow:0 0 30px #FFD600">STING</span></div>
+<div class="rs" style="top:1270px;font-size:54px;font-weight:700;color:#FFE57A;letter-spacing:.06em;--d:2.2s">Mesin Kecerdasan Kelima</div>
+</section>
+
+<section class="scene" id="s3">
+<svg class="w" viewBox="0 0 1080 1920">
+<g class="st" stroke="#FFD600" stroke-width="4" opacity=".5"><path class="sp" d="M900 500H1040"/><path class="sp" style="animation-delay:.4s" d="M900 650H1020"/><path class="sp" style="animation-delay:.8s" d="M900 960H1050"/></g>
+<path class="st" stroke="#FFD600" stroke-width="6" style="filter:drop-shadow(0 0 10px #FFB300)" d="M100 1090H980"/>
+<g class="st" stroke="#FFB300" stroke-width="4" opacity=".6"><path class="wv" d="M-300 1150Q-225 1110 -150 1150T0 1150T150 1150T300 1150T450 1150T600 1150T750 1150"/><path class="wv" style="animation-duration:2.6s" d="M-300 1190Q-225 1160 -150 1190T0 1190T150 1190T300 1190T450 1190T600 1190T750 1190"/></g>
+<circle class="er" cx="430" cy="840" r="90"/>
+<g data-f="p3" transform="translate(430 900) scale(1.3)"></g>
+<g class="b3"><rect x="520" y="812" width="330" height="16" rx="8" fill="url(#tr)"/><circle class="ball" cx="520" cy="820" r="30"/></g>
+<g class="x3"><rect class="ob" x="250" y="962" width="120" height="120" rx="18"/><path class="st" stroke="#FFD600" stroke-width="5" d="M270 1022H350M310 982V1062"/></g>
+</svg>
+<div class="rs t" style="top:1210px;font-size:130px;line-height:1;--d:.3s">RESPONS<br>SPONTAN</div>
+<div class="rs sub" style="top:1500px;--d:.9s"><b>Merespons keadaan secara alami.</b></div>
+</section>
+
+<section class="scene" id="s4">
+<svg class="w" viewBox="0 0 1080 1920"><defs><clipPath id="cp"><rect x="100" y="420" width="880" height="720" rx="40"/></clipPath></defs>
+<rect x="100" y="420" width="880" height="720" rx="40" fill="rgba(255,214,0,.06)" stroke="#FFD600" stroke-width="4"/>
+<g clip-path="url(#cp)">
+<path class="st" stroke="#FFD600" stroke-width="6" d="M100 1050H980"/>
+<g class="sa"><g class="b4"><rect x="560" y="772" width="320" height="14" rx="7" fill="url(#tr)"/><circle class="ball" cx="560" cy="780" r="30"/></g></g>
+<g class="sb"><g class="o4"><rect class="ob" x="560" y="980" width="70" height="70" rx="10"/></g></g>
+<g class="sc"><g class="st" stroke="#FFB300" stroke-width="5"><path class="wv" d="M-300 1090Q-225 1040 -150 1090T0 1090T150 1090T300 1090T450 1090T600 1090T750 1090"/></g><g class="f4"><rect class="ob" x="300" y="930" width="110" height="110" rx="16"/></g></g>
+<g data-f="p4" transform="translate(520 880) scale(1.3)"></g>
+<rect class="swp" x="0" y="420" width="140" height="720" fill="#FFD600" opacity=".55" transform="skewX(-14)"/>
+</g>
+<g><circle cx="470" cy="1190" r="12" fill="#ffffff33"/><circle cx="540" cy="1190" r="12" fill="#ffffff33"/><circle cx="610" cy="1190" r="12" fill="#ffffff33"/>
+<circle class="sa" cx="470" cy="1190" r="12" fill="#FFD600"/><circle class="sb" cx="540" cy="1190" r="12" fill="#FFD600"/><circle class="sc" cx="610" cy="1190" r="12" fill="#FFD600"/></g>
+</svg>
+<div class="rs t" style="top:1250px;font-size:140px;--d:.3s">FLEKSIBEL</div>
+<div class="rs sub" style="top:1430px;--d:.9s"><b>Mampu menyesuaikan diri dengan keadaan.</b></div>
+</section>
+
+<section class="scene" id="s5">
+<svg class="w" viewBox="0 0 1080 1920">
+<g style="--ld:0s"><rect x="90" y="430" width="900" height="220" rx="34" fill="rgba(255,214,0,.06)" stroke="#FFD600" stroke-width="3"/><path class="st" stroke="#FFD600" stroke-width="4" d="M120 637H960"/><path class="st dsh" stroke="#FFB300" stroke-width="4" opacity=".5" d="M960 540H380"/>
+<svg x="640" y="490" width="320" height="100" viewBox="0 0 320 100"><path class="st wv" stroke="#FFD600" stroke-width="5" d="M-300 50Q-225 0 -150 50T0 50T150 50T300 50T450 50T600 50"/></svg>
+<g data-f="p5a" transform="translate(300 560) scale(.55)"></g><g class="ev"><circle class="ball" cx="470" cy="520" r="20"/></g></g>
+<g style="--ld:.5s"><rect x="90" y="690" width="900" height="220" rx="34" fill="rgba(255,214,0,.06)" stroke="#FFD600" stroke-width="3"/><path class="st" stroke="#FFD600" stroke-width="4" d="M120 897H960"/><path class="st dsh" stroke="#FFB300" stroke-width="4" opacity=".5" d="M960 800H380"/>
+<svg x="640" y="750" width="320" height="100" viewBox="0 0 320 100"><path class="st wv" stroke="#FFD600" stroke-width="5" d="M-300 50Q-225 0 -150 50T0 50T150 50T300 50T450 50T600 50"/></svg>
+<g data-f="p5b" transform="translate(300 820) scale(.55)"></g><g class="evy"><rect class="ob" x="170" y="840" width="56" height="56" rx="10"/></g></g>
+<g style="--ld:1s"><rect x="90" y="950" width="900" height="220" rx="34" fill="rgba(255,214,0,.06)" stroke="#FFD600" stroke-width="3"/><path class="st" stroke="#FFD600" stroke-width="4" d="M120 1157H960"/><path class="st dsh" stroke="#FFB300" stroke-width="4" opacity=".5" d="M960 1060H380"/>
+<svg x="640" y="1010" width="320" height="100" viewBox="0 0 320 100"><path class="st wv" stroke="#FFD600" stroke-width="5" d="M-300 50Q-225 0 -150 50T0 50T150 50T300 50T450 50T600 50"/></svg>
+<g data-f="p5c" transform="translate(300 1080) scale(.55)"></g><g class="ev"><rect class="ob" x="447" y="1107" width="46" height="50" rx="8"/></g></g>
+</svg>
+<div class="rs t" style="top:1240px;--d:.3s">ALAMI</div>
+<div class="rs sub" style="top:1430px;--d:.9s"><b>Merespons tanpa harus menunggu banyak stimulus.</b></div>
+</section>
+
+<section class="scene" id="s6">
+<div id="halo"></div>
+<svg class="w" viewBox="0 0 1080 1920"><circle class="cv" cx="540" cy="620" r="320"/><circle class="cv" style="--d:.15s;opacity:.7" cx="540" cy="620" r="320"/><circle class="cv" style="--d:.3s;opacity:.5" cx="540" cy="620" r="320"/>
+<g class="fi" style="--d:1.6s"><g class="rot" style="transform-origin:540px 620px"><circle cx="540" cy="620" r="330" fill="none" stroke="#FFD600" stroke-width="3" stroke-dasharray="30 20"/>
+<circle cx="540" cy="290" r="18" fill="#E53935"/><circle cx="854" cy="518" r="18" fill="#424242" stroke="#CFD8DC" stroke-width="3"/><circle cx="734" cy="888" r="18" fill="#2979FF"/><circle cx="346" cy="888" r="18" fill="#00C853"/><circle cx="226" cy="518" r="18" fill="#FFD600"/></g></g></svg>
+<div id="flash"></div>
+<div class="rs" id="logo" style="--d:1.5s">INSTING</div>
+<div class="rs" style="top:690px;font-size:38px;letter-spacing:.45em;color:#fff;--d:2s">STIFIN FAMILY APP</div>
+<div class="rs" style="top:1010px;font-size:78px;line-height:1.15;padding:0 50px;--d:2.4s">SETIAP MESIN<br>KECERDASAN<br><span style="color:#FFD600">PUNYA KEUNIKAN.</span></div>
+<div class="rs" style="top:1380px;font-size:46px;font-weight:600;color:#ffe9a0;--d:3s">Kenali potensimu. Pahami keunikanmu.</div>
+</section>
+<div id="wipe"></div><div id="vig"></div><div id="tl"></div>
+</div>
+<div id="ui"><button id="pl">❚❚ Pause</button><button id="rp">↻ Replay</button><span id="tm">0:00 / 0:35</span></div>
+<script>
+const SC=[0,4,8,16,24,31,35],DUR=35;
+const $=s=>document.querySelector(s),scenes=[...document.querySelectorAll('.scene')],stage=$('#stage'),wipe=$('#wipe'),qs=new URLSearchParams(location.search);
+if(qs.has('native')||qs.has('rec'))document.body.classList.add('rec');
+/* figure poses + generated keyframes */
+const PO={
+N:{tor:"M0 -115L0 -60L0 0",al:"M0 -105L-40 -60L-45 -10",ar:"M0 -105L40 -60L45 -10",ll:"M0 0L-25 70L-28 140",lr:"M0 0L25 70L28 140",hd:[0,-150]},
+D:{tor:"M0 -115L-15 -60L-25 0",al:"M-5 -105L-60 -120L-100 -160",ar:"M-5 -105L30 -80L70 -40",ll:"M-25 0L-70 40L-100 110",lr:"M-25 0L20 40L30 120",hd:[-15,-148]},
+L:{tor:"M0 -115L20 -60L40 0",al:"M10 -105L60 -100L100 -90",ar:"M10 -105L70 -70L110 -50",ll:"M40 0L0 60L-40 140",lr:"M40 0L80 60L90 140",hd:[18,-148]},
+J:{tor:"M0 -115L0 -60L0 -10",al:"M0 -105L-50 -150L-70 -200",ar:"M0 -105L50 -150L70 -200",ll:"M0 -10L-30 30L-10 80",lr:"M0 -10L30 30L10 80",hd:[0,-150]}};
+let css='';
+function mk(p,per,seq,it){['tor','al','ar','ll','lr'].forEach(l=>{css+=`@keyframes ${p}_${l}{${seq.map(([t,k])=>`${t}%{d:path("${PO[k][l]}")}`).join('')}}.${p} .${l}{animation:${p}_${l} ${per}s cubic-bezier(.2,1.3,.4,1) ${it} both;animation-delay:var(--gd,0s)}`});
+ css+=`@keyframes ${p}_hd{${seq.map(([t,k])=>`${t}%{cx:${PO[k].hd[0]}px;cy:${PO[k].hd[1]}px}`).join('')}}.${p} .hd{animation:${p}_hd ${per}s cubic-bezier(.2,1.3,.4,1) ${it} both;animation-delay:var(--gd,0s)}`}
+const lane=x=>[[0,'N'],[27,'N'],[32,x],[46,x],[60,'N'],[100,'N']];
+mk('p1',4,[[0,'N'],[26,'N'],[32,'D'],[56,'D'],[75,'N'],[100,'N']],1);
+mk('p3',4,[[0,'N'],[24,'N'],[30,'D'],[42,'D'],[52,'N'],[74,'N'],[80,'L'],[92,'L'],[100,'N']],'infinite');
+mk('p4',8,[[0,'N'],[8,'N'],[12,'D'],[24,'D'],[31,'N'],[35,'N'],[40,'J'],[50,'J'],[58,'N'],[66,'N'],[70,'L'],[84,'L'],[96,'N'],[100,'N']],'infinite');
+mk('p5a',3.5,lane('D'),'infinite');mk('p5b',3.5,lane('L'),'infinite');mk('p5c',3.5,lane('J'),'infinite');
+$('#gen').textContent=css;
+document.querySelectorAll('[data-f]').forEach(el=>{const p=el.dataset.f;
+ el.innerHTML=[[.14,.2],[.3,.1],[1,0]].map(([o,d])=>`<g class="fg ${p}" style="opacity:${o};--gd:calc(var(--ld,0s) + ${d}s)"><path class="tor" d="${PO.N.tor}"/><path class="al" d="${PO.N.al}"/><path class="ar" d="${PO.N.ar}"/><path class="ll" d="${PO.N.ll}"/><path class="lr" d="${PO.N.lr}"/><circle class="hd" cx="0" cy="-150" r="28"/></g>`).join('')});
+function fit(){if(qs.has('native')){stage.style.transform='none';stage.style.left=stage.style.top='0';return}
+ const ui=!document.body.classList.contains('rec'),h=innerHeight-(ui?56:0),s=Math.min(innerWidth/1080,h/1920);
+ stage.style.transform=`scale(${s})`;stage.style.left=(innerWidth-1080*s)/2+'px';stage.style.top=(h-1920*s)/2+'px'}
+addEventListener('resize',fit);fit();
+const tl=$('#tl');for(let i=0;i<6;i++){const d=document.createElement('div');d.className='seg';d.style.flex=SC[i+1]-SC[i];d.innerHTML='<b></b>';tl.appendChild(d)}
+const fills=[...tl.querySelectorAll('b')];
+function build(){const el=$('#k1');el.innerHTML='';'PERNAH MERESPONS SESUATU SECARA SPONTAN?'.split(' ').forEach((w,i)=>{const s=document.createElement('span');s.textContent=w;s.style.animationDelay=(2.1+i*.28)+'s';el.appendChild(s)})}
+let T=0,playing=true,cur=-1,last=performance.now();
+function setScene(i){scenes.forEach((s,k)=>{if(k===i){s.classList.remove('out');s.classList.add('on')}else if(k===cur){s.classList.remove('on');s.classList.add('out')}else s.classList.remove('on','out')});
+ if(i>0){wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go')}cur=i}
+function setPlay(b){playing=b;document.body.classList.toggle('pz',!b);$('#pl').textContent=b?'❚❚ Pause':'▶ Play'}
+function replay(){scenes.forEach(s=>s.classList.remove('on','out'));wipe.classList.remove('go');build();cur=-1;T=0;void stage.offsetWidth;setPlay(true)}
+$('#pl').onclick=()=>{if(T>=DUR)replay();else setPlay(!playing)};$('#rp').onclick=replay;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='r')replay();if(k===' '){e.preventDefault();$('#pl').click()}if(k==='h'){document.body.classList.toggle('rec');fit()}});
+const cx=$('#cv').getContext('2d'),PAL=['#E53935','#B0BEC5','#2979FF','#00C853','#FFD600'];
+const P=Array.from({length:130},(_,i)=>({a:Math.random()*6.28,r:280+Math.random()*470,s:(.1+Math.random()*.5)*(Math.random()<.5?-1:1),z:1+Math.random()*2.2,k:i%5}));
+build();setScene(0);
+function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;
+ if(playing){T=Math.min(DUR,T+dt);if(T>=DUR)setPlay(false)}
+ let i=0;for(let k=0;k<6;k++)if(T>=SC[k])i=k;if(i!==cur)setScene(i);
+ fills.forEach((f,k)=>f.style.width=Math.max(0,Math.min(1,(T-SC[k])/(SC[k+1]-SC[k])))*100+'%');
+ $('#tm').textContent='0:'+String(Math.floor(T)).padStart(2,'0')+' / 0:35';
+ cx.clearRect(0,0,1080,1920);cx.globalCompositeOperation='lighter';
+ P.forEach(p=>{if(playing)p.a+=p.s*dt*(i===1?2:1);const pulse=i===1?1+.18*Math.sin(T*6):1,rr=p.r*pulse*(i===5?.8:1),x=540+Math.cos(p.a)*rr,y=860+Math.sin(p.a)*rr*.85;
+  cx.fillStyle=(i===5&&T>33)?PAL[p.k]:(p.k%2?'#FFD600':'#FFB300');cx.globalAlpha=.16;cx.beginPath();cx.arc(x,y,p.z*4,0,6.28);cx.fill();cx.globalAlpha=.85;cx.beginPath();cx.arc(x,y,p.z,0,6.28);cx.fill()});
+ cx.globalAlpha=1;cx.globalCompositeOperation='source-over';requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

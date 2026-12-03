@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STIFIn Ep.06 – Belajar Tak Harus Sama</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#02050f;overflow:hidden;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#fff}
+body.pz *{animation-play-state:paused!important}
+#stage{position:absolute;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;background:radial-gradient(1000px 1000px at 50% 40%,#12204a,#08112b 55%,#030714)}
+#stage::before{content:"";position:absolute;inset:0;opacity:.06;background:repeating-linear-gradient(0deg,#9fb4ff 0 1px,transparent 1px 60px),repeating-linear-gradient(90deg,#9fb4ff 0 1px,transparent 1px 60px)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 55%,rgba(0,0,0,.7));z-index:9;pointer-events:none}
+canvas{position:absolute;inset:0}
+.brand,.ep{position:absolute;top:96px;font-weight:800;letter-spacing:.2em;font-size:28px;opacity:.7;z-index:6}.brand{left:70px}.ep{right:70px}
+.scene{position:absolute;inset:0;display:none;--a:var(--c)}.scene.on,.scene.out{display:block}
+.scene.out{animation:out .6s forwards}@keyframes out{to{opacity:0;transform:scale(1.08);filter:blur(14px)}}
+.g::before{content:"";position:absolute;left:90px;top:230px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 65%);opacity:.26;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.15);opacity:.4}}
+svg.w{position:absolute;inset:0;width:1080px;height:1920px;overflow:visible}
+.rs{position:absolute;left:0;width:100%;text-align:center;font-weight:900}
+.on .rs{animation:rise .8s var(--d,0s) cubic-bezier(.2,.9,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(70px) scale(.9);filter:blur(10px)}}
+.on .pp{animation:pop .7s var(--d,0s) cubic-bezier(.2,1.5,.4,1) both;transform-box:fill-box;transform-origin:center}@keyframes pop{from{opacity:0;transform:scale(0)}}
+.on .fi{animation:fi .8s var(--d,0s) both}@keyframes fi{from{opacity:0}}
+.tag{position:absolute;top:300px;left:50%;translate:-50% 0;padding:12px 34px;border:3px solid var(--a);border-radius:60px;font-size:32px;font-weight:800;letter-spacing:.12em;color:var(--a);white-space:nowrap}
+.on .tag{animation:rise .7s .1s both}
+.ttl{top:1170px;font-size:124px;color:var(--a);text-shadow:0 0 40px var(--c);--d:.35s}
+.sub{top:1330px;font-size:48px;font-weight:600;color:#e8eeff;padding:0 70px;line-height:1.2;--d:.8s}
+.st{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dr{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1.2s var(--d,.2s) ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.dsh{stroke-dasharray:14 16;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-60}}
+.pu{transform-box:fill-box;transform-origin:center;animation:pu 1.6s ease-in-out infinite}@keyframes pu{50%{transform:scale(1.3);opacity:.7}}
+.beat{transform-box:fill-box;transform-origin:center;animation:beat .9s ease-in-out infinite}@keyframes beat{30%{transform:scale(1.18)}60%{transform:scale(1)}}
+.ring{fill:none;stroke:var(--rc,#fff);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:ring 2.2s ease-out infinite}@keyframes ring{from{transform:scale(.5);opacity:.9}to{transform:scale(2.8);opacity:0}}
+.rot{animation:spin 9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.fl{animation:fl 3s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-16px)}}
+.up{animation:up 3.5s ease-in infinite}@keyframes up{from{transform:translateY(0);opacity:0}20%{opacity:.9}to{transform:translateY(-260px);opacity:0}}
+/* kids */
+.shirt{fill:var(--c);stroke:var(--s);stroke-width:5}.sk{fill:var(--k)}.hr{fill:var(--h)}
+.kS{--c:#E53935;--s:#FFCDD2;--k:#F2C9A5;--h:#3b2a20}.kT{--c:#424242;--s:#40C4FF;--k:#E0B088;--h:#1d1d1d}.kI{--c:#2979FF;--s:#BBD3FF;--k:#8D5A3B;--h:#14142b}.kF{--c:#00C853;--s:#C8F7DA;--k:#FFE0BD;--h:#6b3f1d}.kN{--c:#FFD600;--s:#FFF3B0;--k:#C68642;--h:#222}.kF2{--k:#D9A074;--h:#111}
+.bk{transform-box:fill-box;transform-origin:center;animation:bk 4s infinite}@keyframes bk{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.mc,.mt,.mi,.mf,.mn{transform-box:fill-box;transform-origin:50% 100%}
+.mc{animation:bob 2.4s ease-in-out infinite}.mt{animation:stp 1.2s steps(1) infinite}.mi{animation:flo 3s ease-in-out infinite}.mf{animation:sway 2.6s ease-in-out infinite}.mn{animation:jit .5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}@keyframes stp{50%{transform:translateY(-10px)}}@keyframes flo{50%{transform:translateY(-18px)}}@keyframes sway{50%{transform:rotate(4deg)}0%,100%{transform:rotate(-4deg)}}@keyframes jit{50%{transform:translate(3px,-8px) rotate(-3deg)}}
+.desk{fill:#16264f;stroke:#9FB4FF;stroke-width:3;stroke-opacity:.5}
+.cam1{animation:cam1 5s ease-in-out both;transform-origin:540px 800px}@keyframes cam1{from{transform:scale(.95) translateX(40px)}to{transform:scale(1.1) translateX(-20px)}}
+.px{animation:px 8s linear both}@keyframes px{to{transform:translateX(-60px)}}
+.arm{stroke:#F2C9A5;stroke-width:26;stroke-linecap:round;fill:none;animation:arm 2s ease-in-out infinite}
+@keyframes arm{0%,100%{d:path("M350 960L430 950")}50%{d:path("M350 960L560 880")}}
+.hd{fill:#F2C9A5;animation:hd 2s ease-in-out infinite}@keyframes hd{0%,100%{cx:430px;cy:950px}50%{cx:560px;cy:880px}}
+.gr{transform-box:fill-box;transform-origin:50% 100%;animation:gr .8s var(--d,0s) cubic-bezier(.2,1.3,.4,1) both}@keyframes gr{from{transform:scaleY(0)}}
+.jmp{animation:jmp .9s cubic-bezier(.3,0,.3,1) infinite}@keyframes jmp{50%{transform:translateY(-70px)}}
+.bl{fill:rgba(187,211,255,.22);stroke:#BBD3FF;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.words span{display:inline-block;margin:0 12px;opacity:0;animation:word .7s cubic-bezier(.2,.9,.2,1) forwards}
+@keyframes word{from{opacity:0;transform:translateY(90px) rotate(6deg) scale(.6);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+.sc{animation:scan 2s ease-in-out infinite}@keyframes scan{0%{transform:translateY(-130px);opacity:0}15%,85%{opacity:1}100%{transform:translateY(130px);opacity:0}}
+.ic{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.cv{fill:none;stroke-width:12;transform-box:fill-box;transform-origin:center;animation:cv 1.4s var(--d,0s) cubic-bezier(.6,0,.2,1) both}@keyframes cv{from{transform:scale(3);opacity:0}}
+#logo5{top:330px;font-size:130px}#logo5 i{font-style:normal;text-shadow:0 0 30px currentColor}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}.on #flash{animation:fl2 .8s .3s ease-out}@keyframes fl2{0%{opacity:.8}100%{opacity:0}}
+#wipe{position:absolute;left:-700px;top:-200px;width:2480px;height:2320px;z-index:7;pointer-events:none;opacity:0;background:linear-gradient(100deg,transparent 40%,var(--wc,#fff) 50%,transparent 60%)}
+#wipe.go{animation:sweep .8s ease-in-out}@keyframes sweep{0%{opacity:.9;transform:translateX(-90%)}100%{opacity:0;transform:translateX(90%)}}
+#tl{position:absolute;left:70px;right:70px;top:1760px;display:flex;gap:6px;z-index:8}
+.seg{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}.seg b{display:block;height:100%;width:0;background:var(--c)}
+#ui{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;gap:12px;align-items:center;justify-content:center;z-index:20;background:#02050f}
+#ui button{font:700 15px sans-serif;padding:9px 20px;border-radius:30px;border:1.5px solid #4FC3F7;background:transparent;color:#4FC3F7;cursor:pointer}
+#ui button:hover{background:#4FC3F7;color:#02050f}#tm{font:600 15px monospace;opacity:.7}body.rec #ui{display:none}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="kb"><path class="shirt" d="M-82 0Q-82 -78 0 -84Q82 -78 82 0Z"/><rect class="sk" x="-16" y="-104" width="32" height="28"/><circle class="sk" cx="-58" cy="-146" r="12"/><circle class="sk" cx="58" cy="-146" r="12"/><circle class="sk" cx="0" cy="-148" r="58"/>
+<g class="bk"><ellipse cx="-24" cy="-146" rx="11" ry="13" fill="#fff"/><ellipse cx="24" cy="-146" rx="11" ry="13" fill="#fff"/><circle cx="-22" cy="-144" r="6" fill="#222"/><circle cx="26" cy="-144" r="6" fill="#222"/><circle cx="-20" cy="-147" r="2" fill="#fff"/><circle cx="28" cy="-147" r="2" fill="#fff"/></g>
+<circle cx="-38" cy="-124" r="9" fill="#ff7b8a" opacity=".35"/><circle cx="38" cy="-124" r="9" fill="#ff7b8a" opacity=".35"/></g>
+<g id="kS"><use href="#kb"/><path class="hr" d="M-58 -150Q-62 -212 0 -210Q62 -212 58 -150Q44 -182 0 -184Q-44 -182 -58 -150Z"/><path d="M-18 -122Q0 -98 18 -122Z" fill="#7a1f1f"/><g fill="#b9784f"><circle cx="-30" cy="-132" r="2.5"/><circle cx="-22" cy="-128" r="2.5"/><circle cx="30" cy="-132" r="2.5"/><circle cx="22" cy="-128" r="2.5"/></g></g>
+<g id="kT"><use href="#kb"/><path class="hr" d="M-58 -150Q-62 -218 5 -212Q62 -212 58 -150Q50 -180 -10 -186Q-40 -182 -58 -150Z"/><g class="st" stroke="#40C4FF" stroke-width="5"><circle cx="-24" cy="-146" r="19"/><circle cx="24" cy="-146" r="19"/><path d="M-5 -146H5"/></g><path class="st" stroke="#7a3b1f" stroke-width="5" d="M-12 -120Q0 -112 12 -120"/></g>
+<g id="kI"><use href="#kb"/><g class="hr"><circle cx="-50" cy="-190" r="28"/><circle cx="-18" cy="-212" r="30"/><circle cx="20" cy="-214" r="30"/><circle cx="52" cy="-190" r="28"/><circle cx="64" cy="-158" r="22"/><circle cx="-64" cy="-158" r="22"/><circle cx="0" cy="-192" r="40"/></g><ellipse cx="0" cy="-118" rx="7" ry="9" fill="#7a1f1f"/><polygon fill="#fff" points="78,-230 84,-214 100,-210 86,-202 90,-186 78,-196 66,-186 70,-202 56,-210 72,-214"/></g>
+<g id="kF"><use href="#kb"/><circle class="hr" cx="66" cy="-176" r="26"/><path class="hr" d="M-58 -150Q-62 -212 0 -210Q62 -212 58 -150Q40 -188 0 -186Q-40 -188 -58 -150Z"/><use href="#ht" fill="#00C853" transform="translate(48 -194) scale(.2)"/><path d="M-22 -124Q0 -98 22 -124Z" fill="#7a1f1f"/></g>
+<g id="kN"><use href="#kb"/><polygon class="hr" points="-58,-150 -64,-206 -36,-190 -26,-232 -2,-196 20,-234 32,-194 60,-208 58,-150 40,-184 0,-188 -40,-184"/><path class="st" stroke="#FFD600" stroke-width="12" d="M-56 -170Q0 -190 56 -170"/><path d="M-26 -124Q0 -90 26 -124Z" fill="#7a1f1f"/><path d="M-10 -108Q0 -98 10 -108Z" fill="#ff6a7a"/></g>
+<path id="ht" d="M0 50C-110-30-80-110 0-65C80-110 110-30 0 50Z"/>
+<g id="bk"><path d="M0 0L-190 -30V150L0 180Z" fill="rgba(255,255,255,.12)" stroke="#CFE0FF" stroke-width="5"/><path d="M0 0L190 -30V150L0 180Z" fill="rgba(255,255,255,.12)" stroke="#CFE0FF" stroke-width="5"/><path class="st" stroke="#fff" stroke-width="5" opacity=".5" d="M-160 20L-30 42M-160 60L-30 82M-160 100L-30 122M30 42L160 20M30 82L160 60M30 122L160 100"/></g>
+<g id="bulb"><path d="M0 -60C-45 -60 -70 -20 -52 20C-44 38 -30 44 -28 62H28C30 44 44 38 52 20C70 -20 45 -60 0 -60Z"/><path d="M-26 80H26M-18 98H18"/></g>
+<g id="hl"><path class="st" stroke-width="7" d="M300 120C230 80 140 115 130 195C90 225 90 300 125 330C100 380 140 450 200 450C230 490 290 480 300 450Z"/><path class="st" stroke-width="4" opacity=".8" d="M300 200H225L195 240H150M300 290H210L180 325M300 380H235L205 410"/></g>
+<g id="ck"><path class="st" stroke="#fff" stroke-width="7" d="M-12 0L-3 10L14 -10"/></g>
+</defs></svg>
+<div id="stage"><canvas id="cv" width="1080" height="1920"></canvas>
+<div class="brand">STIFIN FAMILY</div><div class="ep">EPISODE 06</div>
+
+<section class="scene" id="s1" style="--c:#9FB4FF">
+<svg class="w" viewBox="0 0 1080 1920"><g class="cam1">
+<g class="pp" style="--d:.2s"><g transform="translate(540 450) scale(1.3)" style="filter:drop-shadow(0 0 16px #9FB4FF)"><use href="#bk"/></g></g>
+<g class="st dsh" stroke-width="5"><path stroke="#E53935" d="M170 750L450 690"/><path stroke="#40C4FF" d="M360 750L500 690"/><path stroke="#2979FF" d="M550 750V690"/><path stroke="#00C853" d="M740 750L590 690"/><path stroke="#FFD600" d="M930 750L630 690"/></g>
+<g class="ic" stroke-width="5"><g class="pp" style="--d:1s" transform="translate(170 800)"><circle r="46" fill="rgba(229,57,53,.25)" stroke="#E53935"/><polygon stroke="#fff" points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10"/></g>
+<g class="pp" style="--d:1.2s" transform="translate(360 800)"><circle r="46" fill="rgba(66,66,66,.6)" stroke="#40C4FF"/><circle stroke="#fff" r="10"/><circle stroke="#fff" r="21" stroke-width="9" stroke-dasharray="7 8"/></g>
+<g class="pp" style="--d:1.4s" transform="translate(550 800)"><circle r="46" fill="rgba(41,121,255,.25)" stroke="#2979FF"/><use href="#bulb" stroke="#fff" fill="none" transform="scale(.3)" stroke-width="12"/></g>
+<g class="pp" style="--d:1.6s" transform="translate(740 800)"><circle r="46" fill="rgba(0,200,83,.25)" stroke="#00C853"/><use href="#ht" fill="#fff" transform="scale(.3)"/></g>
+<g class="pp" style="--d:1.8s" transform="translate(930 800)"><circle r="46" fill="rgba(255,214,0,.25)" stroke="#FFD600"/><polygon fill="#fff" stroke="none" transform="scale(.08) translate(-300 -300)" points="330,70 190,330 290,330 250,530 410,250 305,250"/></g></g>
+<rect class="desk" x="50" y="1085" width="980" height="56" rx="18"/>
+<g class="pp" style="--d:.5s" transform="translate(170 1090) scale(.85)"><g class="kS mc"><use href="#kS"/></g></g>
+<g class="pp" style="--d:.65s" transform="translate(360 1090) scale(.85)"><g class="kT mt"><use href="#kT"/></g></g>
+<g class="pp" style="--d:.8s" transform="translate(550 1090) scale(.85)"><g class="kI mi"><use href="#kI"/></g></g>
+<g class="pp" style="--d:.95s" transform="translate(740 1090) scale(.85)"><g class="kF mf"><use href="#kF"/></g></g>
+<g class="pp" style="--d:1.1s" transform="translate(930 1090) scale(.85)"><g class="kN mn"><use href="#kN"/></g></g>
+</g></svg>
+<div class="rs words" id="k1" style="top:1230px;font-size:78px;line-height:1.1;padding:0 40px"></div>
+</section>
+
+<section class="scene" id="s2" style="--c:#9FB4FF">
+<svg class="w" viewBox="0 0 1080 1920">
+<g class="st" stroke-width="8" style="filter:drop-shadow(0 0 8px currentColor)"><path class="dsh" stroke="#E53935" d="M540 640C540 520 540 400 540 310"/><path class="dsh" stroke="#CFD8DC" d="M540 640C650 600 760 560 854 538"/><path class="dsh" stroke="#2979FF" d="M540 640C620 740 680 830 734 908"/><path class="dsh" stroke="#00C853" d="M540 640C460 740 400 830 346 908"/><path class="dsh" stroke="#FFD600" d="M540 640C430 600 320 560 226 538"/></g>
+<g class="pp" style="--d:.1s" stroke="#CFE0FF" transform="translate(540 640) scale(.62) translate(-300 -290)"><use href="#hl"/><use href="#hl" transform="translate(600 0) scale(-1 1)"/><circle cx="300" cy="290" r="20" fill="#fff" stroke="none" class="pu"/></g>
+<g class="sc"><rect x="360" y="640" width="360" height="8" rx="4" fill="#fff" style="filter:drop-shadow(0 0 14px #9FB4FF)"/></g>
+<g font-weight="900" font-size="48" text-anchor="middle" dominant-baseline="central">
+<g class="pp" style="--d:.7s"><circle cx="540" cy="310" r="58" fill="#E53935"/><text x="540" y="312" fill="#fff">S</text></g>
+<g class="pp" style="--d:.95s"><circle cx="854" cy="538" r="58" fill="#424242" stroke="#CFD8DC" stroke-width="5"/><text x="854" y="540" fill="#fff">T</text></g>
+<g class="pp" style="--d:1.2s"><circle cx="734" cy="908" r="58" fill="#2979FF"/><text x="734" y="910" fill="#fff">I</text></g>
+<g class="pp" style="--d:1.45s"><circle cx="346" cy="908" r="58" fill="#00C853"/><text x="346" y="910" fill="#fff">F</text></g>
+<g class="pp" style="--d:1.7s"><circle cx="226" cy="538" r="58" fill="#FFD600"/><text x="226" y="540" fill="#1a1a1a">In</text></g></g>
+</svg>
+<div class="rs" style="top:1110px;font-size:122px;line-height:1.05;--d:1.2s">BELAJAR<br>TAK HARUS<br><span style="background:linear-gradient(90deg,#E53935,#CFD8DC,#2979FF,#00C853,#FFD600);-webkit-background-clip:text;color:transparent">SAMA!</span></div>
+</section>
+
+<section class="scene g" id="s3a" style="--c:#E53935"><div class="tag">MESIN 1 DARI 5</div>
+<svg class="w" viewBox="0 0 1080 1920">
+<rect class="desk" x="60" y="1020" width="960" height="50" rx="16"/>
+<g class="pp" transform="translate(260 1020) scale(1.4)"><g class="kS mc"><use href="#kS"/></g></g>
+<g fill="rgba(229,57,53,.6)" stroke="#FFCDD2" stroke-width="4"><rect class="pp" style="--d:.5s" x="560" y="950" width="90" height="70" rx="8"/><rect class="pp" style="--d:.7s" x="660" y="950" width="90" height="70" rx="8"/><rect class="pp" style="--d:.9s" x="760" y="950" width="90" height="70" rx="8"/><rect class="pp" style="--d:1.1s" x="610" y="880" width="90" height="70" rx="8"/><rect class="pp" style="--d:1.3s" x="710" y="880" width="90" height="70" rx="8"/><rect class="pp" style="--d:1.5s" x="660" y="810" width="90" height="70" rx="8"/></g>
+<path class="arm" d="M350 960L430 950"/><circle class="hd" r="24" cx="430" cy="950"/>
+<text class="fi" style="--d:.8s" x="540" y="780" font-size="34" font-weight="800" fill="#FFCDD2">ALAT PERAGA</text>
+<g class="pp" style="--d:.6s" transform="translate(880 600)"><circle r="78" fill="rgba(229,57,53,.2)"/><g class="rot" style="animation-duration:4s"><path class="st" stroke="#FFCDD2" stroke-width="8" d="M0 -66A66 66 0 1 1 -62 22"/><polygon fill="#FFCDD2" points="-62,-6 -80,24 -46,30"/></g><text y="14" text-anchor="middle" font-size="48" font-weight="900" fill="#fff">3×</text></g>
+<text class="fi" style="--d:1.2s" x="880" y="730" text-anchor="middle" font-size="32" font-weight="800" fill="#FFCDD2">ULANGI</text>
+</svg>
+<div class="rs ttl">SENSING</div><div class="rs sub">Praktik dan pengalaman nyata.</div></section>
+
+<section class="scene g" id="s3b" style="--c:#424242;--a:#CFD8DC"><div class="tag">MESIN 2 DARI 5</div>
+<svg class="w" viewBox="0 0 1080 1920" style="filter:drop-shadow(0 0 16px #40C4FF)">
+<rect class="desk" x="60" y="1020" width="960" height="50" rx="16"/>
+<g class="pp" transform="translate(260 1020) scale(1.4)"><g class="kT mt"><use href="#kT"/></g></g>
+<path class="st dr" stroke="#40C4FF" stroke-width="5" pathLength="1000" d="M700 630L580 700M700 630L840 700M580 770L680 850M840 770L740 850" style="--d:.8s"/>
+<g fill="#424242" stroke="#40C4FF" stroke-width="5"><rect class="pp" style="--d:.4s" x="590" y="560" width="220" height="70" rx="16"/><rect class="pp" style="--d:.9s" x="470" y="700" width="220" height="70" rx="16"/><rect class="pp" style="--d:1.1s" x="730" y="700" width="220" height="70" rx="16"/><rect class="pp" style="--d:1.5s" x="600" y="850" width="220" height="70" rx="16" fill="#40C4FF"/></g>
+<g font-size="30" font-weight="900" fill="#fff" text-anchor="middle"><text class="fi" style="--d:.5s" x="700" y="605">MASALAH</text><text class="fi" style="--d:1s" x="580" y="745">SEBAB</text><text class="fi" style="--d:1.2s" x="840" y="745">AKIBAT</text><text class="fi" style="--d:1.6s" x="710" y="895" fill="#02050f">SOLUSI</text></g>
+<g class="pp" style="--d:2s" transform="translate(860 885)"><circle r="26" fill="#00C853"/><use href="#ck" transform="scale(.9)"/></g>
+</svg>
+<div class="rs ttl" style="-webkit-text-stroke:3px #CFD8DC;color:#424242;text-shadow:0 0 40px #40C4FF">THINKING</div><div class="rs sub">Logika dan pemahaman terstruktur.</div></section>
+
+<section class="scene g" id="s3c" style="--c:#2979FF"><div class="tag">MESIN 3 DARI 5</div>
+<svg class="w" viewBox="0 0 1080 1920">
+<rect class="desk" x="60" y="1020" width="960" height="50" rx="16"/>
+<g class="st dr" stroke="#2979FF" stroke-width="5" pathLength="1000" style="--d:.7s"><path d="M710 760L520 600M710 760L880 590M710 760L960 800M710 760L840 960M710 760L540 930"/></g>
+<g class="pp" transform="translate(260 1020) scale(1.4)"><g class="kI mi"><use href="#kI"/></g></g>
+<g class="pp" style="--d:.3s" transform="translate(190 590)"><ellipse rx="70" ry="48" fill="rgba(187,211,255,.2)" stroke="#BBD3FF" stroke-width="4"/><use href="#bulb" class="bl" transform="scale(.4)"/></g>
+<g class="pp" style="--d:.4s"><circle cx="710" cy="760" r="78" fill="#2979FF" stroke="#BBD3FF" stroke-width="5" class="pu"/><text x="710" y="778" text-anchor="middle" font-size="52" font-weight="900" fill="#fff">IDE</text></g>
+<g fill="rgba(41,121,255,.3)" stroke="#BBD3FF" stroke-width="5"><circle class="pp" style="--d:1.1s" cx="520" cy="600" r="46"/><circle class="pp" style="--d:1.3s" cx="880" cy="590" r="46"/><circle class="pp" style="--d:1.5s" cx="960" cy="800" r="46"/><circle class="pp" style="--d:1.7s" cx="840" cy="960" r="46"/><circle class="pp" style="--d:1.9s" cx="540" cy="930" r="46"/></g>
+<g class="ic" stroke="#fff"><polygon class="fi" style="--d:1.3s" points="520,572 529,594 552,596 534,611 540,634 520,622 500,634 506,611 488,596 511,594"/><path class="fi" style="--d:1.5s" d="M862 590Q880 560 898 590T862 610"/><g class="fi" style="--d:1.7s"><circle cx="960" cy="800" r="16"/><ellipse cx="960" cy="800" rx="30" ry="9"/></g><path class="fi" style="--d:1.9s" d="M840 935L862 980H818Z"/><path class="fi" style="--d:2.1s" d="M512 930Q526 905 540 930T568 930"/></g>
+</svg>
+<div class="rs ttl">INTUITING</div><div class="rs sub">Konsep, imajinasi, dan kreativitas.</div></section>
+
+<section class="scene g" id="s3d" style="--c:#00C853"><div class="tag">MESIN 4 DARI 5</div>
+<svg class="w" viewBox="0 0 1080 1920">
+<rect class="desk" x="60" y="1020" width="960" height="50" rx="16"/>
+<path class="st dsh" stroke="#C8F7DA" stroke-width="4" d="M330 700Q540 560 750 700"/>
+<g class="pp" transform="translate(230 1020) scale(1.3)"><g class="kF mf"><use href="#kF"/></g></g>
+<g class="pp" style="--d:.3s" transform="translate(850 1020) scale(-1.3 1.3)"><g class="kF kF2 mf" style="animation-delay:.9s"><use href="#kF"/></g></g>
+<g class="pp" style="--d:.5s" transform="translate(540 930) scale(.6)"><use href="#bk" style="filter:drop-shadow(0 0 14px #00C853)"/></g>
+<g fill="#00C853" opacity=".9"><use class="up" href="#ht" transform="translate(500 900) scale(.18)"/><use class="up" style="animation-delay:1.2s" href="#ht" transform="translate(590 900) scale(.14)"/><use class="up" style="animation-delay:2.2s" href="#ht" transform="translate(545 900) scale(.2)"/></g>
+<g class="pp" style="--d:1s"><rect x="230" y="500" width="150" height="86" rx="32" fill="#C8F7DA"/><g fill="#00873a"><circle cx="275" cy="543" r="8"/><circle cx="305" cy="543" r="8"/><circle cx="335" cy="543" r="8"/></g></g>
+<g class="pp" style="--d:1.8s"><rect x="700" y="500" width="150" height="86" rx="32" fill="#00C853"/><use href="#ht" fill="#fff" transform="translate(775 540) scale(.3)"/></g>
+</svg>
+<div class="rs ttl">FEELING</div><div class="rs sub">Interaksi dan suasana belajar yang hangat.</div></section>
+
+<section class="scene g" id="s3e" style="--c:#FFD600"><div class="tag">MESIN 5 DARI 5</div>
+<svg class="w" viewBox="0 0 1080 1920">
+<rect class="desk" x="60" y="1020" width="960" height="50" rx="16"/>
+<g class="pp" transform="translate(240 1020) scale(1.4)"><g class="jmp"><g class="kN mn"><use href="#kN"/></g></g></g>
+<circle class="ring" style="--rc:#FFD600" cx="760" cy="780" r="120"/>
+<g class="pp" style="--d:.3s"><circle cx="760" cy="780" r="62" fill="rgba(255,214,0,.25)" stroke="#FFD600" stroke-width="6"/><polygon fill="#FFD600" transform="translate(760 780) scale(.17) translate(-300 -300)" points="330,70 190,330 290,330 250,530 410,250 305,250"/></g>
+<circle cx="760" cy="780" r="190" fill="none" stroke="#FFD600" stroke-width="3" stroke-dasharray="10 14" opacity=".6"/>
+<g class="rot" style="transform-origin:760px 780px;animation-duration:7s"><g class="ic">
+<g transform="translate(760 590)"><circle r="46" fill="rgba(229,57,53,.35)" stroke="#E53935"/><polygon stroke="#fff" points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10"/></g>
+<g transform="translate(950 780)"><circle r="46" fill="rgba(66,66,66,.8)" stroke="#40C4FF"/><circle stroke="#fff" r="10"/><circle stroke="#fff" r="21" stroke-width="9" stroke-dasharray="7 8"/></g>
+<g transform="translate(760 970)"><circle r="46" fill="rgba(41,121,255,.35)" stroke="#2979FF"/><use href="#bulb" stroke="#fff" fill="none" transform="scale(.3)" stroke-width="12"/></g>
+<g transform="translate(570 780)"><circle r="46" fill="rgba(0,200,83,.35)" stroke="#00C853"/><use href="#ht" fill="#fff" stroke="none" transform="scale(.3)"/></g></g></g>
+</svg>
+<div class="rs ttl">INSTING</div><div class="rs sub">Variasi dan fleksibilitas.</div></section>
+
+<section class="scene" id="s4" style="--c:#fff">
+<svg class="w" viewBox="0 0 1080 1920">
+<path class="st dr" stroke="url(#rb)" stroke-width="8" pathLength="1000" style="--d:5.5s" d="M170 820H930"/>
+<defs><linearGradient id="rb"><stop offset="0" stop-color="#E53935"/><stop offset=".25" stop-color="#CFD8DC"/><stop offset=".5" stop-color="#2979FF"/><stop offset=".75" stop-color="#00C853"/><stop offset="1" stop-color="#FFD600"/></linearGradient></defs>
+<g class="st dsh" stroke-width="4" opacity=".6"><path stroke="#E53935" d="M170 780V900"/><path stroke="#40C4FF" d="M360 780V900"/><path stroke="#2979FF" d="M550 780V900"/><path stroke="#00C853" d="M740 780V900"/><path stroke="#FFD600" d="M930 780V900"/></g>
+<g stroke-width="5"><g class="pp" style="--d:1s" transform="translate(170 680)"><rect x="-80" y="-80" width="160" height="160" rx="26" fill="rgba(229,57,53,.18)" stroke="#E53935"/><g fill="#E53935" stroke="#FFCDD2" stroke-width="3"><rect x="-44" y="10" width="40" height="34"/><rect x="4" y="10" width="40" height="34"/><rect x="-20" y="-28" width="40" height="34"/></g></g>
+<g class="pp" style="--d:1.9s" transform="translate(360 680)"><rect x="-80" y="-80" width="160" height="160" rx="26" fill="rgba(66,66,66,.5)" stroke="#40C4FF"/><g fill="#424242" stroke="#40C4FF" stroke-width="3"><rect x="-26" y="-50" width="52" height="24"/><rect x="-60" y="-4" width="48" height="24"/><rect x="12" y="-4" width="48" height="24"/></g><path class="st" stroke="#40C4FF" stroke-width="3" d="M0 -26L-36 -4M0 -26L36 -4"/></g>
+<g class="pp" style="--d:2.8s" transform="translate(550 680)"><rect x="-80" y="-80" width="160" height="160" rx="26" fill="rgba(41,121,255,.18)" stroke="#2979FF"/><polygon fill="#2979FF" stroke="#BBD3FF" stroke-width="3" points="0,-48 12,-14 48,-12 20,10 30,46 0,26 -30,46 -20,10 -48,-12 -12,-14"/></g>
+<g class="pp" style="--d:3.7s" transform="translate(740 680)"><rect x="-80" y="-80" width="160" height="160" rx="26" fill="rgba(0,200,83,.18)" stroke="#00C853"/><use href="#ht" fill="#00C853" stroke="#fff" stroke-width="8" transform="scale(.5)"/></g>
+<g class="pp" style="--d:4.6s" transform="translate(930 680)"><rect x="-80" y="-80" width="160" height="160" rx="26" fill="rgba(255,214,0,.18)" stroke="#FFD600"/><polygon fill="#FFD600" transform="scale(.18) translate(-300 -300)" points="330,70 190,330 290,330 250,530 410,250 305,250"/></g></g>
+<g><g class="pp" style="--d:1.4s" transform="translate(228 622)"><circle r="24" fill="#00C853"/><use href="#ck" transform="scale(.8)"/></g><g class="pp" style="--d:2.3s" transform="translate(418 622)"><circle r="24" fill="#00C853"/><use href="#ck" transform="scale(.8)"/></g><g class="pp" style="--d:3.2s" transform="translate(608 622)"><circle r="24" fill="#00C853"/><use href="#ck" transform="scale(.8)"/></g><g class="pp" style="--d:4.1s" transform="translate(798 622)"><circle r="24" fill="#00C853"/><use href="#ck" transform="scale(.8)"/></g><g class="pp" style="--d:5s" transform="translate(988 622)"><circle r="24" fill="#00C853"/><use href="#ck" transform="scale(.8)"/></g></g>
+<rect class="desk" x="50" y="1085" width="980" height="56" rx="18"/>
+<g class="pp" style="--d:.2s" transform="translate(170 1090) scale(.85)"><g class="kS mc"><use href="#kS"/></g></g>
+<g class="pp" style="--d:.3s" transform="translate(360 1090) scale(.85)"><g class="kT mt"><use href="#kT"/></g></g>
+<g class="pp" style="--d:.4s" transform="translate(550 1090) scale(.85)"><g class="kI mi"><use href="#kI"/></g></g>
+<g class="pp" style="--d:.5s" transform="translate(740 1090) scale(.85)"><g class="kF mf"><use href="#kF"/></g></g>
+<g class="pp" style="--d:.6s" transform="translate(930 1090) scale(.85)"><g class="kN mn"><use href="#kN"/></g></g>
+</svg>
+<div class="rs" style="top:1210px;font-size:62px;line-height:1.1;padding:0 60px;--d:.6s">BUKAN ANAKNYA YANG HARUS SELALU BERUBAH.</div>
+<div class="rs" style="top:1450px;font-size:62px;line-height:1.1;padding:0 60px;color:#FFE57A;--d:3.4s">TEMUKAN PENDEKATAN YANG SESUAI.</div>
+</section>
+
+<section class="scene" id="s5" style="--c:#fff">
+<div id="flash"></div>
+<svg class="w" viewBox="0 0 1080 1920"><g class="rot" style="transform-origin:540px 690px;animation-duration:14s"><circle class="cv" style="--d:.2s" cx="540" cy="690" r="390" stroke="#E53935" stroke-dasharray="480 1971" pathLength="2450"/>
+<g class="fi" style="--d:.5s" fill="none" stroke-width="12"><circle cx="540" cy="690" r="390" stroke="#CFD8DC" stroke-dasharray="480 1971" stroke-dashoffset="-490" pathLength="2450"/><circle cx="540" cy="690" r="390" stroke="#2979FF" stroke-dasharray="480 1971" stroke-dashoffset="-980" pathLength="2450"/><circle cx="540" cy="690" r="390" stroke="#00C853" stroke-dasharray="480 1971" stroke-dashoffset="-1470" pathLength="2450"/><circle cx="540" cy="690" r="390" stroke="#FFD600" stroke-dasharray="480 1971" stroke-dashoffset="-1960" pathLength="2450"/></g></g>
+<rect class="desk" x="50" y="870" width="980" height="46" rx="16"/>
+<g class="pp" style="--d:.5s" transform="translate(170 880) scale(.85)"><g class="kS mc"><use href="#kS"/></g></g>
+<g class="pp" style="--d:.65s" transform="translate(360 880) scale(.85)"><g class="kT mt"><use href="#kT"/></g></g>
+<g class="pp" style="--d:.8s" transform="translate(550 880) scale(.85)"><g class="kI mi"><use href="#kI"/></g></g>
+<g class="pp" style="--d:.95s" transform="translate(740 880) scale(.85)"><g class="kF mf"><use href="#kF"/></g></g>
+<g class="pp" style="--d:1.1s" transform="translate(930 880) scale(.85)"><g class="kN mn"><use href="#kN"/></g></g></svg>
+<div class="rs" id="logo5" style="--d:.9s"><i style="color:#E53935">S</i><i style="color:#424242;-webkit-text-stroke:3px #CFD8DC">T</i><i style="color:#2979FF">I</i><i style="color:#00C853">F</i><i style="color:#FFD600">In</i></div>
+<div class="rs" style="top:990px;font-size:74px;--d:1.6s;padding:0 30px">PAHAMI CARA BELAJARNYA.</div>
+<div class="rs" style="top:1110px;font-size:62px;line-height:1.1;padding:0 60px;color:#5cf095;--d:3s">BANTU POTENSINYA BERKEMBANG.</div>
+<div class="rs" style="top:1400px;font-size:56px;letter-spacing:.3em;background:linear-gradient(90deg,#E53935,#CFD8DC,#2979FF,#00C853,#FFD600);-webkit-background-clip:text;color:transparent;--d:4.4s">STIFIn Family</div>
+</section>
+<div id="wipe"></div><div id="vig"></div><div id="tl"></div>
+</div>
+<div id="ui"><button id="pl">❚❚ Pause</button><button id="rp">↻ Replay</button><span id="tm">0:00 / 0:40</span></div>
+<script>
+const SC=[0,5,9,12.2,15.4,18.6,21.8,25,34,40],DUR=40,N=9;
+const WC=['#fff','#9FB4FF','#E53935','#40C4FF','#2979FF','#00C853','#FFD600','#fff','#fff'];
+const PC=['P','P','#E53935','#90A4AE','#2979FF','#00C853','#FFD600','P','P'];
+const PAL=['#E53935','#B0BEC5','#2979FF','#00C853','#FFD600'];
+const $=s=>document.querySelector(s),scenes=[...document.querySelectorAll('.scene')],stage=$('#stage'),wipe=$('#wipe'),qs=new URLSearchParams(location.search);
+if(qs.has('native')||qs.has('rec'))document.body.classList.add('rec');
+function fit(){if(qs.has('native')){stage.style.transform='none';stage.style.left=stage.style.top='0';return}
+ const ui=!document.body.classList.contains('rec'),h=innerHeight-(ui?56:0),s=Math.min(innerWidth/1080,h/1920);
+ stage.style.transform=`scale(${s})`;stage.style.left=(innerWidth-1080*s)/2+'px';stage.style.top=(h-1920*s)/2+'px'}
+addEventListener('resize',fit);fit();
+const tl=$('#tl');for(let i=0;i<N;i++){const d=document.createElement('div');d.className='seg';d.style.flex=SC[i+1]-SC[i];d.style.setProperty('--c',WC[i]==='#40C4FF'?'#90A4AE':WC[i]);d.innerHTML='<b></b>';tl.appendChild(d)}
+const fills=[...tl.querySelectorAll('b')];
+function build(){const el=$('#k1');el.innerHTML='';'KENAPA SETIAP ANAK PUNYA CARA BELAJAR BERBEDA?'.split(' ').forEach((w,i)=>{const s=document.createElement('span');s.textContent=w;s.style.animationDelay=(1+i*.4)+'s';el.appendChild(s)})}
+let T=0,playing=true,cur=-1,last=performance.now();
+function setScene(i){scenes.forEach((s,k)=>{if(k===i){s.classList.remove('out');s.classList.add('on')}else if(k===cur){s.classList.remove('on');s.classList.add('out')}else s.classList.remove('on','out')});
+ if(i>0){stage.style.setProperty('--wc',WC[i]);wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go')}cur=i}
+function setPlay(b){playing=b;document.body.classList.toggle('pz',!b);$('#pl').textContent=b?'❚❚ Pause':'▶ Play'}
+function replay(){scenes.forEach(s=>s.classList.remove('on','out'));wipe.classList.remove('go');build();cur=-1;T=0;void stage.offsetWidth;setPlay(true)}
+$('#pl').onclick=()=>{if(T>=DUR)replay();else setPlay(!playing)};$('#rp').onclick=replay;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='r')replay();if(k===' '){e.preventDefault();$('#pl').click()}if(k==='h'){document.body.classList.toggle('rec');fit()}});
+const cx=$('#cv').getContext('2d');
+const P=Array.from({length:120},(_,i)=>({a:Math.random()*6.28,r:300+Math.random()*450,s:(.1+Math.random()*.4)*(Math.random()<.5?-1:1),z:1+Math.random()*2.2,k:i%5}));
+build();setScene(0);
+function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;
+ if(playing){T=Math.min(DUR,T+dt);if(T>=DUR)setPlay(false)}
+ let i=0;for(let k=0;k<N;k++)if(T>=SC[k])i=k;if(i!==cur)setScene(i);
+ fills.forEach((f,k)=>f.style.width=Math.max(0,Math.min(1,(T-SC[k])/(SC[k+1]-SC[k])))*100+'%');
+ $('#tm').textContent='0:'+String(Math.floor(T)).padStart(2,'0')+' / 0:40';
+ cx.clearRect(0,0,1080,1920);cx.globalCompositeOperation='lighter';
+ P.forEach(p=>{if(playing)p.a+=p.s*dt;const rr=p.r*(i===8?.85:1),x=540+Math.cos(p.a)*rr,y=880+Math.sin(p.a)*rr*.85;
+  cx.fillStyle=PC[i]==='P'?PAL[p.k]:(p.k%2?PC[i]:'#fff');cx.globalAlpha=.16;cx.beginPath();cx.arc(x,y,p.z*4,0,6.28);cx.fill();cx.globalAlpha=.8;cx.beginPath();cx.arc(x,y,p.z,0,6.28);cx.fill()});
+ cx.globalAlpha=1;cx.globalCompositeOperation='source-over';requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

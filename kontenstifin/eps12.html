@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STIFIn Ep.12 – Memahami Dunia Emosi</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#02050f;overflow:hidden;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#fff}
+body.pz *{animation-play-state:paused!important}
+#stage{position:absolute;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;background:radial-gradient(1000px 1000px at 50% 40%,#12204a,#08112b 55%,#030714)}
+#stage::before{content:"";position:absolute;inset:0;opacity:.06;background:repeating-linear-gradient(0deg,#9fb4ff 0 1px,transparent 1px 60px),repeating-linear-gradient(90deg,#9fb4ff 0 1px,transparent 1px 60px)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 55%,rgba(0,0,0,.7));z-index:9;pointer-events:none}
+canvas{position:absolute;inset:0}
+.brand,.ep{position:absolute;top:96px;font-weight:800;letter-spacing:.2em;font-size:28px;opacity:.7;z-index:6}.brand{left:70px}.ep{right:70px}
+.scene{position:absolute;inset:0;display:none;--a:var(--c)}.scene.on,.scene.out{display:block}
+.scene.out{animation:out .6s forwards}@keyframes out{to{opacity:0;transform:scale(1.08);filter:blur(14px)}}
+.g::before{content:"";position:absolute;left:90px;top:230px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 65%);opacity:.24;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.15);opacity:.38}}
+svg.w{position:absolute;inset:0;width:1080px;height:1920px;overflow:visible}
+.rs{position:absolute;left:0;width:100%;text-align:center;font-weight:900}
+.on .rs{animation:rise .8s var(--d,0s) cubic-bezier(.2,.9,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(70px) scale(.9);filter:blur(10px)}}
+.on .pp{animation:pop .7s var(--d,0s) cubic-bezier(.2,1.5,.4,1) both;transform-box:fill-box;transform-origin:center}@keyframes pop{from{opacity:0;transform:scale(0)}}
+.on .fi{animation:fi .8s var(--d,0s) both}@keyframes fi{from{opacity:0}}
+.tag{position:absolute;top:300px;left:50%;translate:-50% 0;padding:11px 28px;border:3px solid var(--a);border-radius:60px;font-size:26px;font-weight:800;letter-spacing:.06em;color:var(--a);white-space:nowrap}
+.on .tag{animation:rise .7s .1s both}
+.ttl{top:1085px;font-size:108px;color:var(--a);text-shadow:0 0 40px var(--c);--d:.35s}
+.sub{top:1222px;font-size:44px;font-weight:600;color:#e8eeff;padding:0 70px;line-height:1.2;--d:.8s}
+.st{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dr{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1.2s var(--d,.2s) ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.dsh{stroke-dasharray:14 16;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-60}}
+.pu{transform-box:fill-box;transform-origin:center;animation:pu 1.6s ease-in-out infinite}@keyframes pu{50%{transform:scale(1.25);opacity:.75}}
+.beat{transform-box:fill-box;transform-origin:center;animation:beat .9s ease-in-out infinite}@keyframes beat{30%{transform:scale(1.18)}60%{transform:scale(1)}}
+.ring{fill:none;stroke:var(--rc,#fff);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:ring 2.4s var(--d,0s) ease-out infinite}@keyframes ring{from{transform:scale(.5);opacity:.9}to{transform:scale(3);opacity:0}}
+.rot{animation:spin 14s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.wr{transform-box:fill-box;transform-origin:center;animation:spin var(--sp,10s) linear infinite,wp 3s ease-in-out infinite alternate}@keyframes wp{from{opacity:.45}to{opacity:1}}
+.sink{animation:sink 1.3s var(--d) cubic-bezier(.6,0,.3,1) both}@keyframes sink{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.ping{animation:ping 1.8s var(--d) ease-in infinite}@keyframes ping{from{opacity:0;transform:translate(0,0)}20%{opacity:1}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+.dl{transform-box:fill-box;transform-origin:left center;animation:dl 5s linear both}@keyframes dl{from{transform:scaleX(1)}to{transform:scaleX(.12)}}
+.shirt{fill:var(--c);stroke:var(--s);stroke-width:5}.sk{fill:var(--k)}.hr{fill:var(--h)}
+.kS{--c:#E53935;--s:#FFCDD2;--k:#F2C9A5;--h:#3b2a20}.kT{--c:#424242;--s:#40C4FF;--k:#E0B088;--h:#1d1d1d}.kI{--c:#2979FF;--s:#BBD3FF;--k:#8D5A3B;--h:#14142b}.kF{--c:#00C853;--s:#C8F7DA;--k:#FFE0BD;--h:#6b3f1d}.kN{--c:#FFD600;--s:#FFF3B0;--k:#C68642;--h:#222}.pn{--c:#8E9BCF;--s:#D5DBFF;--k:#E0B088;--h:#2a1f1a}
+.bk{transform-box:fill-box;transform-origin:center;animation:bk 4s infinite}@keyframes bk{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.mc,.mt,.mi,.mf,.mn{transform-box:fill-box;transform-origin:50% 100%}
+.mc{animation:bob 2.4s ease-in-out infinite}.mt{animation:stp 1.2s steps(1) infinite}.mi{animation:flo 3s ease-in-out infinite}.mf{animation:sway 2.6s ease-in-out infinite}.mn{animation:jit .5s ease-in-out infinite}.mw{animation:wob .35s ease-in-out infinite alternate}
+@keyframes bob{50%{transform:translateY(-8px)}}@keyframes stp{50%{transform:translateY(-10px)}}@keyframes flo{50%{transform:translateY(-18px)}}@keyframes sway{50%{transform:rotate(4deg)}0%,100%{transform:rotate(-4deg)}}@keyframes jit{50%{transform:translate(3px,-8px) rotate(-3deg)}}@keyframes wob{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
+.cam1{animation:cam1 5s ease-in-out both;transform-origin:540px 850px}@keyframes cam1{from{transform:scale(.94)}to{transform:scale(1.08)}}
+.eq{transform-box:fill-box;transform-origin:center;animation:eq .8s ease-in-out infinite alternate}@keyframes eq{from{transform:scaleY(.4)}}
+.sl{animation:sl 1.4s linear infinite}@keyframes sl{to{transform:translateX(var(--p))}}
+.pwk{animation:pwk 7s both}@keyframes pwk{0%,34%{opacity:1}44%,100%{opacity:0}}.pnk{animation:pnk 7s both}@keyframes pnk{0%,34%{opacity:0}44%,100%{opacity:1}}
+.words span{display:inline-block;margin:0 10px;opacity:0;animation:word .7s cubic-bezier(.2,.9,.2,1) forwards}
+@keyframes word{from{opacity:0;transform:translateY(90px) rotate(6deg) scale(.6);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}.on #flash{animation:fl2 .9s 1.4s ease-out}@keyframes fl2{0%{opacity:.8}100%{opacity:0}}
+#wipe{position:absolute;left:-700px;top:-200px;width:2480px;height:2320px;z-index:7;pointer-events:none;opacity:0;background:linear-gradient(100deg,transparent 40%,var(--wc,#fff) 50%,transparent 60%)}
+#wipe.go{animation:sweep .8s ease-in-out}@keyframes sweep{0%{opacity:.9;transform:translateX(-90%)}100%{opacity:0;transform:translateX(90%)}}
+#tl{position:absolute;left:70px;right:70px;top:1760px;display:flex;gap:6px;z-index:8}
+.seg{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}.seg b{display:block;height:100%;width:0;background:var(--c)}
+#ui{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;gap:12px;align-items:center;justify-content:center;z-index:20;background:#02050f}
+#ui button{font:700 15px sans-serif;padding:9px 20px;border-radius:30px;border:1.5px solid #4FC3F7;background:transparent;color:#4FC3F7;cursor:pointer}
+#ui button:hover{background:#4FC3F7;color:#02050f}#tm{font:600 15px monospace;opacity:.7}body.rec #ui{display:none}
+</style><style id="gen"></style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<path id="ht" d="M0 50C-110-30-80-110 0-65C80-110 110-30 0 50Z"/>
+<linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E53935"/><stop offset=".25" stop-color="#9aa5ad"/><stop offset=".5" stop-color="#2979FF"/><stop offset=".75" stop-color="#00C853"/><stop offset="1" stop-color="#FFD600"/></linearGradient>
+<g id="kb"><path class="shirt" d="M-82 0Q-82 -78 0 -84Q82 -78 82 0Z"/><rect class="sk" x="-16" y="-104" width="32" height="28"/><circle class="sk" cx="-58" cy="-146" r="12"/><circle class="sk" cx="58" cy="-146" r="12"/><circle class="sk" cx="0" cy="-148" r="58"/>
+<g class="bk"><ellipse cx="-24" cy="-146" rx="11" ry="13" fill="#fff"/><ellipse cx="24" cy="-146" rx="11" ry="13" fill="#fff"/><circle cx="-22" cy="-144" r="6" fill="#222"/><circle cx="26" cy="-144" r="6" fill="#222"/><circle cx="-20" cy="-147" r="2" fill="#fff"/><circle cx="28" cy="-147" r="2" fill="#fff"/></g>
+<circle cx="-38" cy="-124" r="9" fill="#ff7b8a" opacity=".35"/><circle cx="38" cy="-124" r="9" fill="#ff7b8a" opacity=".35"/></g>
+<g id="kS"><use href="#kb"/><path class="hr" d="M-58 -150Q-62 -212 0 -210Q62 -212 58 -150Q44 -182 0 -184Q-44 -182 -58 -150Z"/><path d="M-18 -122Q0 -98 18 -122Z" fill="#7a1f1f"/></g>
+<g id="kT"><use href="#kb"/><path class="hr" d="M-58 -150Q-62 -218 5 -212Q62 -212 58 -150Q50 -180 -10 -186Q-40 -182 -58 -150Z"/><g class="st" stroke="#40C4FF" stroke-width="5"><circle cx="-24" cy="-146" r="19"/><circle cx="24" cy="-146" r="19"/><path d="M-5 -146H5"/></g><path class="st" stroke="#7a3b1f" stroke-width="5" d="M-12 -120Q0 -112 12 -120"/></g>
+<g id="kI"><use href="#kb"/><g class="hr"><circle cx="-50" cy="-190" r="28"/><circle cx="-18" cy="-212" r="30"/><circle cx="20" cy="-214" r="30"/><circle cx="52" cy="-190" r="28"/><circle cx="64" cy="-158" r="22"/><circle cx="-64" cy="-158" r="22"/><circle cx="0" cy="-192" r="40"/></g><ellipse cx="0" cy="-118" rx="7" ry="9" fill="#7a1f1f"/></g>
+<g id="kF"><use href="#kb"/><circle class="hr" cx="66" cy="-176" r="26"/><path class="hr" d="M-58 -150Q-62 -212 0 -210Q62 -212 58 -150Q40 -188 0 -186Q-40 -188 -58 -150Z"/><use href="#ht" fill="#00C853" transform="translate(48 -194) scale(.2)"/><path d="M-22 -124Q0 -98 22 -124Z" fill="#7a1f1f"/></g>
+<g id="kN"><use href="#kb"/><polygon class="hr" points="-58,-150 -64,-206 -36,-190 -26,-232 -2,-196 20,-234 32,-194 60,-208 58,-150 40,-184 0,-188 -40,-184"/><path class="st" stroke="#FFD600" stroke-width="12" d="M-56 -170Q0 -190 56 -170"/><path d="M-26 -124Q0 -90 26 -124Z" fill="#7a1f1f"/><path d="M-10 -108Q0 -98 10 -108Z" fill="#ff6a7a"/></g>
+<g id="pn"><use href="#kb"/><path class="hr" d="M-58 -150Q-60 -208 0 -206Q60 -208 58 -150Q40 -176 0 -178Q-40 -176 -58 -150Z"/><path class="st" stroke="#7a1f1f" stroke-width="5" d="M-14 -122Q0 -112 14 -122"/></g>
+<g id="pw"><use href="#kb"/><path class="hr" d="M-58 -150Q-60 -208 0 -206Q60 -208 58 -150Q40 -176 0 -178Q-40 -176 -58 -150Z"/><path class="st" stroke="#2a1f1a" stroke-width="6" d="M-38 -174L-12 -164M38 -174L12 -164"/><path class="st" stroke="#7a1f1f" stroke-width="5" d="M-18 -120Q-9 -128 0 -120T18 -120"/><path d="M66 -190Q80 -168 66 -160Q52 -168 66 -190Z" fill="#7fd1ff"/></g>
+<g id="ck"><path class="st" stroke="#fff" stroke-width="7" d="M-12 0L-3 10L14 -10"/></g>
+</defs></svg>
+<div id="stage"><canvas id="cv" width="1080" height="1920"></canvas>
+<div class="brand">STIFIN FAMILY</div><div class="ep">EPISODE 12</div>
+
+<section class="scene" id="s1" style="--c:#9FB4FF"><svg class="w" viewBox="0 0 1080 1920" id="g1"></svg>
+<div class="rs words" id="k1" style="top:1230px;font-size:58px;line-height:1.1;padding:0 40px"></div></section>
+
+<section class="scene" id="s2" style="--c:#9FB4FF"><svg class="w" viewBox="0 0 1080 1920" id="g2"></svg>
+<div class="rs words" id="k2" style="top:1180px;font-size:70px;line-height:1.08;padding:0 40px"></div></section>
+
+<section class="scene g" id="s3a" style="--c:#E53935"><div class="tag">BAHAN REFLEKSI, BUKAN PENILAIAN</div><svg class="w" viewBox="0 0 1080 1920" data-k="0"></svg>
+<div class="rs ttl">SENSING</div><div class="rs sub">Menghadapi keadaan dengan memperhatikan fakta dan kondisi konkret.</div></section>
+<section class="scene g" id="s3b" style="--c:#424242;--a:#CFD8DC"><div class="tag">BAHAN REFLEKSI, BUKAN PENILAIAN</div><svg class="w" viewBox="0 0 1080 1920" data-k="1" style="filter:drop-shadow(0 0 12px #40C4FF)"></svg>
+<div class="rs ttl" style="-webkit-text-stroke:3px #CFD8DC;color:#424242;text-shadow:0 0 40px #40C4FF">THINKING</div><div class="rs sub">Cenderung mencari penjelasan, struktur, dan solusi logis.</div></section>
+<section class="scene g" id="s3c" style="--c:#2979FF"><div class="tag">BAHAN REFLEKSI, BUKAN PENILAIAN</div><svg class="w" viewBox="0 0 1080 1920" data-k="2"></svg>
+<div class="rs ttl">INTUITING</div><div class="rs sub">Cenderung mencari perspektif baru dan kemungkinan alternatif.</div></section>
+<section class="scene g" id="s3d" style="--c:#00C853"><div class="tag">BAHAN REFLEKSI, BUKAN PENILAIAN</div><svg class="w" viewBox="0 0 1080 1920" data-k="3"></svg>
+<div class="rs ttl">FEELING</div><div class="rs sub">Memperhatikan hubungan, nilai, dan perasaan yang terlibat.</div></section>
+<section class="scene g" id="s3e" style="--c:#FFD600"><div class="tag">BAHAN REFLEKSI, BUKAN PENILAIAN</div><svg class="w" viewBox="0 0 1080 1920" data-k="4"></svg>
+<div class="rs ttl">INSTING</div><div class="rs sub">Cenderung merespons keadaan secara spontan dan fleksibel.</div></section>
+
+<section class="scene" id="s4" style="--c:#fff"><svg class="w" viewBox="0 0 1080 1920" id="g4"></svg>
+<div class="rs" style="top:1235px;font-size:56px;line-height:1.1;padding:0 50px;--d:.6s">MEMAHAMI DIRI ADALAH LANGKAH AWAL <span style="color:#FFE57A">MENGELOLA RESPONS.</span></div>
+<div class="rs" style="top:1490px;font-size:30px;font-weight:600;color:#cfe0ff;padding:0 70px;--d:4.6s">Ini bahan refleksi diri, bukan diagnosis atau penilaian kondisi emosi.</div>
+<div class="rs" style="top:1580px;font-size:28px;font-weight:600;color:#9fb4ff;padding:0 70px;--d:5.4s">Butuh dukungan? Bicaralah dengan orang tepercaya atau tenaga profesional.</div></section>
+
+<section class="scene" id="s5" style="--c:#fff"><div id="flash"></div><svg class="w" viewBox="0 0 1080 1920" id="g5"></svg>
+<div class="rs" style="top:1020px;font-size:72px;--d:2.4s">KENALI RESPONSMU.</div>
+<div class="rs" style="top:1130px;font-size:58px;color:#FFE57A;--d:3.4s">BELAJAR MENGELOLA DIRI.</div>
+<div class="rs" style="top:1310px;font-size:60px;letter-spacing:.25em;background:linear-gradient(90deg,#E53935,#CFD8DC,#2979FF,#00C853,#FFD600);-webkit-background-clip:text;color:transparent;--d:4.4s">STIFIn Family</div></section>
+<div id="wipe"></div><div id="vig"></div><div id="tl"></div>
+</div>
+<div id="ui"><button id="pl">❚❚ Pause</button><button id="rp">↻ Replay</button><span id="tm">0:00 / 0:40</span></div>
+<script>
+const $=s=>document.querySelector(s);
+const X=[170,360,550,740,930],K=['kS','kT','kI','kF','kN'],M=['mc','mt','mi','mf','mn'],C=['#E53935','#424242','#2979FF','#00C853','#FFD600'],SS=['#FFCDD2','#CFD8DC','#BBD3FF','#C8F7DA','#FFF3B0'],GL=['#E53935','#40C4FF','#2979FF','#00C853','#FFD600'],WCOL=['#E53935','#CFD8DC','#2979FF','#00C853','#FFD600'],L=['S','T','I','F','In'],NM=['SENSING','THINKING','INTUITING','FEELING','INSTING'];
+const wring=(cx,cy,r,a,k,ph)=>{let d='';for(let t=0;t<=360;t+=5){const th=t*Math.PI/180,rr=r+a*Math.sin(k*th+ph);d+=(t?'L':'M')+(cx+rr*Math.cos(th)).toFixed(1)+' '+(cy+rr*Math.sin(th)).toFixed(1)}return d+'Z'};
+const SIL='M478 572C500 552 580 552 602 572C620 600 626 700 610 780L572 780L560 900H520L508 780L470 780C454 700 460 600 478 572Z';
+/* S1 */
+let s='<g class="cam1">';
+s+=`<g class="pp" style="--d:.2s"><rect x="190" y="410" width="700" height="28" rx="14" fill="none" stroke="#9FB4FF" stroke-width="3"/><rect class="dl" x="194" y="414" width="692" height="20" rx="10" fill="#E53935"/><text x="190" y="395" font-size="22" font-weight="800" fill="#CFE0FF" letter-spacing="3">TENGGAT</text></g>`;
+s+=`<g class="pp" style="--d:.4s" transform="translate(190 590)"><circle r="68" fill="#14214a" stroke="#FFCDD2" stroke-width="5"/><path class="st" stroke="#fff" stroke-width="4" opacity=".4" d="M0 -58V-48M58 0H48M0 58V48M-58 0H-48"/><g class="rot" style="animation-duration:1.5s"><path class="st" stroke="#fff" stroke-width="6" d="M0 0V-48"/></g><path class="st" stroke="#FFCDD2" stroke-width="6" d="M0 0L26 12"/></g>`;
+s+=`<g class="pp" style="--d:.6s" transform="translate(880 600)"><g transform="rotate(-8)"><rect x="-60" y="-50" width="120" height="100" rx="10" fill="#14214a" stroke="#9FB4FF" stroke-width="4"/></g><g transform="rotate(5)"><rect x="-60" y="-50" width="120" height="100" rx="10" fill="#14214a" stroke="#CFE0FF" stroke-width="4"/><path class="st" stroke="#9FB4FF" stroke-width="4" d="M-38 -20H38M-38 0H38M-38 20H10"/></g><circle cx="48" cy="-52" r="22" fill="#E53935"/><text x="48" y="-42" text-anchor="middle" font-size="30" font-weight="900" fill="#fff">!</text></g>`;
+for(let k=0;k<5;k++)s+=`<path class="wr fi" style="--sp:${8+k*3}s;--d:${.6+k*.25}s;transform-origin:540px 880px" fill="none" stroke="${WCOL[k]}" stroke-width="${6-k*.5}" d="${wring(540,880,170+k*42,16+k*4,3+k,k)}"/>`;
+s+=`<g class="pp" style="--d:.3s" transform="translate(540 1050) scale(1.5)"><g class="pw mw"><use href="#pw"/></g></g>`;
+[[120,760],[960,780],[190,1010],[890,1020],[320,430],[760,440]].forEach((p,i)=>s+=`<g transform="translate(${p[0]} ${p[1]})"><g class="ping" style="--d:${1+i*.35}s;--dx:${540-p[0]}px;--dy:${880-p[1]}px"><rect x="-26" y="-18" width="52" height="36" rx="12" fill="${i%2?'#9FB4FF':'#fff'}"/><circle cx="-12" r="4" fill="#14214a"/><circle r="4" fill="#14214a"/><circle cx="12" r="4" fill="#14214a"/></g></g>`);
+$('#g1').innerHTML=s+'</g>';
+/* S2 */
+const O=[0,1,2,3,4].map(k=>[540+300*Math.cos((-90+72*k)*Math.PI/180),700+300*Math.sin((-90+72*k)*Math.PI/180)]);
+s=`<g class="pp" style="--d:.2s"><path d="${SIL}" fill="rgba(207,224,255,.1)" stroke="#CFE0FF" stroke-width="5" style="filter:drop-shadow(0 0 18px #9FB4FF)"/><circle cx="540" cy="500" r="46" fill="rgba(207,224,255,.1)" stroke="#CFE0FF" stroke-width="5"/></g>`;
+O.forEach((o,k)=>{const d=`M540 650C${(540+o[0])/2} ${(650+o[1])/2-60} ${(540+o[0])/2} ${(650+o[1])/2+60} ${o[0]} ${o[1]}`;
+ s+=`<path class="st dr" stroke="${k==1?'#CFD8DC':C[k]}" stroke-width="9" pathLength="1000" style="--d:${.8+k*.4}s;filter:drop-shadow(0 0 12px ${GL[k]})" d="${d}"/><path class="st dsh fi" stroke="#fff" stroke-width="3" style="--d:${1.2+k*.4}s" d="${d}"/><g class="pp" style="--d:${1.1+k*.4}s"><circle cx="${o[0]}" cy="${o[1]}" r="52" fill="${C[k]}" stroke="${k==1?'#CFD8DC':'#fff'}" stroke-width="4" style="filter:drop-shadow(0 0 20px ${GL[k]})"/><text x="${o[0]}" y="${o[1]+3}" text-anchor="middle" dominant-baseline="central" font-size="${k==4?40:48}" font-weight="900" fill="${k==4?'#1a1a1a':'#fff'}">${L[k]}</text></g><text class="fi" style="--d:${1.4+k*.4}s" x="${o[0]}" y="${o[1]+(k==0?-72:78)}" text-anchor="middle" font-size="22" font-weight="800" fill="${SS[k]}">${NM[k]}</text>`});
+s+=`<circle class="ring" style="--rc:#fff" cx="540" cy="650" r="30"/>`;
+$('#g2').innerHTML=s;
+/* S3 */
+function wave(i,W=510,H=240){const m=H/2;let d='',s='';
+ if(i===0){for(let k=0;k<12;k++)s+=`<rect class="eq" style="animation-delay:${(k%4)*.12}s" x="${k*42+8}" y="${m-45}" width="26" height="90" rx="6" fill="#E53935"/>`;return s}
+ if(i===1){d=`M-160 ${m}`;for(let x=-160;x<W+160;x+=160)d+=`H${x+20}V${m-45}H${x+60}V${m+45}H${x+100}V${m-45}H${x+140}V${m}H${x+160}`;return `<path class="sl st" style="--p:160px;animation-duration:1.3s" stroke="#CFD8DC" stroke-width="6" d="${d}"/>`}
+ if(i===2){let a=`M-300 ${m}Q-225 ${m-100} -150 ${m}`,b=`M-300 ${m}Q-225 ${m+90} -150 ${m}`,c=`M-300 ${m}Q-225 ${m-50} -150 ${m}`;for(let x=-150;x<W+300;x+=150){a+=`T${x+150} ${m}`;b+=`T${x+150} ${m}`;c+=`T${x+150} ${m}`}return `<path class="sl st" style="--p:300px;animation-duration:3s" stroke="#2979FF" stroke-width="8" d="${a}"/><path class="sl st" style="--p:300px;animation-duration:4s" stroke="#BBD3FF" stroke-width="5" opacity=".7" d="${b}"/><path class="sl st" style="--p:300px;animation-duration:5s" stroke="#fff" stroke-width="3" opacity=".5" d="${c}"/>`}
+ if(i===3){let a=`M-200 ${m}Q-150 ${m-45} -100 ${m}`,b=`M-200 ${m}Q-150 ${m+45} -100 ${m}`;for(let x=-100;x<W+200;x+=100){a+=`T${x+100} ${m}`;b+=`T${x+100} ${m}`}return `<path class="sl st" style="--p:200px;animation-duration:2.2s" stroke="#00C853" stroke-width="7" d="${a}"/><path class="sl st" style="--p:200px;animation-duration:2.8s" stroke="#C8F7DA" stroke-width="5" opacity=".7" d="${b}"/>`}
+ d=`M-100 ${m}`;for(let x=-100;x<W+100;x+=100)d+=`L${x+12} ${m-85}L${x+40} ${m+85}L${x+68} ${m-40}L${x+100} ${m}`;return `<path class="sl st" style="--p:100px;animation-duration:.6s" stroke="#FFD600" stroke-width="6" d="${d}"/>`}
+const PR=[['Apa fakta dan kondisi','nyata saat ini?'],['Apa penjelasan dan','solusi yang logis?'],['Adakah perspektif lain','yang bisa kulihat?'],['Bagaimana dampaknya pada','hubungan dan nilaiku?'],['Apa yang paling tepat','kulakukan sekarang?']];
+document.querySelectorAll('svg[data-k]').forEach(el=>{const i=+el.dataset.k,col=i==1?'#40C4FF':C[i];
+ el.innerHTML=`<path class="st" stroke="${col}" stroke-width="5" d="M60 1010H1020"/><circle class="ring" style="--rc:${GL[i]}" cx="240" cy="870" r="60"/><circle class="ring" style="--rc:${GL[i]};--d:1.2s" cx="240" cy="870" r="60"/><g class="pp" transform="translate(240 1010) scale(1.3)"><g class="${K[i]} ${M[i]}"><use href="#${K[i]}"/></g></g><g class="pp" style="--d:.3s"><rect x="470" y="450" width="530" height="550" rx="36" fill="#14214a" stroke="${SS[i]}" stroke-width="5"/></g><svg x="480" y="505" width="510" height="240" viewBox="0 0 510 240" class="fi" style="--d:.6s">${wave(i)}</svg><g class="fi" style="--d:1.2s"><text x="505" y="800" font-size="24" font-weight="800" letter-spacing="4" fill="${SS[i]}">REFLEKSI</text><circle cx="530" cy="885" r="28" fill="${C[i]}" stroke="${i==1?'#CFD8DC':'#fff'}" stroke-width="3"/><text x="530" y="897" text-anchor="middle" font-size="38" font-weight="900" fill="${i==4?'#1a1a1a':'#fff'}">?</text><text x="580" y="878" font-size="30" font-weight="800" fill="#fff">${PR[i][0]}</text><text x="580" y="918" font-size="30" font-weight="800" fill="#fff">${PR[i][1]}</text></g>`});
+/* S4 morph waves */
+const xs=[];for(let x=80;x<=1000;x+=23)xs.push(x);let css='',w4='';
+const ROW=[470,550,630,710,790];
+ROW.forEach((y,k)=>{const mess='M'+xs.map((x,i)=>x+' '+(y+55*(Math.sin(i*1.7+k*2)+.6*Math.sin(i*.63*(k+1)+k))).toFixed(1)).join('L'),ord='M'+xs.map((x,i)=>x+' '+(y+20*Math.sin(i*.32+k*.5)).toFixed(1)).join('L');
+ css+=`@keyframes wm${k}{0%,30%{d:path("${mess}")}62%,100%{d:path("${ord}")}}.w4_${k}{animation:wm${k} 7s ${k*.12}s ease-in-out both}`;
+ w4+=`<path class="st w4_${k}" stroke="${WCOL[k]}" stroke-width="7" style="filter:drop-shadow(0 0 8px ${GL[k]})" d="${mess}"/>`});
+$('#gen').textContent=css;
+$('#g4').innerHTML=w4+`<g transform="translate(540 1150) scale(1.2)"><g class="pwk"><g class="mw"><use href="#pw"/></g></g><g class="pnk" style="opacity:0"><g class="mc"><use href="#pn"/></g></g></g><g class="pp" style="--d:3.4s" transform="translate(700 960)"><circle r="46" fill="#FFD600" opacity=".25" class="pu"/><path d="M0 -26C-22 -26 -34 -8 -26 10C-22 18 -15 20 -14 30H14C15 20 22 18 26 10C34 -8 22 -26 0 -26Z" fill="none" stroke="#FFF3B0" stroke-width="5" stroke-linejoin="round"/><path class="st" stroke="#FFF3B0" stroke-width="5" d="M-12 40H12"/></g>`;
+/* S5 */
+s=`<circle class="rot" cx="540" cy="680" r="400" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="14 20" opacity=".3" style="transform-origin:540px 680px"/>`;
+s+=`<g class="fi" style="--d:1.6s"><g transform="translate(540 680) scale(1.2) translate(-540 -680)"><path d="${SIL}" fill="url(#sg)" stroke="#fff" stroke-width="4" style="filter:drop-shadow(0 0 28px #fff)"/><path d="M490 590L400 650M590 590L680 650" stroke="url(#sg)" stroke-width="26" stroke-linecap="round" fill="none"/><circle cx="540" cy="500" r="46" fill="url(#sg)" stroke="#fff" stroke-width="4"/></g></g>`;
+const O5=[0,1,2,3,4].map(k=>[540+330*Math.cos((-90+72*k)*Math.PI/180),690+330*Math.sin((-90+72*k)*Math.PI/180)]);
+O5.forEach((o,k)=>s+=`<g transform="translate(${o[0]} ${o[1]})"><g class="pp" style="--d:${.2+k*.15}s"><g class="sink" style="--d:${1.2+k*.05}s;--dx:${540-o[0]}px;--dy:${690-o[1]}px"><circle r="50" fill="${C[k]}" stroke="${k==1?'#CFD8DC':'#fff'}" stroke-width="4" style="filter:drop-shadow(0 0 20px ${GL[k]})"/><text y="3" text-anchor="middle" dominant-baseline="central" font-size="${k==4?36:44}" font-weight="900" fill="${k==4?'#1a1a1a':'#fff'}">${L[k]}</text></g></g></g>`);
+s+=`<circle class="ring" style="--rc:#fff;--d:1.5s" cx="540" cy="690" r="80"/><path class="st dr" stroke="#fff" stroke-width="4" opacity=".6" pathLength="1000" style="--d:2s" d="M300 960H780"/><g class="fi" style="--d:2.2s"><circle cx="300" cy="960" r="8" fill="#fff"/><circle cx="540" cy="960" r="10" fill="#FFD600"/><circle cx="780" cy="960" r="8" fill="#fff"/></g>`;
+$('#g5').innerHTML=s;
+/* engine */
+const SC=[0,5,10,13.4,16.8,20.2,23.6,27,34,40],DUR=40,N=9;
+const WC=['#9FB4FF','#fff','#E53935','#40C4FF','#2979FF','#00C853','#FFD600','#fff','#fff'];
+const PC=['P','P','#E53935','#90A4AE','#2979FF','#00C853','#FFD600','P','P'],PAL=['#E53935','#B0BEC5','#2979FF','#00C853','#FFD600'];
+const scenes=[...document.querySelectorAll('.scene')],stage=$('#stage'),wipe=$('#wipe'),qs=new URLSearchParams(location.search);
+if(qs.has('native')||qs.has('rec'))document.body.classList.add('rec');
+function fit(){if(qs.has('native')){stage.style.transform='none';stage.style.left=stage.style.top='0';return}
+ const ui=!document.body.classList.contains('rec'),h=innerHeight-(ui?56:0),s=Math.min(innerWidth/1080,h/1920);
+ stage.style.transform=`scale(${s})`;stage.style.left=(innerWidth-1080*s)/2+'px';stage.style.top=(h-1920*s)/2+'px'}
+addEventListener('resize',fit);fit();
+const tl=$('#tl');for(let i=0;i<N;i++){const d=document.createElement('div');d.className='seg';d.style.flex=SC[i+1]-SC[i];d.style.setProperty('--c',WC[i]==='#40C4FF'?'#90A4AE':WC[i]);d.innerHTML='<b></b>';tl.appendChild(d)}
+const fills=[...tl.querySelectorAll('b')];
+function kin(id,txt,d0,st){const el=$(id);el.innerHTML='';txt.split(' ').forEach((w,i)=>{const s=document.createElement('span');s.textContent=w;s.style.animationDelay=(d0+i*st)+'s';el.appendChild(s)})}
+function build(){kin('#k1','MENGAPA SETIAP ORANG MERESPONS TEKANAN DENGAN CARA BERBEDA?',1,.26);kin('#k2','KENALI KECENDERUNGAN DIRIMU.',2.6,.4)}
+let T=0,playing=true,cur=-1,last=performance.now();
+function setScene(i){scenes.forEach((s,k)=>{if(k===i){s.classList.remove('out');s.classList.add('on')}else if(k===cur){s.classList.remove('on');s.classList.add('out')}else s.classList.remove('on','out')});
+ if(i>0){stage.style.setProperty('--wc',WC[i]);wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go')}cur=i}
+function setPlay(b){playing=b;document.body.classList.toggle('pz',!b);$('#pl').textContent=b?'❚❚ Pause':'▶ Play'}
+function replay(){scenes.forEach(s=>s.classList.remove('on','out'));wipe.classList.remove('go');build();cur=-1;T=0;void stage.offsetWidth;setPlay(true)}
+$('#pl').onclick=()=>{if(T>=DUR)replay();else setPlay(!playing)};$('#rp').onclick=replay;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='r')replay();if(k===' '){e.preventDefault();$('#pl').click()}if(k==='h'){document.body.classList.toggle('rec');fit()}});
+const cx=$('#cv').getContext('2d');
+const P=Array.from({length:120},(_,i)=>({a:Math.random()*6.28,r:300+Math.random()*450,s:(.1+Math.random()*.4)*(Math.random()<.5?-1:1),z:1+Math.random()*2.2,k:i%5}));
+build();setScene(0);
+function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;
+ if(playing){T=Math.min(DUR,T+dt);if(T>=DUR)setPlay(false)}
+ let i=0;for(let k=0;k<N;k++)if(T>=SC[k])i=k;if(i!==cur)setScene(i);
+ fills.forEach((f,k)=>f.style.width=Math.max(0,Math.min(1,(T-SC[k])/(SC[k+1]-SC[k])))*100+'%');
+ $('#tm').textContent='0:'+String(Math.floor(T)).padStart(2,'0')+' / 0:40';
+ cx.clearRect(0,0,1080,1920);cx.globalCompositeOperation='lighter';
+ P.forEach(p=>{if(playing)p.a+=p.s*dt;const x=540+Math.cos(p.a)*p.r,y=880+Math.sin(p.a)*p.r*.85;
+  cx.fillStyle=PC[i]==='P'?PAL[p.k]:(p.k%2?PC[i]:'#fff');cx.globalAlpha=.16;cx.beginPath();cx.arc(x,y,p.z*4,0,6.28);cx.fill();cx.globalAlpha=.8;cx.beginPath();cx.arc(x,y,p.z,0,6.28);cx.fill()});
+ cx.globalAlpha=1;cx.globalCompositeOperation='source-over';requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>
