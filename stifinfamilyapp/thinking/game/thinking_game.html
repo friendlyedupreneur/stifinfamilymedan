@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thinking Game Arena</title>
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+
+    body{
+      background:linear-gradient(180deg,#050505,#111,#000);
+      color:white;
+      min-height:100vh;
+      overflow-x:hidden;
+      overflow-y:auto;
+    }
+
+    .page{
+      max-width:480px;
+      margin:auto;
+      padding:22px 18px 50px;
+    }
+
+    .badge{
+      display:inline-block;
+      background:rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.16);
+      padding:8px 14px;
+      border-radius:999px;
+      font-size:13px;
+      margin-bottom:18px;
+    }
+
+    .hero{
+      background:
+        radial-gradient(circle at top right,rgba(255,255,255,.18),transparent 35%),
+        linear-gradient(135deg,#1b1b1b,#000);
+      border:1px solid rgba(255,255,255,.15);
+      border-radius:28px;
+      padding:28px 22px;
+      box-shadow:0 18px 45px rgba(0,0,0,.45);
+      position:relative;
+      overflow:hidden;
+    }
+
+    .hero::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:
+        linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px),
+        linear-gradient(180deg,rgba(255,255,255,.05) 1px,transparent 1px);
+      background-size:28px 28px;
+      opacity:.45;
+    }
+
+    .hero h1,.hero p,.hero button{
+      position:relative;
+      z-index:2;
+    }
+
+    .hero h1{
+      font-size:34px;
+      line-height:1.05;
+      margin-bottom:12px;
+    }
+
+    .hero p{
+      font-size:15px;
+      line-height:1.6;
+      color:#d8d8d8;
+    }
+
+    .hero button{
+      margin-top:22px;
+      width:100%;
+      border:none;
+      padding:15px;
+      border-radius:18px;
+      background:white;
+      color:#000;
+      font-size:16px;
+      font-weight:bold;
+    }
+
+    .section{margin-top:28px}
+
+    .section h2{
+      font-size:21px;
+      margin-bottom:10px;
+    }
+
+    .intro{
+      background:rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.13);
+      border-radius:22px;
+      padding:18px;
+      line-height:1.6;
+      color:#dddddd;
+      font-size:14px;
+    }
+
+    .games{
+      display:grid;
+      gap:14px;
+      margin-top:16px;
+    }
+
+    .game-card{
+      background:rgba(255,255,255,.075);
+      border:1px solid rgba(255,255,255,.14);
+      border-radius:22px;
+      padding:16px;
+      display:flex;
+      gap:14px;
+      align-items:center;
+      box-shadow:0 10px 25px rgba(0,0,0,.25);
+    }
+
+    .icon{
+      width:54px;
+      height:54px;
+      border-radius:18px;
+      background:linear-gradient(135deg,#ffffff,#3a3a3a);
+      color:#000;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:25px;
+      flex-shrink:0;
+    }
+
+    .game-info{flex:1}
+
+    .game-info h3{
+      font-size:16px;
+      margin-bottom:5px;
+    }
+
+    .game-info p{
+      font-size:13px;
+      color:#d7d7d7;
+      line-height:1.4;
+    }
+
+    .status{
+      margin-top:8px;
+      display:inline-block;
+      font-size:11px;
+      padding:5px 9px;
+      border-radius:999px;
+      background:rgba(255,255,255,.12);
+      color:#fff;
+    }
+
+    .available{
+      background:#ffffff;
+      color:#000;
+      font-weight:bold;
+    }
+
+    .play-btn{
+      margin-top:10px;
+      border:none;
+      background:#fff;
+      color:#000;
+      padding:10px 14px;
+      border-radius:14px;
+      font-weight:bold;
+    }
+
+    .footer-cta{
+      margin-top:30px;
+      text-align:center;
+      background:linear-gradient(135deg,#202020,#000);
+      border:1px solid rgba(255,255,255,.14);
+      border-radius:24px;
+      padding:24px 18px;
+    }
+
+    .footer-cta h2{
+      font-size:22px;
+      margin-bottom:10px;
+    }
+
+    .footer-cta p{
+      font-size:14px;
+      color:#d8d8d8;
+      margin-bottom:18px;
+      line-height:1.5;
+    }
+
+    .footer-cta button{
+      width:100%;
+      border:none;
+      padding:15px;
+      border-radius:18px;
+      background:white;
+      color:#000;
+      font-weight:bold;
+      font-size:15px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="page">
+
+    <div class="badge">⚫ STIFIn Thinking Game</div>
+
+    <section class="hero">
+      <h1>Thinking<br>Game Arena</h1>
+      <p>
+        Uji logika, strategi, analisa, dan kemampuan menyusun sistem
+        melalui mini game khas Thinking.
+      </p>
+      <button onclick="scrollToGames()">Mulai Tantangan</button>
+    </section>
+
+    <section class="section">
+      <h2>Karakter Arena</h2>
+      <div class="intro">
+        Thinking kuat dalam membaca pola, menyusun strategi, menganalisa masalah,
+        dan mencari solusi paling efisien. Arena ini dirancang untuk mengasah logika,
+        ketepatan berpikir, dan kemampuan mengambil keputusan berbasis sistem.
+      </div>
+    </section>
+
+    <section class="section" id="games">
+      <h2>Pilih Game Thinking</h2>
+
+      <div class="games">
+
+        <div class="game-card">
+          <div class="icon">🧩</div>
+          <div class="game-info">
+            <h3>Logic Pipes</h3>
+            <p>Sambungkan jalur pipa agar energi mengalir ke tujuan.</p>
+            <span class="status available">Available</span><br>
+            <button class="play-btn" onclick="openGame('logic-pipes.html')">Mainkan</button>
+          </div>
+        </div>
+
+        <div class="game-card">
+          <div class="icon">🤖</div>
+          <div class="game-info">
+            <h3>Robot Command</h3>
+            <p>Susun instruksi agar robot mencapai target dengan tepat.</p>
+            <span class="status available">Available</span><br>
+<button class="play-btn" onclick="openGame('robot-command.html')">Mainkan</button>
+          </div>
+        </div>
+
+        <div class="game-card">
+          <div class="icon">🛡️</div>
+          <div class="game-info">
+            <h3>Tower Defense AI</h3>
+            <p>Atur pertahanan dan resource untuk menahan serangan.</p>
+            <span class="status available">Available</span><br>
+<button class="play-btn" onclick="openGame('tower-defense-ai.html')">Mainkan</button>
+          </div>
+        </div>
+
+        <div class="game-card">
+          <div class="icon">🔢</div>
+          <div class="game-info">
+            <h3>Number Hack</h3>
+            <p>Pecahkan kode angka dan pola tersembunyi.</p>
+           <span class="status available">Available</span><br>
+<button class="play-btn" onclick="openGame('number-hack.html')">Mainkan</button>
+          </div>
+        </div>
+
+        <div class="game-card">
+          <div class="icon">♟️</div>
+          <div class="game-info">
+            <h3>Chess Arena Lite</h3>
+            <p>Ambil keputusan taktis dalam mini arena strategi.</p>
+            <span class="status available">Available</span><br>
+<button class="play-btn" onclick="openGame('chess-arena-lite.html')">Mainkan</button>
+          </div>
+        </div>
+
+        <div class="game-card">
+          <div class="icon">⚡</div>
+          <div class="game-info">
+            <h3>Circuit Builder</h3>
+            <p>Rancang jalur listrik paling efisien menuju output.</p>
+            <span class="status available">Available</span><br>
+<button class="play-btn" onclick="openGame('circuit-builder.html')">Mainkan</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="footer-cta">
+      <h2>Siap menguji logikamu?</h2>
+      <p>Mulai dari game pertama dan buktikan ketajaman Thinking-mu.</p>
+      <button onclick="openGame('logic-pipes.html')">Main Game Pertama</button>
+    </section>
+
+  </main>
+
+  <script>
+    function scrollToGames(){
+      document.getElementById("games").scrollIntoView({
+        behavior:"smooth"
+      });
+    }
+
+    function openGame(url){
+      window.location.href = url;
+    }
+  </script>
+</body>
+</html>
