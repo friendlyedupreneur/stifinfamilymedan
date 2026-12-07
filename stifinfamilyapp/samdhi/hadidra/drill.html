@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pengeboran Lepas Pantai - Hadidra</title>
+    <style>
+        :root {
+            --metal-dark: #0f172a; --metal-light: #334155;
+            --neon-orange: #ea580c; --neon-red: #ef4444; 
+            --ti-color: #0ea5e9;
+            --te-color: #f43f5e;
+            --success: #10b981; --grid-line: #1e293b;
+            --black-blood: #4c1d95;
+            --text-terminal: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Courier New', Courier, monospace;
+            background: radial-gradient(circle at center, var(--metal-dark) 0%, #000 100%);
+            color: var(--text-terminal); display: flex; justify-content: center; align-items: center; overflow: hidden;
+            background-image: 
+                repeating-radial-gradient(circle at center, transparent, transparent 40px, rgba(14, 165, 233, 0.05) 41px, transparent 42px),
+                linear-gradient(rgba(14, 165, 233, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 165, 233, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 20px 20px, 20px 20px;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--ti-color); border-radius: 5px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(14, 165, 233, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 5px;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--ti-color);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--ti-color), var(--neon-orange)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--ti-color); color: var(--ti-color);
+            padding: 10px 20px; border-radius: 5px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .back-btn-hud:hover { background: var(--ti-color); color: #000; box-shadow: 0 0 15px var(--ti-color); }
+
+        /* Efek Peringatan Merah (Overload) */
+        .alarm-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(239, 68, 68, 0.15); pointer-events: none; z-index: 99;
+            opacity: 0; transition: opacity 0.2s;
+        }
+        .alarm-overlay.active { animation: alarm-flash 1s infinite; }
+        @keyframes alarm-flash { 0%, 100% { opacity: 0; } 50% { opacity: 0.4; } }
+
+        /* KOTAK TERMINAL & SCENE MANAGER */
+        .hub-container { width: 1050px; height: 650px; background: rgba(15, 23, 42, 0.95); border: 4px solid var(--metal-light); border-radius: 5px; box-shadow: 0 0 50px rgba(234, 88, 12, 0.2), inset 0 0 30px rgba(0,0,0,0.8); display: flex; position: relative; z-index: 10; overflow: hidden; }
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; transition: 0.5s ease; opacity: 1; pointer-events: all; }
+        .scene-hidden { opacity: 0 !important; pointer-events: none !important; z-index: -1; transform: scale(0.95); }
+
+        /* SCENE 1: INTRO */
+        #scene-intro { flex-direction: column; justify-content: center; align-items: center; z-index: 30; background: radial-gradient(circle, #0f172a 0%, #020617 100%); border-bottom: 4px solid var(--neon-orange); }
+        .drill-icon { font-size: 100px; filter: drop-shadow(0 15px 15px rgba(0,0,0,0.9)); animation: drill-shake 0.1s infinite alternate; }
+        @keyframes drill-shake { from { transform: translateX(-2px) translateY(-1px); } to { transform: translateX(2px) translateY(1px); } }
+        .btn-start { background: #000; color: var(--neon-orange); border: 2px solid var(--neon-orange); padding: 15px 40px; font-size: 20px; font-weight: bold; cursor: pointer; margin-top: 30px; box-shadow: 0 0 20px rgba(234, 88, 12, 0.5); transition: 0.3s; font-family: 'Courier New', Courier, monospace; text-transform: uppercase;}
+        .btn-start:hover { background: var(--neon-orange); color: #000; }
+
+        /* SCENE 2: LOBBY HUB */
+        #scene-lobby { flex-direction: column; padding: 40px; box-sizing: border-box; background: #0f172a; border-bottom: 4px solid var(--text-terminal);}
+        .lobby-title { font-size: 28px; color: var(--text-terminal); text-align: center; border-bottom: 2px dashed var(--metal-light); padding-bottom: 10px; margin-top: 0;}
+        .path-container { display: flex; gap: 20px; height: 100%; margin-top: 20px;}
+        .path-card { flex: 1; background: #1e293b; border: 2px solid var(--metal-light); padding: 20px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; text-align: center;}
+        .path-card:hover { transform: translateY(-5px); background: #111827;}
+        .path-card.ti:hover { border-color: var(--ti-color); box-shadow: 0 0 20px rgba(14, 165, 233, 0.2); }
+        .path-card.te:hover { border-color: var(--te-color); box-shadow: 0 0 20px rgba(244, 63, 94, 0.2); }
+
+        /* QUEST BOARD GENERAL */
+        .npc-panel { flex: 1; border-right: 4px solid var(--metal-light); padding: 30px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.5); }
+        .npc-avatar { font-size: 70px; margin-bottom: 20px; border-bottom: 2px solid; padding-bottom: 10px; width: 100px; text-align: center;}
+        .npc-chat { background: #000; padding: 15px; border: 1px dashed; font-size: 14px; line-height: 1.6; text-align: left; }
+        .quest-panel { flex: 2; padding: 30px; overflow-y: auto; background: #0f172a; }
+        .sys-header { font-size: 24px; border-bottom: 2px dashed; padding-bottom: 10px; margin-top: 0; text-transform: uppercase; }
+        
+        .quest-card { background: #1e293b; border: 1px solid var(--metal-light); border-left: 5px solid var(--metal-light); padding: 20px; margin-bottom: 20px; }
+        .quest-card.locked { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
+        .q-title { font-size: 18px; font-weight: bold; margin: 0 0 10px 0; }
+        .btn-action { background: transparent; padding: 10px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 15px; font-family: 'Courier New', Courier, monospace; transition: 0.2s; border: 1px solid;}
+        .btn-action:disabled { background: #334155 !important; color: #94a3b8 !important; border-color: #475569 !important; cursor: not-allowed; }
+
+        /* GENERAL MINIGAME WRAPPER */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 40; backdrop-filter: blur(5px); }
+        .mg-board { background: #000; padding: 30px; border: 2px solid; box-shadow: 0 0 30px rgba(0,0,0,0.5); text-align: center; position: relative;}
+        .mg-title { font-size: 24px; font-weight: bold; margin-bottom: 15px; border-bottom: 1px dashed; padding-bottom: 5px;}
+
+        /* Ti MG1: DRILL STABILITY */
+        .radar-box { width: 250px; height: 250px; border: 2px solid var(--ti-color); border-radius: 50%; margin: 20px auto; position: relative; background: rgba(14, 165, 233, 0.1); overflow: hidden;}
+        .radar-box::after { content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 1px; background: rgba(14, 165, 233, 0.3); }
+        .radar-box::before { content: ''; position: absolute; left: 50%; top: 0; width: 1px; height: 100%; background: rgba(14, 165, 233, 0.3); }
+        .safe-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; border: 2px dashed var(--success); border-radius: 50%; }
+        .drill-dot { position: absolute; top: 125px; left: 125px; transform: translate(-50%, -50%); width: 15px; height: 15px; background: var(--ti-color); border-radius: 50%; box-shadow: 0 0 10px var(--ti-color); transition: 0.05s linear;}
+        .d-pad { display: grid; grid-template-columns: repeat(3, 50px); gap: 5px; justify-content: center; margin-top: 10px;}
+        .d-btn { background: #1e293b; color: #fff; border: 1px solid var(--metal-light); height: 50px; font-size: 20px; cursor: pointer; user-select: none;}
+        .d-btn:active { background: var(--ti-color); }
+        .d-up { grid-column: 2; } .d-left { grid-column: 1; grid-row: 2; } .d-right { grid-column: 3; grid-row: 2; } .d-down { grid-column: 2; grid-row: 2; }
+        .stab-bar-bg { width: 100%; height: 15px; background: #1e293b; border-radius: 5px; margin-top: 15px; overflow: hidden; }
+        .stab-bar-fill { height: 100%; background: var(--success); width: 0%; transition: 0.2s linear; }
+
+        /* Ti MG2: EXTRACTION TIMING */
+        .pressure-gauge { width: 400px; height: 40px; background: #1e293b; border: 2px solid var(--metal-light); margin: 20px auto; position: relative; border-radius: 20px; overflow: hidden;}
+        .sweet-spot { position: absolute; left: 40%; width: 20%; height: 100%; background: rgba(16, 185, 129, 0.4); border-left: 2px solid var(--success); border-right: 2px solid var(--success);}
+        .needle { position: absolute; left: 0%; top: -5px; width: 4px; height: 50px; background: var(--neon-red); box-shadow: 0 0 10px var(--neon-red); transition: left 0.05s linear; z-index: 5;}
+        .tanks-container { display: flex; justify-content: space-around; margin: 20px 0; gap: 20px;}
+        .tank { flex: 1; border: 2px solid var(--metal-light); padding: 10px; background: #000;}
+        .tank-label { font-size: 12px; margin-bottom: 5px; color: #94a3b8; }
+        .t-bar-bg { width: 100%; height: 150px; background: #1e293b; position: relative; display: flex; align-items: flex-end;}
+        .t-bar-fill-energy { width: 100%; background: var(--black-blood); height: 0%; transition: 0.3s; box-shadow: 0 0 20px var(--black-blood);}
+        .t-bar-fill-heat { width: 100%; background: var(--neon-red); height: 0%; transition: 0.3s; box-shadow: 0 0 20px var(--neon-red);}
+
+        /* Te MG1: SYSTEM OVERLOAD (PIPES) */
+        .pipe-grid { display: grid; grid-template-columns: repeat(3, 80px); gap: 5px; margin: 20px auto; background: #0f172a; padding: 10px; border: 2px solid var(--neon-red); width: fit-content; position: relative;}
+        .p-tile { width: 80px; height: 80px; background: #1e293b; display: flex; justify-content: center; align-items: center; cursor: pointer; border: 1px solid #334155; transition: 0.2s;}
+        .p-tile:hover { background: #334155; border-color: var(--te-color); }
+        .pipe-straight { width: 100%; height: 20px; background: var(--te-color); box-shadow: 0 0 10px var(--te-color); transition: transform 0.2s;}
+        .pipe-corner { width: 50%; height: 50%; border-bottom: 20px solid var(--te-color); border-left: 20px solid var(--te-color); transform-origin: center; align-self: flex-start; margin-left: auto; box-shadow: inset 0 -5px 10px var(--te-color); transition: transform 0.2s;}
+        .timer-text { font-size: 30px; font-weight: bold; color: var(--neon-red); margin-bottom: 10px; animation: pulse-core 1s infinite alternate; }
+
+        /* Te MG2: COOLANT MANAGEMENT */
+        .coolant-grid { display: flex; justify-content: center; gap: 30px; margin: 20px 0; }
+        .reactor-col { display: flex; flex-direction: column; align-items: center; width: 100px;}
+        .r-bar-bg { width: 40px; height: 180px; background: #1e293b; border: 2px solid var(--metal-light); position: relative; display: flex; align-items: flex-end; margin-bottom: 15px;}
+        .r-bar-fill { width: 100%; background: var(--neon-orange); height: 0%; transition: 0.1s linear;}
+        .r-btn { background: #000; color: var(--ti-color); border: 2px solid var(--ti-color); padding: 10px; font-weight: bold; cursor: pointer; font-family: monospace; transition: 0.1s;}
+        .r-btn:active { background: var(--ti-color); color: #000;}
+
+        /* LOOT OVERLAY */
+        #loot-overlay { position: absolute; top:0; left:0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; opacity: 0; pointer-events: none; transition: 0.5s; backdrop-filter: blur(8px); }
+        .loot-title { font-size: 32px; font-weight: 900; color: var(--success); margin-bottom: 20px; letter-spacing: 5px; text-shadow: 0 0 20px var(--success); }
+        .loot-box { background: #1e293b; border: 2px solid var(--metal-light); padding: 20px; display: flex; gap: 20px; border-radius: 10px; margin-bottom: 30px;}
+        .loot-item { font-size: 18px; color: #fff; font-weight: bold; display: flex; flex-direction: column; align-items: center; }
+        .loot-item span { font-size: 45px; margin-bottom: 10px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));}
+        .btn-claim { background: var(--success); color: #000; border: none; padding: 15px 40px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; font-family: 'Courier New', monospace; text-transform: uppercase; }
+        .btn-claim:hover { background: #059669; transform: scale(1.05); }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">⚙️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePeta()">[ ← KEMBALI ]</button>
+
+    <div class="alarm-overlay" id="alarm"></div>
+
+    <div class="hub-container">
+        
+        <div id="loot-overlay">
+            <div class="loot-title">DEEP SEA EXTRACTION COMPLETE</div>
+            <div class="loot-box" id="loot-content">
+                </div>
+            <button class="btn-claim" onclick="pulangKePemukiman()">[ KLAIM & KEMBALI KE MAINFRAME ]</button>
+        </div>
+
+        <div id="scene-intro" class="scene">
+            <h1 style="color: var(--neon-orange); font-size: 36px; margin-bottom: 10px; letter-spacing: 3px;">DRL-888: PENGEBORAN LEPAS PANTAI</h1>
+            <div style="font-size: 16px; color: #94a3b8; margin-bottom: 40px;">> KEDALAMAN: 12,000 METER DI BAWAH PERMUKAAN LAUT.</div>
+            <div class="drill-icon">🛢️</div>
+            <button class="btn-start" onclick="keLobby()">[ TURUN KE DASAR LAUT ]</button>
+        </div>
+
+        <div id="scene-lobby" class="scene scene-hidden">
+            <h2 class="lobby-title">RIG TERMINAL: SELECT OVERRIDE</h2>
+            <p style="text-align: center; color: #94a3b8;">Struktur bor goyah dan reaktor kelebihan beban. Pilih metode stabilisasi.</p>
+            
+            <div class="path-container">
+                <div class="path-card ti" onclick="pilihTi()">
+                    <div style="font-size: 60px; margin-bottom: 15px;">🎯</div>
+                    <h3 style="color: var(--ti-color); margin: 0 0 10px 0;">KENDALI PRESISI (Ti)</h3>
+                    <p style="font-size: 12px; color: #94a3b8;">Sistem Vulcan. Fokus pada stabilisasi titik kordinat mata bor dan akurasi ekstraksi tekanan secara mikroskopis.</p>
+                </div>
+                <div class="path-card te" onclick="pilihTe()">
+                    <div style="font-size: 60px; margin-bottom: 15px;">📊</div>
+                    <h3 style="color: var(--te-color); margin: 0 0 10px 0;">MANAJEMEN SISTEM (Te)</h3>
+                    <p style="font-size: 12px; color: #94a3b8;">Sistem Maxwell. Fokus pada perbaikan jalur pipa utama dan pengawasan suhu multi-reaktor secara simultan.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-ti" class="scene scene-hidden" style="border-bottom: 4px solid var(--ti-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="border-color: var(--ti-color);">👷‍♂️</div>
+                <div class="npc-chat" style="color: var(--ti-color); border-color: var(--ti-color);">
+                    > "VULCAN PROTOCOL AKTIF."<br>
+                    > "Arus laut bawah terlalu kuat menggeser titik bor. Kita butuh komando manual yang sangat presisi!"<br>
+                    > "Tahan posisinya, lalu ekstrak Minyak Purba di momen yang paling tepat!"
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--ti-color); border-color: var(--ti-color);">KONTROL MIKRO</h2>
+
+                <div class="quest-card active" style="border-left-color: var(--ti-color);" id="ti-q1">
+                    <div class="q-title" style="color: var(--ti-color);">[ACT.01] DRILL STABILITY</div>
+                    <p style="font-size: 13px; color: #94a3b8; margin-bottom: 10px;">Gunakan D-Pad (atau W/A/S/D) untuk melawan arus laut. Tahan titik bor di dalam Zona Aman Hijau sampai kalibrasi 100%.</p>
+                    <button class="btn-action" style="color: var(--ti-color); border-color: var(--ti-color);" id="btn-ti-q1" onclick="bukaTiMG1()" onmouseover="this.style.background='var(--ti-color)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--ti-color)';">[ ENGAGE GYRO ]</button>
+                </div>
+
+                <div class="quest-card locked" id="ti-q2">
+                    <div class="q-title" style="color: var(--ti-color);">[ACT.02] BLACK BLOOD EXTRACTION</div>
+                    <p style="font-size: 13px; color: #94a3b8; margin-bottom: 10px;">Tekan [PUMP] TEPAT saat jarum berada di Zona Hijau. Meleset akan meningkatkan Panas Reaktor (Heat Danger).</p>
+                    <button class="btn-action" style="color: var(--ti-color); border-color: var(--ti-color);" id="btn-ti-q2" onclick="bukaTiMG2()" onmouseover="this.style.background='var(--ti-color)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--ti-color)';">[ START PUMPING ]</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-ti-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--ti-color);">
+                <div class="mg-title" style="color: var(--ti-color); border-color: var(--ti-color);">GYRO STABILIZER</div>
+                <p style="font-size: 14px; color: #94a3b8;">Lawan arus. Jaga bor tetap di tengah!</p>
+                
+                <div class="radar-box" style="border-color: var(--ti-color);">
+                    <div class="safe-circle"></div>
+                    <div class="drill-dot" id="dot" style="background: var(--ti-color); box-shadow: 0 0 10px var(--ti-color);"></div>
+                </div>
+                
+                <div class="d-pad">
+                    <button class="d-btn d-up" onmousedown="addForce(0, -1)" onmouseup="stopForce()" ontouchstart="addForce(0, -1)" ontouchend="stopForce()">W</button>
+                    <button class="d-btn d-left" onmousedown="addForce(-1, 0)" onmouseup="stopForce()" ontouchstart="addForce(-1, 0)" ontouchend="stopForce()">A</button>
+                    <button class="d-btn d-down" onmousedown="addForce(0, 1)" onmouseup="stopForce()" ontouchstart="addForce(0, 1)" ontouchend="stopForce()">S</button>
+                    <button class="d-btn d-right" onmousedown="addForce(1, 0)" onmouseup="stopForce()" ontouchstart="addForce(1, 0)" ontouchend="stopForce()">D</button>
+                </div>
+
+                <div class="stab-bar-bg"><div class="stab-bar-fill" id="q1-bar"></div></div>
+                <div id="q1-msg" style="color: var(--neon-red); font-weight: bold; margin-top: 10px; height: 20px;"></div>
+            </div>
+        </div>
+
+        <div id="scene-ti-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 550px; border-color: var(--ti-color);">
+                <div class="mg-title" style="color: var(--ti-color); border-color: var(--ti-color);">PRESSURE EXTRACTION</div>
+                <p style="font-size: 14px; color: #94a3b8;">Klik PUMP saat jarum di Zona Hijau. Penuhi tangki energi!</p>
+                
+                <div class="pressure-gauge">
+                    <div class="sweet-spot"></div>
+                    <div class="needle" id="q2-needle"></div>
+                </div>
+                
+                <button class="btn-action" style="width: 100%; margin-top: 10px; border-color: var(--black-blood); color: #fff; background: var(--black-blood);" onclick="pumpEnergy()">[ PUMP EXTRACTOR ]</button>
+
+                <div class="tanks-container">
+                    <div class="tank">
+                        <div class="tank-label">EXTRACTED ENERGY</div>
+                        <div class="t-bar-bg"><div class="t-bar-fill-energy" id="tank-energy"></div></div>
+                    </div>
+                    <div class="tank">
+                        <div class="tank-label" style="color: var(--neon-red);">HEAT DANGER</div>
+                        <div class="t-bar-bg"><div class="t-bar-fill-heat" id="tank-heat"></div></div>
+                    </div>
+                </div>
+                
+                <div id="q2-msg" style="color: var(--neon-red); font-weight: bold; height: 20px;"></div>
+            </div>
+        </div>
+
+        <div id="scene-te" class="scene scene-hidden" style="border-bottom: 4px solid var(--te-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="border-color: var(--te-color);">👩‍🔧</div>
+                <div class="npc-chat" style="color: var(--te-color); border-color: var(--te-color);">
+                    > "MAXWELL PROTOCOL AKTIF."<br>
+                    > "Energi Purba membludak! Sistem pipa macet dan 3 reaktor kita hampir meleleh karena suhu ekstrem."<br>
+                    > "Segera *reroute* pipa utama, lalu pantau dan buang panas dari ketiga reaktor secara bergantian!"
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--te-color); border-color: var(--te-color);">MANAJEMEN MAKRO</h2>
+
+                <div class="quest-card active" style="border-left-color: var(--te-color);" id="te-q1">
+                    <div class="q-title" style="color: var(--te-color);">[ACT.01] SYSTEM OVERLOAD</div>
+                    <p style="font-size: 13px; color: #94a3b8; margin-bottom: 10px;">Aliran energi terlalu besar. Putar sambungan pipa untuk mengalirkan energi dari (IN) ke (OUT) dalam waktu 15 detik!</p>
+                    <button class="btn-action" style="color: var(--te-color); border-color: var(--te-color);" id="btn-te-q1" onclick="bukaTeMG1()" onmouseover="this.style.background='var(--te-color)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--te-color)';">[ REROUTE PIPES ]</button>
+                </div>
+
+                <div class="quest-card locked" id="te-q2">
+                    <div class="q-title" style="color: var(--te-color);">[ACT.02] MULTI-CORE COOLING</div>
+                    <p style="font-size: 13px; color: #94a3b8; margin-bottom: 10px;">Suhu 3 reaktor naik dengan kecepatan berbeda. Klik tombol [FLUSH] untuk mendinginkan tiap reaktor. Bertahanlah selama 15 detik tanpa membiarkan satupun reaktor mencapai 100%!</p>
+                    <button class="btn-action" style="color: var(--te-color); border-color: var(--te-color);" id="btn-te-q2" onclick="bukaTeMG2()" onmouseover="this.style.background='var(--te-color)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--te-color)';">[ MANAGE COOLANT ]</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-te-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--te-color);">
+                <div class="mg-title" style="color: var(--te-color); border-color: var(--te-color);">SYSTEM OVERLOAD</div>
+                <div class="timer-text" id="q3-timer">15.0s</div>
+                <p style="font-size: 14px; color: #94a3b8;">Klik pipa untuk memutar. Hubungkan (IN) ke (OUT) secepatnya!</p>
+                
+                <div class="pipe-grid" id="pipe-grid"></div>
+                
+                <div id="q3-msg" style="color: var(--neon-red); font-weight: bold; margin-top: 15px; height: 20px;"></div>
+            </div>
+        </div>
+
+        <div id="scene-te-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--te-color); width: 600px;">
+                <div class="mg-title" style="color: var(--te-color); border-color: var(--te-color);">THERMAL MONITORING</div>
+                <div class="timer-text" id="q4-timer" style="color: var(--ti-color);">SURVIVE: 15.0s</div>
+                <p style="font-size: 14px; color: #94a3b8;">Jangan biarkan satupun Core menyentuh batas atas (100%).</p>
+                
+                <div class="coolant-grid">
+                    <div class="reactor-col">
+                        <div class="tank-label">CORE ALPHA</div>
+                        <div class="r-bar-bg"><div class="r-bar-fill" id="core-1"></div></div>
+                        <button class="r-btn" onclick="flushCore(1)">[ FLUSH ]</button>
+                    </div>
+                    <div class="reactor-col">
+                        <div class="tank-label">CORE BETA</div>
+                        <div class="r-bar-bg"><div class="r-bar-fill" id="core-2" style="background: var(--neon-red);"></div></div>
+                        <button class="r-btn" onclick="flushCore(2)">[ FLUSH ]</button>
+                    </div>
+                    <div class="reactor-col">
+                        <div class="tank-label">CORE GAMMA</div>
+                        <div class="r-bar-bg"><div class="r-bar-fill" id="core-3"></div></div>
+                        <button class="r-btn" onclick="flushCore(3)">[ FLUSH ]</button>
+                    </div>
+                </div>
+                
+                <div id="q4-msg" style="color: var(--neon-red); font-weight: bold; height: 20px;"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. SCENE ROUTING ---
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => { document.getElementById(showId).classList.remove('scene-hidden'); }, 500);
+        }
+
+        function keLobby() { switchScene('scene-intro', 'scene-lobby'); }
+        function pilihTi() { switchScene('scene-lobby', 'scene-ti'); }
+        function pilihTe() { switchScene('scene-lobby', 'scene-te'); }
+        
+        function kembaliKePeta() { 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+        
+        function pulangKePemukiman() { 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+        
+        // --- 2. SISTEM LOOTING GLOBAL ---
+        function selesaiPengeboran(jalur) {
+            let savedData = localStorage.getItem('hadidraSaveData');
+            let stats = savedData ? JSON.parse(savedData) : {};
+            stats.pengeboran = true;
+            localStorage.setItem('hadidraSaveData', JSON.stringify(stats));
+
+            berikanLoot(jalur);
+        }
+
+        function berikanLoot(jalur) {
+            const lootBox = document.getElementById('loot-content');
+            lootBox.innerHTML = ""; 
+            
+            if (jalur === 'Ti') {
+                globalInventory.reactorCore = (globalInventory.reactorCore || 0) + 15;
+                globalInventory.titaniumPlate = (globalInventory.titaniumPlate || 0) + 10;
+                lootBox.innerHTML = `
+                    <div class="loot-item"><span style="color:var(--neon-orange); text-shadow: 0 0 10px var(--neon-orange);">🔋</span> +15 Inti Reaktor</div>
+                    <div class="loot-item"><span style="color:var(--metal-light); text-shadow: 0 0 10px var(--metal-light);">⚙️</span> +10 Plat Titanium</div>
+                `;
+            } else if (jalur === 'Te') {
+                globalInventory.coolantFluid = (globalInventory.coolantFluid || 0) + 15;
+                globalInventory.nanobotCapsule = (globalInventory.nanobotCapsule || 0) + 10;
+                lootBox.innerHTML = `
+                    <div class="loot-item"><span style="color:var(--ti-color); text-shadow: 0 0 10px var(--ti-color);">🛢️</span> +15 Cairan Pendingin</div>
+                    <div class="loot-item"><span style="color:var(--success); text-shadow: 0 0 10px var(--success);">💊</span> +10 Kapsul Nanobot</div>
+                `;
+            }
+
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+            
+            const overlay = document.getElementById('loot-overlay');
+            overlay.style.opacity = '1';
+            overlay.style.pointerEvents = 'all';
+        }
+
+        // ==========================================
+        // JALUR Ti (VULCAN)
+        // ==========================================
+
+        // --- Ti Q1: DRILL STABILITY ---
+        let dX = 125, dY = 125, vX = 0, vY = 0, pX = 0, pY = 0, stabProgress = 0;
+        let q1_interval, isTiQ1Active = false;
+
+        function addForce(x, y) { pX = x * 8; pY = y * 8; }
+        function stopForce() { pX = 0; pY = 0; }
+
+        window.addEventListener('keydown', (e) => {
+            if(!isTiQ1Active) return;
+            if(e.key === 'w' || e.key === 'ArrowUp') addForce(0, -1);
+            if(e.key === 'a' || e.key === 'ArrowLeft') addForce(-1, 0);
+            if(e.key === 's' || e.key === 'ArrowDown') addForce(0, 1);
+            if(e.key === 'd' || e.key === 'ArrowRight') addForce(1, 0);
+        });
+        window.addEventListener('keyup', () => stopForce());
+
+        function bukaTiMG1() {
+            switchScene('scene-ti', 'scene-ti-mg1');
+            isTiQ1Active = true; dX = 125; dY = 125; stabProgress = 0;
+
+            q1_interval = setInterval(() => {
+                if(!isTiQ1Active) return;
+
+                if(Math.random() < 0.1) vX = (Math.random() - 0.5) * 15;
+                if(Math.random() < 0.1) vY = (Math.random() - 0.5) * 15;
+
+                dX += vX + pX; dY += vY + pY;
+                if(dX < 10) dX = 10; if(dX > 240) dX = 240;
+                if(dY < 10) dY = 10; if(dY > 240) dY = 240;
+
+                let dot = document.getElementById('dot');
+                dot.style.left = dX + 'px'; dot.style.top = dY + 'px';
+
+                let dist = Math.sqrt(Math.pow(dX - 125, 2) + Math.pow(dY - 125, 2));
+                
+                if(dist <= 40) {
+                    stabProgress += 0.5;
+                    dot.style.background = 'var(--success)'; dot.style.boxShadow = '0 0 10px var(--success)';
+                } else {
+                    stabProgress -= 1;
+                    dot.style.background = 'var(--neon-red)'; dot.style.boxShadow = '0 0 10px var(--neon-red)';
+                }
+
+                if(stabProgress < 0) stabProgress = 0;
+                if(stabProgress >= 100) winTiQ1();
+
+                document.getElementById('q1-bar').style.width = stabProgress + '%';
+            }, 50);
+        }
+
+        function winTiQ1() {
+            isTiQ1Active = false; clearInterval(q1_interval);
+            document.getElementById('q1-msg').style.color = "var(--success)";
+            document.getElementById('q1-msg').innerText = "> STATUS: MATA BOR STABIL.";
+            setTimeout(() => {
+                switchScene('scene-ti-mg1', 'scene-ti');
+                document.getElementById('btn-ti-q1').innerText = "[ COMPLETED ]"; document.getElementById('btn-ti-q1').disabled = true;
+                document.getElementById('ti-q1').classList.remove('active');
+                document.getElementById('ti-q2').classList.remove('locked'); document.getElementById('ti-q2').classList.add('active');
+            }, 2000);
+        }
+
+        // --- Ti Q2: EXTRACTION TIMING ---
+        let nPos = 0, nDir = 1, nSpeed = 4, eTank = 0, hTank = 0;
+        let q2_interval, isTiQ2Active = false;
+
+        function bukaTiMG2() {
+            switchScene('scene-ti', 'scene-ti-mg2');
+            isTiQ2Active = true; eTank = 0; hTank = 0;
+            document.getElementById('tank-energy').style.height = '0%';
+            document.getElementById('tank-heat').style.height = '0%';
+
+            q2_interval = setInterval(() => {
+                if(!isTiQ2Active) return;
+                nPos += nSpeed * nDir;
+                if(nPos >= 100) { nPos = 100; nDir = -1; }
+                if(nPos <= 0) { nPos = 0; nDir = 1; }
+                document.getElementById('q2-needle').style.left = nPos + '%';
+            }, 20);
+        }
+
+        function pumpEnergy() {
+            if(!isTiQ2Active) return;
+
+            if(nPos >= 40 && nPos <= 60) {
+                eTank += 20; 
+                document.getElementById('tank-energy').style.height = eTank + '%';
+                document.getElementById('q2-msg').style.color = "var(--success)";
+                document.getElementById('q2-msg').innerText = "> EXTRACTION: SUCCESS.";
+            } else {
+                hTank += 25; 
+                document.getElementById('tank-heat').style.height = hTank + '%';
+                document.getElementById('q2-msg').style.color = "var(--neon-red)";
+                document.getElementById('q2-msg').innerText = "> ERR: MISS. HEAT INCREASED!";
+                
+                document.getElementById('alarm').classList.add('active');
+                setTimeout(() => document.getElementById('alarm').classList.remove('active'), 500);
+            }
+
+            if(eTank >= 100) {
+                isTiQ2Active = false; clearInterval(q2_interval);
+                document.getElementById('q2-msg').style.color = "var(--success)";
+                document.getElementById('q2-msg').innerText = "> TANGKI PENUH. JALUR Ti SELESAI.";
+                setTimeout(() => { selesaiPengeboran('Ti'); }, 1500);
+            } else if (hTank >= 100) {
+                isTiQ2Active = false; clearInterval(q2_interval);
+                document.getElementById('q2-msg').style.color = "var(--neon-red)";
+                document.getElementById('q2-msg').innerText = "> FATAL: OVERHEAT. RESETTING...";
+                setTimeout(() => { eTank = 0; hTank = 0; document.getElementById('tank-energy').style.height='0%'; document.getElementById('tank-heat').style.height='0%'; isTiQ2Active = true; }, 2000);
+            }
+        }
+
+        // ==========================================
+        // JALUR Te (MAXWELL)
+        // ==========================================
+
+        // --- Te Q1: ROUTING PUZZLE (PIPES) ---
+        const pipeSetup = [
+            { id: 0, type: 'corner', startRot: 90, winRot: 0 }, 
+            { id: 1, type: 'straight', startRot: 90, winRot: 0 }, 
+            { id: 2, type: 'corner', startRot: 0, winRot: 90 }, 
+            { id: 5, type: 'straight', startRot: 0, winRot: 90 }, 
+            { id: 8, type: 'corner', startRot: 0, winRot: 270 } 
+        ];
+        let pipes = [], timeQ3 = 15.0, q3Timer, isTeQ1Active = false;
+
+        function bukaTeMG1() {
+            switchScene('scene-te', 'scene-te-mg1');
+            mulaiTeQ1();
+        }
+
+        function mulaiTeQ1() {
+            isTeQ1Active = true; timeQ3 = 15.0;
+            document.getElementById('alarm').classList.add('active');
+            const grid = document.getElementById('pipe-grid'); grid.innerHTML = "";
+            pipes = JSON.parse(JSON.stringify(pipeSetup));
+
+            for(let i=0; i<9; i++) {
+                let cell = document.createElement('div'); cell.className = 'p-tile';
+                let p = pipes.find(x => x.id === i);
+                if(p) {
+                    let pipeUI = document.createElement('div');
+                    pipeUI.className = `pipe-${p.type}`;
+                    pipeUI.style.transform = `rotate(${p.startRot}deg)`;
+                    cell.appendChild(pipeUI);
+                    
+                    cell.onclick = () => {
+                        if(!isTeQ1Active) return;
+                        p.startRot = (p.startRot + 90) % 360;
+                        pipeUI.style.transform = `rotate(${p.startRot}deg)`;
+                        cekPipa();
+                    };
+                }
+                if(i===0) cell.innerHTML += `<span style="position:absolute; left:-40px; color:var(--neon-red); font-weight:bold;">IN➔</span>`;
+                if(i===8) cell.innerHTML += `<span style="position:absolute; right:-50px; color:var(--success); font-weight:bold;">➔OUT</span>`;
+                grid.appendChild(cell);
+            }
+
+            q3Timer = setInterval(() => {
+                if(!isTeQ1Active) return;
+                timeQ3 -= 0.1;
+                document.getElementById('q3-timer').innerText = timeQ3.toFixed(1) + 's';
+                
+                if(timeQ3 <= 0) {
+                    isTeQ1Active = false; clearInterval(q3Timer);
+                    document.getElementById('q3-timer').innerText = "0.0s";
+                    document.getElementById('q3-msg').innerText = "> WAKTU HABIS! REAKTOR MELEDAK! RETRY...";
+                    setTimeout(() => { document.getElementById('q3-msg').innerText = ""; mulaiTeQ1(); }, 2000);
+                }
+            }, 100);
+        }
+
+        function cekPipa() {
+            let win = true;
+            pipes.forEach(p => {
+                if(p.type === 'straight') {
+                    if (p.winRot === 0 && (p.startRot !== 0 && p.startRot !== 180)) win = false;
+                    if (p.winRot === 90 && (p.startRot !== 90 && p.startRot !== 270)) win = false;
+                } else {
+                    if (p.startRot !== p.winRot) win = false;
+                }
+            });
+
+            if(win) {
+                isTeQ1Active = false; clearInterval(q3Timer);
+                document.getElementById('alarm').classList.remove('active');
+                document.getElementById('q3-msg').style.color = "var(--success)";
+                document.getElementById('q3-msg').innerText = "> JALUR TERHUBUNG. OVERLOAD DIBUANG.";
+                
+                setTimeout(() => {
+                    switchScene('scene-te-mg1', 'scene-te');
+                    document.getElementById('btn-te-q1').innerText = "[ COMPLETED ]"; document.getElementById('btn-te-q1').disabled = true;
+                    document.getElementById('te-q1').classList.remove('active');
+                    document.getElementById('te-q2').classList.remove('locked'); document.getElementById('te-q2').classList.add('active');
+                }, 2000);
+            }
+        }
+
+        // --- Te Q2: COOLANT MANAGEMENT ---
+        let timeQ4 = 15.0, c1 = 0, c2 = 0, c3 = 0;
+        let q4Timer, isTeQ2Active = false;
+
+        function bukaTeMG2() {
+            switchScene('scene-te', 'scene-te-mg2');
+            mulaiTeQ2();
+        }
+
+        function mulaiTeQ2() {
+            isTeQ2Active = true; timeQ4 = 15.0;
+            c1 = 0; c2 = 0; c3 = 0;
+            updateCores();
+
+            q4Timer = setInterval(() => {
+                if(!isTeQ2Active) return;
+                timeQ4 -= 0.1;
+                document.getElementById('q4-timer').innerText = `SURVIVE: ${timeQ4.toFixed(1)}s`;
+
+                c1 += 1.5; 
+                c2 += 2.5;
+                c3 += 1.0; 
+                
+                updateCores();
+
+                if (c1 >= 100 || c2 >= 100 || c3 >= 100) {
+                    isTeQ2Active = false; clearInterval(q4Timer);
+                    document.getElementById('q4-msg').innerText = "> FATAL: CORE MELTDOWN! RETRY...";
+                    document.getElementById('alarm').classList.add('active');
+                    setTimeout(() => { document.getElementById('q4-msg').innerText = ""; document.getElementById('alarm').classList.remove('active'); mulaiTeQ2(); }, 2000);
+                } else if (timeQ4 <= 0) {
+                    isTeQ2Active = false; clearInterval(q4Timer);
+                    document.getElementById('q4-timer').innerText = "SURVIVE: 0.0s";
+                    document.getElementById('q4-msg').style.color = "var(--success)";
+                    document.getElementById('q4-msg').innerText = "> SUHU STABIL. JALUR Te SELESAI.";
+                    setTimeout(() => { selesaiPengeboran('Te'); }, 1500);
+                }
+
+            }, 100);
+        }
+
+        function flushCore(num) {
+            if(!isTeQ2Active) return;
+            if(num === 1) c1 = 0;
+            if(num === 2) c2 = 0;
+            if(num === 3) c3 = 0;
+            updateCores();
+        }
+
+        function updateCores() {
+            document.getElementById('core-1').style.height = `${c1}%`;
+            document.getElementById('core-2').style.height = `${c2}%`;
+            document.getElementById('core-3').style.height = `${c3}%`;
+        }
+    </script>
+</body>
+</html>

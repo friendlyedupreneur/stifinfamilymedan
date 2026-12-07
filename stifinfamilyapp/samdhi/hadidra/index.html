@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hadidra - The Mechanical Island</title>
+    <style>
+        :root {
+            --metal-bg: radial-gradient(circle at center, #2c3e50 0%, #000000 100%);
+            --iron-base: #4a5568; --iron-light: #a0aec0; --iron-dark: #1a202c;
+            --neon-orange: #ff6b2b; --neon-red: #e53e3e;
+            --panel-bg: rgba(10, 10, 10, 0.95);
+            --text-main: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--metal-bg);
+            font-family: 'Courier New', Courier, monospace; 
+            overflow: hidden; color: var(--text-main);
+            touch-action: none;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(10, 10, 10, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--neon-orange); border-radius: 5px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(255, 107, 43, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 5px;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--neon-orange);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--neon-orange), var(--neon-red)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(10, 10, 10, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--neon-orange); color: var(--neon-orange);
+            padding: 10px 20px; border-radius: 5px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .back-btn-hud:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+
+        /* --- AUTO LANDSCAPE HACK --- */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* Lautan Minyak/Polusi di bawah Hadidra */
+        .ocean-layer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: repeating-linear-gradient(
+                0deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2) 10px,
+                rgba(44, 62, 80, 0.2) 10px, rgba(44, 62, 80, 0.2) 20px
+            );
+            z-index: 1; opacity: 0.5;
+        }
+
+        /* 3D Wrapper */
+        .map-wrapper {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1800px; z-index: 2;
+        }
+
+        svg {
+            width: 100%; max-width: 1200px; height: 800px;
+            transform: rotateX(55deg) rotateZ(-35deg) scale(1.1);
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            filter: drop-shadow(-30px 50px 20px rgba(0, 0, 0, 0.9));
+        }
+
+        svg:hover { transform: rotateX(50deg) rotateZ(-30deg) scale(1.15); }
+
+        /* Styling Elemen Besi */
+        .plate-base { fill: var(--iron-dark); stroke: #000; stroke-width: 10; }
+        .plate-surface { fill: var(--iron-base); stroke: var(--iron-light); stroke-width: 3; }
+        .pipe { fill: none; stroke: var(--iron-light); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+        .pipe-glow { fill: none; stroke: var(--neon-orange); stroke-width: 4; stroke-dasharray: 20 10; animation: flow 2s linear infinite; }
+        
+        .building-side { fill: #2d3748; stroke: #1a202c; stroke-width: 2; }
+        .building-top { fill: #718096; stroke: #4a5568; stroke-width: 2; }
+        
+        .furnace-glow { 
+            fill: var(--neon-orange); 
+            animation: pulse-fire 1.5s infinite alternate; 
+            filter: drop-shadow(0 0 15px var(--neon-red));
+        }
+
+        @keyframes pulse-fire {
+            0% { fill: var(--neon-orange); filter: drop-shadow(0 0 10px var(--neon-red)); }
+            100% { fill: #fbd38d; filter: drop-shadow(0 0 30px var(--neon-orange)) brightness(1.5); }
+        }
+        @keyframes flow { to { stroke-dashoffset: -30; } }
+
+        .gear { transform-origin: center; animation: spin-gear 6s linear infinite; }
+        .gear-reverse { transform-origin: center; animation: spin-gear-rev 4s linear infinite; }
+        @keyframes spin-gear { 100% { transform: rotate(360deg); } }
+        @keyframes spin-gear-rev { 100% { transform: rotate(-360deg); } }
+
+        .region { cursor: pointer; transition: all 0.3s; }
+        .region:hover { transform: translateY(-20px); filter: brightness(1.4); }
+        .region:hover .hover-outline {
+            stroke: var(--neon-orange); stroke-width: 6;
+            stroke-dasharray: 15; animation: dash 0.5s linear infinite;
+        }
+        @keyframes dash { to { stroke-dashoffset: 30; } }
+
+        /* ANIMASI INVASI MONSTER */
+        .region.under-attack .hover-outline {
+            stroke: var(--neon-red) !important; stroke-width: 8 !important;
+            fill: rgba(229, 62, 62, 0.3) !important;
+            stroke-dasharray: 20; animation: alarm-flash 0.5s infinite alternate, dash-fast 0.5s linear infinite !important;
+        }
+        @keyframes alarm-flash {
+            0% { filter: drop-shadow(0 0 10px var(--neon-red)); }
+            100% { filter: drop-shadow(0 0 40px var(--neon-red)); }
+        }
+        @keyframes dash-fast { to { stroke-dashoffset: -40; } }
+
+        .attack-icon {
+            fill: #fff; font-family: sans-serif; font-weight: 900; font-size: 40px;
+            text-shadow: 0 5px 10px #000; animation: bounce-warn 0.4s infinite alternate;
+        }
+        @keyframes bounce-warn { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+
+        /* PANEL INFO (TERMINAL STYLE) */
+        .info-panel {
+            position: absolute; right: -420px; top: 50%; transform: translateY(-50%);
+            width: 360px; background: var(--panel-bg);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--iron-light);
+            border-left: 5px solid var(--neon-orange);
+            border-radius: 3px;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.9), inset 0 0 20px rgba(255, 107, 43, 0.1);
+            padding: 35px; z-index: 10;
+            transition: right 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .info-panel.active { right: 0; }
+
+        .info-panel h1 {
+            color: var(--neon-orange); font-size: 24px; font-weight: bold; letter-spacing: 2px;
+            margin-top: 0; border-bottom: 1px dashed var(--iron-light); padding-bottom: 15px; text-transform: uppercase;
+        }
+        .info-panel.danger-mode { border-left-color: var(--neon-red); box-shadow: -10px 0 30px rgba(0,0,0,0.9), inset 0 0 20px rgba(229, 62, 62, 0.2); }
+        .info-panel.danger-mode h1 { color: var(--neon-red); }
+
+        .subtitle { font-size: 12px; color: var(--iron-light); margin-bottom: 20px; display: block; letter-spacing: 2px; text-transform: uppercase;}
+        .daily-life { background: rgba(0, 0, 0, 0.8); border-radius: 3px; padding: 20px; margin-top: 25px; border: 1px solid var(--iron-dark); }
+        
+        .iron-btn {
+            margin-top: 30px; background: rgba(255, 107, 43, 0.1); 
+            border: 1px solid var(--neon-orange); color: var(--neon-orange); padding: 12px; 
+            border-radius: 3px; cursor: pointer; width: 100%; transition: 0.3s;
+            font-size: 14px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .iron-btn:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 20px var(--neon-orange); }
+        
+        .iron-btn.btn-attack {
+            border-color: var(--neon-red); color: var(--neon-red); background: rgba(229, 62, 62, 0.1);
+            animation: pulse-border 1s infinite alternate;
+        }
+        .iron-btn.btn-attack:hover { background: var(--neon-red); color: #fff; box-shadow: 0 0 30px var(--neon-red); }
+        @keyframes pulse-border { 100% { box-shadow: inset 0 0 15px var(--neon-red); } }
+
+        /* NOTIFIKASI TOAST */
+        .quest-toast {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9); color: var(--neon-orange); padding: 15px 30px;
+            border-radius: 3px; border: 1px solid var(--neon-orange); font-weight: bold;
+            z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(255, 107, 43, 0.4); letter-spacing: 1px; text-transform: uppercase;
+            text-align: center;
+        }
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.success { color: #34d399; border-color: #34d399; box-shadow: 0 0 20px rgba(52, 211, 153, 0.4); }
+        .quest-toast.error { color: var(--neon-red); border-color: var(--neon-red); box-shadow: 0 0 20px rgba(229, 62, 62, 0.4); }
+
+        /* NPC OVERLAY (The Gatekeeper) */
+        #npc-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); z-index: 9998; 
+            display: flex; justify-content: center; align-items: flex-end;
+            padding-bottom: 40px; backdrop-filter: blur(5px); transition: opacity 0.5s ease;
+        }
+        .dialog-box {
+            width: 80%; max-width: 800px;
+            background: linear-gradient(135deg, rgba(20, 20, 20, 0.95), rgba(10, 10, 10, 0.95));
+            border: 1px solid var(--iron-light); border-top: 4px solid var(--neon-orange);
+            border-radius: 3px; padding: 25px 25px 25px 160px;
+            position: relative; box-shadow: 0 0 50px rgba(255, 107, 43, 0.2); min-height: 120px;
+            cursor: pointer;
+        }
+        .npc-avatar {
+            position: absolute; left: -20px; bottom: 0; width: 150px; height: 180px;
+            background: #111; border-radius: 3px 3px 0 0; border: 1px solid var(--iron-light); border-bottom: none;
+            display: flex; justify-content: center; align-items: center; font-size: 60px;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.5); animation: float-avatar 4s ease-in-out infinite alternate;
+        }
+        @keyframes float-avatar { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+        
+        .npc-name {
+            position: absolute; top: -20px; left: 160px; background: #000; color: var(--neon-orange);
+            padding: 5px 20px; font-weight: bold; font-size: 16px; letter-spacing: 2px;
+            text-transform: uppercase; border: 1px solid var(--neon-orange); border-radius: 3px; 
+            box-shadow: 0 0 10px rgba(255, 107, 43, 0.3);
+        }
+        .dialog-text { color: #a0aec0; font-size: 14px; line-height: 1.6; margin-bottom: 20px; min-height: 60px; }
+        
+        .cursor-blink { display: inline-block; width: 10px; height: 15px; background: var(--neon-orange); animation: blink 1s step-end infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .dialog-choices { display: none; gap: 15px; justify-content: flex-end; }
+        .choice-btn {
+            background: transparent; border: 1px solid var(--iron-light); color: var(--iron-light); padding: 10px 20px;
+            font-size: 12px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+            transition: all 0.3s; border-radius: 3px; font-weight: bold; font-family: 'Courier New', Courier, monospace;
+        }
+        .choice-btn:hover { background: var(--iron-light); color: #000; }
+        .choice-btn.primary { border-color: var(--neon-orange); color: var(--neon-orange); }
+        .choice-btn.primary:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange);}
+        .choice-btn.danger { border-color: var(--neon-red); color: var(--neon-red); }
+        .choice-btn.danger:hover { background: var(--neon-red); color: #fff; box-shadow: 0 0 15px var(--neon-red);}
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">⚙️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="leaveIsland()">[ ← KEMBALI ]</button>
+
+    <div id="game-wrapper">
+        <div class="ocean-layer"></div>
+        <div id="quest-toast" class="quest-toast">Sistem Memuat...</div>
+
+        <div class="map-wrapper">
+            <svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">
+                <polygon class="plate-base" points="200,400 400,150 700,150 900,400 700,650 400,650" transform="translate(0, 30)" />
+                <polygon class="plate-surface" points="200,400 400,150 700,150 900,400 700,650 400,650" />
+
+                <path class="pipe" d="M 450 400 L 300 400 L 250 450" />
+                <path class="pipe-glow" d="M 450 400 L 300 400 L 250 450" />
+                <path class="pipe" d="M 550 350 L 750 250 L 800 300" />
+                <path class="pipe-glow" d="M 550 350 L 750 250 L 800 300" />
+
+                <g class="region" id="region-forge" onclick="showRegion('forge')">
+                    <circle cx="500" cy="400" r="120" fill="transparent" class="hover-outline" />
+                    <polygon class="building-side" points="430,420 500,470 570,420 570,350 500,300 430,350" />
+                    <polygon class="building-top" points="430,350 500,300 570,350 500,400" />
+                    <ellipse cx="500" cy="360" rx="40" ry="20" class="furnace-glow" />
+                    <rect class="building-side" x="440" y="250" width="20" height="80" />
+                    <rect class="building-side" x="540" y="260" width="15" height="70" />
+                    <text x="500" y="360" class="attack-icon" text-anchor="middle" style="display: none;">!</text>
+                </g>
+
+                <g class="region" id="region-gear" onclick="showRegion('gear')">
+                    <circle cx="350" cy="250" r="100" fill="transparent" class="hover-outline" />
+                    <circle cx="350" cy="250" r="80" class="plate-surface" />
+                    <g style="transform-origin: 350px 250px;" class="gear">
+                        <circle cx="350" cy="250" r="50" fill="none" stroke="#718096" stroke-width="15" stroke-dasharray="20 15" />
+                        <circle cx="350" cy="250" r="30" class="building-top" />
+                    </g>
+                    <g style="transform-origin: 430px 200px;" class="gear-reverse">
+                        <circle cx="430" cy="200" r="30" fill="none" stroke="#4a5568" stroke-width="10" stroke-dasharray="15 10" />
+                    </g>
+                    <text x="350" y="260" class="attack-icon" text-anchor="middle" style="display: none;">!</text>
+                </g>
+
+                <g class="region" id="region-armory" onclick="showRegion('armory')">
+                    <polygon points="650,450 700,350 850,400 800,550" fill="transparent" class="hover-outline" />
+                    <polygon class="building-side" points="700,450 750,480 800,450 800,400 750,370 700,400" />
+                    <polygon class="building-top" points="700,400 750,370 800,400 750,430" />
+                    <polygon class="building-side" points="760,490 800,510 830,480 830,450 800,430 760,450" />
+                    <polygon class="building-top" points="760,450 800,430 830,450 790,470" />
+                    <path d="M 720 450 L 650 490" stroke="#1a202c" stroke-width="10" />
+                    <path d="M 720 450 L 650 490" stroke="#a0aec0" stroke-width="4" stroke-dasharray="5 5" class="pipe-glow" />
+                    <text x="750" y="440" class="attack-icon" text-anchor="middle" style="display: none;">!</text>
+                </g>
+
+                <g class="region" id="region-station" onclick="showRegion('station')">
+                    <rect x="250" y="480" width="200" height="120" fill="transparent" class="hover-outline" transform="skewX(-20)" />
+                    <path d="M 250 550 L 450 550" stroke="#1a202c" stroke-width="15" />
+                    <path d="M 250 550 L 450 550" stroke="#a0aec0" stroke-width="5" stroke-dasharray="10 15" />
+                    <rect class="building-side" x="300" y="500" width="100" height="40" />
+                    <polygon class="building-top" points="290,500 310,480 410,480 410,500" />
+                    <rect x="320" y="535" width="60" height="20" fill="#c53030" rx="5" />
+                    <circle cx="330" cy="555" r="5" fill="#fff" />
+                    <circle cx="350" cy="555" r="5" fill="#fff" />
+                    <circle cx="370" cy="555" r="5" fill="#fff" />
+                    <text x="350" y="520" class="attack-icon" text-anchor="middle" style="display: none;">!</text>
+                </g>
+
+                <g class="region" id="region-drill" onclick="showRegion('drill')">
+                    <polygon points="650,100 800,100 850,250 700,250" fill="transparent" class="hover-outline" />
+                    <path d="M 680 180 L 750 120" stroke="#4a5568" stroke-width="20" />
+                    <polygon class="plate-surface" points="750,150 820,100 880,150 800,200" />
+                    <polygon class="building-side" points="800,150 820,50 840,150" />
+                    <line x1="820" y1="50" x2="820" y2="200" stroke="#1a202c" stroke-width="4" />
+                    <line x1="820" y1="200" x2="820" y2="300" stroke="var(--neon-orange)" stroke-width="4" class="furnace-glow" />
+                    <text x="790" y="160" class="attack-icon" text-anchor="middle" style="display: none;">!</text>
+                </g>
+            </svg>
+        </div>
+
+        <div class="info-panel" id="sidePanel">
+            <h1 id="r-title">NAMA WILAYAH</h1>
+            <span class="subtitle" id="r-subtitle">SYS.DATA_RETRIEVAL</span>
+            
+            <p id="r-desc" style="line-height: 1.7; font-size: 13px; color: #a0aec0;">
+                > Memuat data sektor...
+            </p>
+            
+            <div class="daily-life">
+                <strong style="color: var(--neon-orange); font-size: 14px; display: flex; align-items: center; letter-spacing: 1px; text-transform: uppercase;">
+                    <span style="font-size: 18px; margin-right: 8px;">⚙️</span> Logika Mesin (Te/Ti)
+                </strong>
+                <p id="r-daily" style="font-size: 12px; color: #e2e8f0; margin-bottom: 0; margin-top: 10px; line-height: 1.6;">_</p>
+            </div>
+
+            <button class="iron-btn" id="btn-action-panel" onclick="closePanel()">[ CLOSE_TERMINAL ]</button>
+        </div>
+
+        <div id="npc-overlay" style="display:none; opacity:0;">
+            <div class="dialog-box" onclick="skipTyping()">
+                <div class="npc-avatar" id="npc-icon">⚙️</div>
+                <div class="npc-name" id="npc-name-tag">A.I. OVERSEER</div>
+                <div class="dialog-text" id="dialog-content"></div>
+                
+                <div class="dialog-choices" id="dialog-actions">
+                    <button class="choice-btn danger" onclick="leaveIsland()">[ ABORT_CONNECTION ]</button>
+                    <button class="choice-btn primary" id="btn-enter" onclick="enterIsland()">[ INITIATE_CALIBRATION ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & VALIDASI ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        // Validasi: Apakah pemain udah tamat Narakta?
+        let naraktaSave = JSON.parse(localStorage.getItem('naraktaVillageSave'));
+        if (!naraktaSave || !naraktaSave.gameCompleted) {
+            alert("🔒 Kau belum menyelesaikan ujian di Pulau Narakta!\n\nSelesaikan dulu sebelum memasuki Hadidra.");
+            window.location.href = '../index.html';
+        }
+
+        // --- 1. DATABASE WILAYAH (THINKING LORE) ---
+        const db = {
+            'gear': {
+                t: 'Distrik Roda Gigi', s: 'Mainframe Komputasi',
+                d: '> PUSAT OTENTIKASI. Semua keputusan di Hadidra diproses melalui serangkaian roda gigi raksasa yang bertindak sebagai komputer mekanik murni. Tidak ada margin of error.',
+                l: 'Analisis Mendalam (Introverted Thinking - Ti). Penduduk berkumpul di sini untuk membedah masalah hingga ke akar logisnya. Kebenaran objektif adalah mutlak.'
+            },
+            'forge': {
+                t: 'The Great Furnace', s: 'Reaktor Panas Bumi',
+                d: '> PUSAT ENERGI. Tungku raksasa yang tidak pernah padam. Membakar semua yang tidak efisien untuk diubah menjadi daya penggerak seluruh pulau.',
+                l: 'Efisiensi dan Produktivitas. Hal yang tidak memiliki fungsi akan didaur ulang. Warga sangat membenci pemborosan waktu dan energi emosional.'
+            },
+            'armory': {
+                t: 'Pabrik Zirah Baja', s: 'Fasilitas Konstruksi',
+                d: '> PUSAT PERAKITAN. Di sinilah hukum, aturan, dan struktur fisik Hadidra ditempa. Setiap baut memiliki tempatnya, setiap hukum memiliki tujuannya.',
+                l: 'Struktur Eksternal (Extroverted Thinking - Te). Masyarakat diatur oleh sistem hierarki berbasis kompetensi. Ketertiban dan SOP adalah cara kerja mereka.'
+            },
+            'station': {
+                t: 'Stasiun Kereta Uap', s: 'Jalur Logistik',
+                d: '> PUSAT TRANSPORTASI. Kereta bergerak dengan presisi detik yang sempurna. Keterlambatan dianggap sebagai kegagalan sistematis yang berat.',
+                l: 'Manajemen Waktu yang ketat. Orang dengan insting dominan Thinking sangat menghargai waktu. Jadwal, target, dan rute adalah pedoman harian.'
+            },
+            'drill': {
+                t: 'Rig Pengeboran', s: 'Fasilitas Ekstraksi',
+                d: '> PUSAT EKSPLORASI SUMBER DAYA. Menembus kerak bumi untuk mencari material baru. Bekerja secara konstan tanpa henti siang dan malam.',
+                l: 'Pragmatisme. Jika sesuatu bekerja dan memberikan hasil yang nyata, maka itu akan terus digunakan. Keputusan diambil berdasarkan data dan output.'
+            }
+        };
+
+        // --- 2. STATE MANAGEMENT ---
+        let hadidraStats = { cycle: 1, forge: false, armory: false, station: false, drillUnlocked: false };
+        let questStep = 0; 
+        let activeInvasionRegion = null;
+        let i = 0; const speed = 20; let textTarget = ""; let isTyping = false; let timeoutTypewriter;
+
+        function loadSaveData() {
+            const savedData = localStorage.getItem('hadidraSaveData');
+            if(savedData) {
+                hadidraStats = JSON.parse(savedData);
+                questStep = 2;
+                let cycleStr = hadidraStats.cycle.toString().padStart(3, '0');
+                showToast(`[SYS.LOGIN] SIKLUS ${cycleStr} AKTIF.`, "info");
+                document.getElementById('npc-overlay').style.display = 'none';
+
+                if(Math.random() > 0.5) { 
+                    triggerRandomInvasion();
+                }
+            } else {
+                setTimeout(initGateDialog, 500);
+            }
+        }
+
+        function triggerRandomInvasion() {
+            const regions = ['forge', 'armory', 'station', 'drill'];
+            activeInvasionRegion = regions[Math.floor(Math.random() * regions.length)];
+            
+            const regionEl = document.getElementById('region-' + activeInvasionRegion);
+            if(regionEl) {
+                regionEl.classList.add('under-attack');
+                regionEl.querySelector('.attack-icon').style.display = 'block';
+            }
+
+            db[activeInvasionRegion].t = "⚠️ [DISERANG] " + db[activeInvasionRegion].t;
+            db[activeInvasionRegion].d = "> PERINGATAN KRITIS! ENTITAS BIOMEKANIK (GOLEM KARAT) MENGAMUK DI SEKTOR INI. OTORISASI TEMPUR DIBUTUHKAN SEGERA!";
+            
+            setTimeout(() => {
+                showToast("⚠️ ANOMALI TERDETEKSI: INVASI GOLEM DI SEKTOR LUAR!", "error");
+            }, 1500);
+        }
+
+        window.onload = loadSaveData;
+
+        // --- 3. FUNGSI TOAST ---
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = message;
+            toast.className = 'quest-toast'; 
+            if(type === 'success') toast.classList.add('success');
+            if(type === 'error') toast.classList.add('error');
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        // --- 4. THE GATEKEEPER ROUTING & PANEL INFO ---
+        let currentSelectedRegion = '';
+
+        function showRegion(id) {
+            currentSelectedRegion = id;
+            
+            const panel = document.getElementById('sidePanel');
+            const btn = document.getElementById('btn-action-panel');
+            
+            document.getElementById('r-title').innerText = db[id].t;
+            document.getElementById('r-subtitle').innerText = `SECTOR // ${id.toUpperCase()}`;
+            document.getElementById('r-desc').innerText = db[id].d;
+            document.getElementById('r-daily').innerText = db[id].l;
+            
+            if(id === activeInvasionRegion) {
+                panel.classList.add('danger-mode');
+                btn.className = 'iron-btn btn-attack';
+                btn.innerText = `[ EXECUTE_COMBAT: ${id.toUpperCase()} ]`;
+            } else {
+                panel.classList.remove('danger-mode');
+                btn.className = 'iron-btn';
+                btn.innerText = `[ EXECUTE_ROUTING: ${id.toUpperCase()} ]`;
+            }
+
+            btn.onclick = () => { enterRegion(id); };
+            panel.classList.add('active');
+        }
+
+        function closePanel() {
+            document.getElementById('sidePanel').classList.remove('active');
+        }
+
+        function enterRegion(id) {
+            closePanel();
+
+            if(id === activeInvasionRegion) {
+                showToast(`[SYS.COMBAT] MENGINISIASI PROTOKOL PERTEMPURAN!`, "error");
+                setTimeout(() => { window.location.href = 'combat.html'; }, 1000);
+                return;
+            }
+
+            if (questStep < 2) {
+                if (id !== 'gear') {
+                    showToast("ERROR: AKSES DITOLAK. OTENTIKASI DI DISTRIK RODA GIGI DIBUTUHKAN.", "error");
+                    return;
+                } else {
+                    bukaDialogMainframe();
+                    return;
+                }
+            }
+
+            // Routing Normal
+            if (id === 'gear') {
+                showToast("MEMBUKA KONEKSI KE MAINFRAME...");
+                setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+            } 
+            else if (id === 'station') {
+                showToast("MENGAKSES STASIUN KERETA UAP...", "success");
+                setTimeout(() => { window.location.href = `${id}.html`; }, 800);
+            }
+            else if (id === 'drill') {
+                showToast("MEMULAI DESENT KE PENGEBORAN LAUT...", "success");
+                setTimeout(() => { window.location.href = `${id}.html`; }, 800);
+            }
+            else {
+                showToast(`MEMASUKI SEKTOR: ${id.toUpperCase()}`, "success");
+                setTimeout(() => { window.location.href = `${id}.html`; }, 800);
+            }
+        }
+
+        // --- 5. ENGINE TYPEWRITER (TERMINAL STYLE) ---
+        function initGateDialog() {
+            document.getElementById('npc-overlay').style.display = 'flex';
+            setTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+            
+            textTarget = '> PEMINDAIAN BIOMETRIK SELESAI...\n> ENTITAS ASING TERDETEKSI.\n> SISTEM MENDETEKSI TERLALU BANYAK EMOSI YANG TIDAK EFISIEN DALAM DIRIMU.\n> MASUK KE RUANG KALIBRASI (DISTRIK RODA GIGI) UNTUK DIUJI LOGIKANYA, ATAU TINGGALKAN AREA INI SEBELUM DRONE PENJAGA DIAKTIFKAN.';
+            
+            document.getElementById('dialog-actions').style.display = 'none';
+            resetTyping(textTarget);
+        }
+
+        function skipTyping() {
+            if (isTyping) {
+                clearTimeout(timeoutTypewriter);
+                document.getElementById("dialog-content").innerHTML = textTarget.replace(/\n/g, '<br><br>') + '<span class="cursor-blink"></span>';
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function typeWriter() {
+            if (i < textTarget.length) {
+                let char = textTarget.charAt(i);
+                if (char === '\n') {
+                    document.getElementById("dialog-content").innerHTML += '<br><br>';
+                } else {
+                    document.getElementById("dialog-content").innerHTML += char;
+                }
+                i++;
+                timeoutTypewriter = setTimeout(typeWriter, speed);
+            } else {
+                document.getElementById("dialog-content").innerHTML += '<span class="cursor-blink"></span>';
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function resetTyping(newText) {
+            clearTimeout(timeoutTypewriter);
+            i = 0; textTarget = newText; isTyping = true;
+            document.getElementById("dialog-content").innerHTML = "";
+            document.getElementById("dialog-actions").style.display = "none";
+            typeWriter();
+        }
+
+        function enterIsland() {
+            if(isTyping) return;
+            questStep = 1; 
+            document.getElementById('npc-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+            
+            showToast("OBJECTIVE: TEMUKAN DAN KLIK [DISTRIK RODA GIGI] UNTUK OTENTIKASI.", "info");
+        }
+
+        function bukaDialogMainframe() {
+            document.getElementById('npc-overlay').style.display = 'flex';
+            setTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+
+            const dialogMainframe = '> KONEKSI DITERIMA...\n> "DI HADIDRA, HANYA LOGIKA DAN EFISIENSI YANG BERTAHAN," KATA SUARA MESIN DARI MAINFRAME.\n> "BUKTIKAN NILAI FUNGSIONALMU. BANTU KAMI MENSTABILKAN THE GREAT FURNACE DAN PABRIK ZIRAH. JIKA GAGAL, KAU AKAN DILEBUR."';
+            resetTyping(dialogMainframe);
+
+            document.getElementById("dialog-actions").innerHTML = `
+                <button class="choice-btn primary" onclick="selesaiIntro()">[ ACCEPT_DIRECTIVE ]</button>
+            `;
+        }
+
+        function selesaiIntro() {
+            if(isTyping) return;
+            questStep = 2;
+            document.getElementById('npc-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+            
+            localStorage.setItem('hadidraSaveData', JSON.stringify(hadidraStats));
+            
+            showToast("OTORISASI LEVEL 1 DIBERIKAN. SEMUA SEKTOR DIBUKA.", "success");
+        }
+
+        // --- 6. NAVIGASI KELUAR ---
+        function leaveIsland() { 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = '../index.html'; }, 800);
+        }
+    </script>
+</body>
+</html>

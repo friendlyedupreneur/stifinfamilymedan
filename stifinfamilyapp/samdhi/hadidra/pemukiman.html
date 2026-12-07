@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Distrik Roda Gigi - Mainframe Hadidra</title>
+    <style>
+        :root {
+            --metal-dark: #111827; --metal-light: #374151; --rust: #7c2d12;
+            --neon-orange: #f97316; --neon-red: #ef4444; --grid-line: #1f2937;
+            --ti-color: #0ea5e9; --te-color: #f43f5e; --success: #10b981;
+            --text-terminal: #ffedd5;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Courier New', Courier, monospace;
+            background: var(--metal-dark); color: var(--text-terminal);
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+            background-image: 
+                linear-gradient(var(--grid-line) 2px, transparent 2px),
+                linear-gradient(90deg, var(--grid-line) 2px, transparent 2px),
+                radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.1) 0%, transparent 50%);
+            background-size: 50px 50px, 50px 50px, 100% 100%;
+            touch-action: none;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--neon-orange); border-radius: 5px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(249, 115, 22, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 5px;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--neon-orange);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--neon-orange), var(--neon-red)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--neon-orange); color: var(--neon-orange);
+            padding: 10px 20px; border-radius: 5px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .back-btn-hud:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+
+        /* --- AUTO LANDSCAPE HACK --- */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* Scanline Effect (Retro CRT Monitor) */
+        .scanline {
+            position: absolute; top: 0; left: 0; width: 100%; height: 10px;
+            background: rgba(249, 115, 22, 0.1); opacity: 0.5; z-index: 99; pointer-events: none;
+            animation: scan 6s linear infinite;
+        }
+        @keyframes scan { 0% { top: -10%; } 100% { top: 110%; } }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; transition: 0.5s ease; opacity: 1; pointer-events: all; }
+        .scene-hidden { opacity: 0 !important; pointer-events: none !important; z-index: -1; transform: scale(0.95); }
+
+        /* LAYAR REBOOT (SYSTEM CALIBRATION) */
+        #reboot-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; display: flex; flex-direction: column; 
+            justify-content: center; align-items: flex-start; padding-left: 100px;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s;
+        }
+        .code-line { color: var(--neon-orange); font-size: 18px; margin: 5px 0; text-shadow: 0 0 5px var(--neon-orange); }
+
+        /* KOTAK UTAMA (MAINFRAME TERMINAL) */
+        .hub-container {
+            width: 95vw; max-width: 1100px; height: 90vh; background: rgba(17, 24, 39, 0.95);
+            border: 4px solid var(--metal-light); border-radius: 5px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(0,0,0,0.5);
+            display: flex; position: relative; z-index: 10; overflow: hidden;
+        }
+        .corner-deco { position: absolute; width: 20px; height: 20px; border: 3px solid var(--neon-orange); z-index: 50;}
+        .tl { top: 5px; left: 5px; border-right: none; border-bottom: none; }
+        .tr { top: 5px; right: 5px; border-left: none; border-bottom: none; }
+        .bl { bottom: 5px; left: 5px; border-right: none; border-top: none; }
+        .br { bottom: 5px; right: 5px; border-left: none; border-top: none; }
+
+        /* PANEL KIRI */
+        .status-panel { flex: 1.2; padding: 25px; border-right: 4px solid var(--metal-light); display: flex; flex-direction: column; background: #0f172a; z-index: 20; overflow-y: auto;}
+        .status-panel::-webkit-scrollbar { display: none; }
+        
+        .sys-header { font-size: 22px; font-weight: bold; color: var(--neon-orange); border-bottom: 2px dashed var(--neon-orange); padding-bottom: 10px; margin-top: 0; text-transform: uppercase; letter-spacing: 2px;}
+        
+        .counter-box { display: flex; justify-content: space-between; margin-bottom: 15px; border-left: 3px solid var(--neon-red); padding-left: 10px; background: rgba(0,0,0,0.3); padding: 10px;}
+        .cycle-counter { font-size: 13px; color: #9ca3af; }
+        .trust-counter { font-size: 13px; color: var(--neon-red); font-weight: bold;}
+        .trust-counter.trusted { color: var(--success); }
+
+        .protocol-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        .clearance-item { background: #1f2937; border: 1px solid var(--metal-light); padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; position: relative; overflow: hidden; font-size: 13px;}
+        .clearance-item::before { content: ''; position: absolute; left: 0; top: 0; width: 4px; height: 100%; background: var(--metal-light); }
+        .clearance-item.done { border-color: var(--neon-orange); background: rgba(249, 115, 22, 0.1); color: var(--neon-orange);}
+        .clearance-item.done::before { background: var(--neon-orange); box-shadow: 0 0 10px var(--neon-orange); }
+        .status-icon { font-size: 14px; }
+
+        /* DATABASE INVENTORY SYSTEM */
+        .storage-box { margin-bottom: 15px; border-top: 2px dashed var(--metal-light); padding-top: 15px; flex-shrink: 0; }
+        .storage-title { font-size: 13px; color: var(--ti-color); margin-bottom: 10px; font-weight: bold; letter-spacing: 1px; display: flex; justify-content: space-between;}
+        
+        .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+        .mem-item { background: #000; border: 1px solid var(--grid-line); padding: 5px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; color: #9ca3af;}
+        .mem-item .val { color: var(--success); font-weight: bold; }
+        
+        .equip-bar { background: rgba(249, 115, 22, 0.1); border: 1px solid var(--neon-orange); padding: 8px 10px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; color: var(--neon-orange); font-weight: bold; margin-bottom: 5px;}
+        .equip-bar.healer { background: rgba(16, 185, 129, 0.1); border-color: var(--success); color: var(--success); }
+
+        .btn-sys { background: transparent; color: var(--neon-orange); border: 2px solid var(--neon-orange); padding: 10px; font-weight: bold; cursor: pointer; font-size: 12px; font-family: 'Courier New', Courier, monospace; transition: 0.2s; text-transform: uppercase; margin-top: 8px; letter-spacing: 1px; width: 100%;}
+        .btn-sys:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+        .btn-sys:disabled { background: #374151 !important; color: #9ca3af !important; border-color: #4b5563 !important; cursor: not-allowed; box-shadow: none;}
+        
+        .btn-map { background: #1f2937; color: #d1d5db; border: 1px solid #4b5563; padding: 10px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 8px; font-family: 'Courier New', Courier, monospace; width: 100%; font-size: 12px;}
+        .btn-map:hover { background: #374151; color: #fff; }
+
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto;}
+
+        /* PANEL KANAN */
+        .ai-panel { flex: 1.5; padding: 30px; display: flex; flex-direction: column; align-items: center; background: radial-gradient(circle at top, #1e293b 0%, #111827 100%); z-index: 20;}
+        .ai-core-container { width: 120px; height: 120px; border: 4px solid var(--metal-light); border-radius: 50%; display: flex; justify-content: center; align-items: center; background: #000; margin-bottom: 20px; position: relative; overflow: hidden; flex-shrink: 0;}
+        .ai-eye { width: 40px; height: 40px; background: var(--neon-red); border-radius: 50%; box-shadow: 0 0 30px var(--neon-red), inset 0 0 10px #fff; animation: pulse-eye 2s infinite alternate;}
+        .ai-ring { position: absolute; width: 100%; height: 100%; border: 2px dashed var(--neon-orange); border-radius: 50%; animation: spin-ring 10s linear infinite;}
+        
+        @keyframes pulse-eye { from { transform: scale(0.9); filter: brightness(0.8); } to { transform: scale(1.1); filter: brightness(1.2); } }
+        @keyframes spin-ring { 100% { transform: rotate(360deg); } }
+        
+        .terminal-box { background: #000; color: var(--neon-orange); padding: 20px; border: 1px solid var(--neon-orange); width: 90%; font-size: 14px; line-height: 1.5; flex: 1; box-shadow: inset 0 0 15px rgba(249, 115, 22, 0.2); position: relative; overflow-y: auto;}
+        .cursor-blink { display: inline-block; width: 10px; height: 15px; background: var(--neon-orange); animation: blink 1s step-end infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .btn-override { background: var(--rust); color: #fff; border: 2px solid var(--neon-red); padding: 15px 30px; font-weight: bold; font-size: 16px; cursor: pointer; margin-top: 20px; transition: 0.3s; text-transform: uppercase; font-family: 'Courier New', Courier, monospace; letter-spacing: 1px; flex-shrink: 0;}
+        .btn-override:hover { background: var(--neon-red); box-shadow: 0 0 20px var(--neon-red); }
+        .btn-override:disabled { background: #1f2937; border-color: #4b5563; color: #6b7280; cursor: not-allowed; box-shadow: none; }
+
+        /* TOAST INFO */
+        .toast { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(249, 115, 22, 0.95); color: #000; padding: 10px 25px; border-radius: 5px; font-weight: bold; font-size: 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; box-shadow: 0 0 15px var(--neon-orange); text-transform: uppercase;}
+        .toast.show { opacity: 1; }
+
+        /* DEBUG TOOLS */
+        .debug-bar { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.8); padding: 5px 10px; border: 1px solid var(--metal-light); display: flex; gap: 5px; z-index: 100;}
+        .debug-btn { font-size: 11px; background: var(--metal-light); color: white; border: none; cursor: pointer; padding: 5px 8px; font-family: monospace;}
+
+        /* SCENE: CITIZEN DISTRICT */
+        #scene-citizen { flex-direction: column; padding: 40px; box-sizing: border-box; background: rgba(15, 23, 42, 0.98); z-index: 30;}
+        .lobby-title { font-size: 24px; color: var(--text-terminal); text-align: center; border-bottom: 2px dashed var(--metal-light); padding-bottom: 10px; margin-top: 0;}
+        .path-container { display: flex; gap: 20px; height: 100%; margin-top: 20px;}
+        .path-card { flex: 1; background: #1f2937; border: 2px solid var(--metal-light); padding: 20px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; text-align: center;}
+        .path-card:hover { transform: translateY(-5px); background: #111827;}
+        .path-card.ti:hover { border-color: var(--ti-color); box-shadow: 0 0 20px rgba(14, 165, 233, 0.2); }
+        .path-card.te:hover { border-color: var(--te-color); box-shadow: 0 0 20px rgba(244, 63, 94, 0.2); }
+
+        /* SCENE: QUESTS */
+        .quest-scene { flex-direction: column; align-items: center; justify-content: center; background: #0f172a; z-index: 40; padding: 30px; text-align: center;}
+        .q-box { background: #000; border: 2px solid; padding: 30px; width: 600px; box-shadow: 0 0 30px rgba(0,0,0,0.8); text-align: left;}
+        .q-title { font-size: 20px; font-weight: bold; margin-bottom: 15px; border-bottom: 1px dashed; padding-bottom: 10px;}
+        .code-block { background: #1e293b; padding: 15px; font-family: monospace; color: #fff; border-left: 3px solid var(--ti-color); margin: 15px 0; font-size: 13px;}
+        .option-btn { display: block; width: 100%; text-align: left; background: #1f2937; color: #fff; border: 1px solid var(--metal-light); padding: 15px; margin-bottom: 10px; cursor: pointer; font-family: monospace; transition: 0.2s; font-size: 12px;}
+        .option-btn:hover { background: #374151; border-color: #fff;}
+        .q-msg { font-weight: bold; margin-top: 15px; height: 20px; text-align: center; font-size: 13px;}
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">⚙️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePeta()">[ ← PETA UTAMA ]</button>
+
+    <div id="game-wrapper">
+        <div class="scanline"></div>
+
+        <div id="reboot-screen">
+            <div class="code-line">> INITIATING SYSTEM REBOOT...</div>
+            <div class="code-line" id="boot-1" style="display:none;">> FLUSHING MEMORY REGISTERS... [OK]</div>
+            <div class="code-line" id="boot-2" style="display:none;">> RECALIBRATING COG-WHEELS... [OK]</div>
+            <div class="code-line" id="boot-3" style="display:none;">> RESTORING POWER GRID... [OK]</div>
+            <div class="code-line" id="boot-4" style="display:none;">> ALL SYSTEMS ONLINE. CYCLE ADVANCED.</div>
+        </div>
+
+        <div class="toast" id="sys-toast">SYSTEM MESSAGE...</div>
+
+        <!-- Debug bar disembunyiin biar clean. Kalo mau dipake lagi, tinggal hapus style="display:none;" -->
+        <div class="debug-bar" style="display:none;">
+            <span style="font-size:11px; color:var(--neon-orange); font-weight:bold; margin-right:5px; align-self:center;">DEV_OVERRIDE:</span>
+            <button class="debug-btn" onclick="cheatItemHadidra()">+Loot Besi</button>
+            <button class="debug-btn" onclick="cheatProtokol('furnace')">Unlock Furnace</button>
+            <button class="debug-btn" onclick="cheatProtokol('pabrik')">Unlock Pabrik</button>
+            <button class="debug-btn" onclick="clearData()" style="background:var(--neon-red);">Purge Data</button>
+        </div>
+
+        <div class="hub-container">
+            <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+            <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+
+            <div id="scene-mainframe" class="scene">
+                <div class="status-panel">
+                    <h2 class="sys-header">Hadidra OS v3.0</h2>
+                    
+                    <div class="counter-box">
+                        <div class="cycle-counter" id="day-display">WAKTU SIKLUS: <span style="color:#fff;">001</span></div>
+                        <div class="trust-counter" id="trust-display">TRUST_INDEX: 0%</div>
+                    </div>
+
+                    <div class="protocol-list">
+                        <div class="clearance-item" id="chk-furnace"><span>[SYS.01] THE GREAT FURNACE</span><span class="status-icon" id="icon-furnace">[ERR]</span></div>
+                        <div class="clearance-item" id="chk-pabrik"><span>[SYS.02] PABRIK ZIRAH</span><span class="status-icon" id="icon-pabrik">[ERR]</span></div>
+                        <div class="clearance-item" id="chk-kereta" style="opacity: 0.5;"><span>[SYS.03] STASIUN KERETA UAP</span><span class="status-icon" id="icon-kereta">[LCK]</span></div>
+                    </div>
+
+                    <div class="storage-box">
+                        <div class="storage-title">
+                            <span>> MEMORY_STORAGE</span>
+                            <span style="color:#9ca3af;">HP: <span id="val-hp" style="color:#fff;">100</span>/<span id="val-maxhp">100</span></span>
+                        </div>
+                        
+                        <div class="mem-grid">
+                            <div class="mem-item"><span>⚙️ Plat Titanium</span><span class="val" id="val-titanium">0</span></div>
+                            <div class="mem-item"><span>🔋 Inti Reaktor</span><span class="val" id="val-reactor">0</span></div>
+                            <div class="mem-item"><span>🛢️ Cairan Pendingin</span><span class="val" id="val-coolant">0</span></div>
+                            <div class="mem-item"><span>💊 Kapsul Nanobot</span><span class="val" id="val-nano">0</span></div>
+                        </div>
+
+                        <div class="equip-bar">
+                            <span>[ ARMAMENT_SLOT ]</span>
+                            <span id="val-weapon" style="color:#fff;">Tangan Kosong ✊</span>
+                        </div>
+                        <div class="equip-bar healer">
+                            <span>[ CONSUMABLE_SYS ]</span>
+                            <span id="val-injection" style="color:#fff;">0x Injeksi 💉</span>
+                        </div>
+                    </div>
+
+                    <div class="action-row">
+                        <button class="btn-sys" onclick="rebootSystem()">[ EXECUTE REBOOT ]</button>
+                        <button class="btn-sys" id="btn-district" style="border-color: var(--ti-color); color: var(--ti-color);" onclick="bukaLobbyWarga()">[ CITIZEN DISTRICT ]</button>
+                    </div>
+                    <div class="action-row">
+                        <button class="btn-sys" style="border-color: #f59e0b; color: #f59e0b;" onclick="keBengkel()">[ FORGE_ACCESS ]</button>
+                        <button class="btn-sys" style="border-color: var(--success); color: var(--success);" onclick="simpanDataBtn()">[ SAVE_PROGRESS ]</button>
+                    </div>
+                    <button class="btn-map" onclick="kembaliKePeta()">RETURN TO GRID_MAP</button>
+                </div>
+
+                <div class="ai-panel">
+                    <div class="ai-core-container">
+                        <div class="ai-ring"></div>
+                        <div class="ai-eye"></div>
+                    </div>
+                    
+                    <div class="terminal-box">
+                        <span id="ai-dialog">> IDENTITAS TERKONFIRMASI: PENGEMBARA.<br>> MENDETEKSI TINGKAT EFISIENSI...<br>> LAPORKAN STATUS PERBAIKAN MESIN UNTUK MENDAPATKAN HAK AKSES LEBIH TINGGI.</span><span class="cursor-blink"></span>
+                    </div>
+
+                    <button class="btn-override" id="btn-eval" onclick="evaluasiAI()">[ REQUEST OVERRIDE ]</button>
+                </div>
+            </div>
+
+            <div id="scene-citizen" class="scene scene-hidden">
+                <h2 class="lobby-title">DISTRIK WARGA: PERMINTAAN BANTUAN</h2>
+                <p style="text-align: center; color: #9ca3af;">Warga Hadidra tidak percaya pada orang asing. Buktikan logikamu untuk mendapatkan "Trust_Index 100%".</p>
+                
+                <div class="path-container">
+                    <div class="path-card ti" onclick="bukaQuestTi()">
+                        <div style="font-size: 60px; margin-bottom: 15px;">💻</div>
+                        <h3 style="color: var(--ti-color); margin: 0 0 10px 0;">LOGIC PUZZLE (Ti)</h3>
+                        <p style="font-size: 12px; color: #9ca3af;">Seorang mekanik kebingungan karena robot pembersihnya terus menabrak dinding. Temukan <i>bug</i> di dalam *source code*-nya.</p>
+                    </div>
+                    <div class="path-card te" onclick="bukaQuestTe()">
+                        <div style="font-size: 60px; margin-bottom: 15px;">⚙️</div>
+                        <h3 style="color: var(--te-color); margin: 0 0 10px 0;">RESOURCE ALLOCATION (Te)</h3>
+                        <p style="font-size: 12px; color: #9ca3af;">Seorang mandor pabrik mengeluhkan rantai pasokan yang macet. Hitung rasio roda gigi yang tepat agar mesin kembali efisien.</p>
+                    </div>
+                </div>
+                <button class="btn-map" style="width: 200px; margin: 20px auto 0 auto;" onclick="switchScene('scene-citizen', 'scene-mainframe')">[ KEMBALI KE MAINFRAME ]</button>
+            </div>
+
+            <div id="scene-ti" class="scene quest-scene scene-hidden">
+                <div class="q-box" style="border-color: var(--ti-color);">
+                    <div class="q-title" style="color: var(--ti-color); border-color: var(--ti-color);">[ DEBUGGING PROTOCOL ]</div>
+                    <p style="color: #d1d5db;">Mekanik: "Tolong, robotku malah menabrak dinding sampai meledak! Ini baris kodenya:"</p>
+                    <div class="code-block">
+                        function autoPilot() {<br>
+                        &nbsp;&nbsp;while (wall_detected == true) {<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--neon-red);">moveForward();</span> // ERRROR HERE<br>
+                        &nbsp;&nbsp;}<br>
+                        }
+                    </div>
+                    <p style="color: #9ca3af; font-size: 14px;">Perintah apa yang seharusnya dimasukkan agar robot menghindari dinding?</p>
+                    
+                    <button class="option-btn ti-btn" onclick="jawabTi('salah', this)">while (wall_detected == false) { explode(); }</button>
+                    <button class="option-btn ti-btn" onclick="jawabTi('benar', this)">while (wall_detected == true) { turnAround(); }</button>
+                    <button class="option-btn ti-btn" onclick="jawabTi('salah', this)">if (wall_detected == true) { speedUp(); }</button>
+                    
+                    <div id="ti-msg" class="q-msg"></div>
+                </div>
+                <button class="btn-map" style="margin-top:20px; width: 200px;" onclick="switchScene('scene-ti', 'scene-citizen')">[ BACK ]</button>
+            </div>
+
+            <div id="scene-te" class="scene quest-scene scene-hidden">
+                <div class="q-box" style="border-color: var(--te-color);">
+                    <div class="q-title" style="color: var(--te-color); border-color: var(--te-color);">[ GEAR ALLOCATION ]</div>
+                    <p style="color: #d1d5db;">Mandor: "Mesin utamaku butuh sinkronisasi! Gear Penggerak (A) memiliki <b>12 gigi</b> dan berputar <b>50 RPM</b>."</p>
+                    <p style="color: #d1d5db;">"Agar Gear Pengikut (B) berputar dengan kecepatan <b>20 RPM</b>, berapa jumlah gigi yang harus saya pasang pada Gear B?"</p>
+                    
+                    <div class="code-block" style="border-left-color: var(--te-color); color: #9ca3af; font-size: 12px;">
+                        *Hint Rumus: (RPM A × Gigi A) = (RPM B × Gigi B)
+                    </div>
+                    
+                    <button class="option-btn te-btn" onclick="jawabTe('salah', this)">[ MEMASANG GEAR DENGAN 15 GIGI ]</button>
+                    <button class="option-btn te-btn" onclick="jawabTe('salah', this)">[ MEMASANG GEAR DENGAN 20 GIGI ]</button>
+                    <button class="option-btn te-btn" onclick="jawabTe('benar', this)">[ MEMASANG GEAR DENGAN 30 GIGI ]</button>
+                    
+                    <div id="te-msg" class="q-msg"></div>
+                </div>
+                <button class="btn-map" style="margin-top:20px; width: 200px;" onclick="switchScene('scene-te', 'scene-citizen')">[ BACK ]</button>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. STATE MANAGEMENT ---
+        let hadidraStats = { cycle: 1, furnace: false, pabrik: false, kereta: false, pengeboranUnlocked: false, trust: false };
+        
+        let playerStats = { 
+            hp: 100, maxHp: 100, weapon: 'Tangan Kosong', 
+            titaniumPlate: 0, reactorCore: 0, coolantFluid: 0, nanobotCapsule: 0, nanoInjection: 0 
+        };
+
+        function loadData() {
+            let savedData = localStorage.getItem('hadidraSaveData');
+            if(savedData) { hadidraStats = JSON.parse(savedData); } 
+
+            // Sync material dari global
+            playerStats.titaniumPlate = globalInventory.titaniumPlate || 0;
+            playerStats.reactorCore = globalInventory.reactorCore || 0;
+            playerStats.coolantFluid = globalInventory.coolantFluid || 0;
+            playerStats.nanobotCapsule = globalInventory.nanobotCapsule || 0;
+            playerStats.nanoInjection = globalInventory.nanoInjection || 0;
+
+            updateUI();
+        }
+
+        function saveData() { 
+            localStorage.setItem('hadidraSaveData', JSON.stringify(hadidraStats)); 
+            // Sinkronkan balik material ke global
+            globalInventory.titaniumPlate = playerStats.titaniumPlate;
+            globalInventory.reactorCore = playerStats.reactorCore;
+            globalInventory.coolantFluid = playerStats.coolantFluid;
+            globalInventory.nanobotCapsule = playerStats.nanobotCapsule;
+            globalInventory.nanoInjection = playerStats.nanoInjection;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        function simpanDataBtn() {
+            saveData();
+            showToast("> DATA MEMORY BERHASIL DISIMPAN KE MAINFRAME.");
+        }
+
+        function keBengkel() {
+            saveData();
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'bengkel.html'; }, 800);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('sys-toast');
+            toast.innerText = msg; toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        // --- 2. SCENE ROUTING & UI ---
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => { document.getElementById(showId).classList.remove('scene-hidden'); }, 500);
+        }
+
+        let typeTimer; 
+        function typeTerminal(textTarget, elementId) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = ""; let i = 0; const speed = 20;
+            clearTimeout(typeTimer);
+            function typeWriter() {
+                if (i < textTarget.length) {
+                    el.innerHTML += textTarget.charAt(i); i++;
+                    typeTimer = setTimeout(typeWriter, speed);
+                } else {
+                    el.innerHTML += '<span class="cursor-blink"></span>';
+                }
+            }
+            typeWriter();
+        }
+
+        function updateUI() {
+            document.getElementById('val-hp').innerText = playerStats.hp;
+            document.getElementById('val-maxhp').innerText = playerStats.maxHp;
+            document.getElementById('val-titanium').innerText = playerStats.titaniumPlate || 0;
+            document.getElementById('val-reactor').innerText = playerStats.reactorCore || 0;
+            document.getElementById('val-coolant').innerText = playerStats.coolantFluid || 0;
+            document.getElementById('val-nano').innerText = playerStats.nanobotCapsule || 0;
+            
+            let weapIcon = playerStats.weapon === 'Claymore Titanium' ? '⚔️' : '✊';
+            document.getElementById('val-weapon').innerText = `${playerStats.weapon} ${weapIcon}`;
+            document.getElementById('val-injection').innerText = `${playerStats.nanoInjection || 0}x Injeksi 💉`;
+
+            let cycleStr = hadidraStats.cycle.toString().padStart(3, '0');
+            document.getElementById('day-display').innerHTML = `WAKTU SIKLUS: <span style="color:#fff;">${cycleStr}</span>`;
+            
+            const trustEl = document.getElementById('trust-display');
+            const btnDistrict = document.getElementById('btn-district');
+            if(hadidraStats.trust) {
+                trustEl.innerText = "TRUST_INDEX: 100%";
+                trustEl.classList.add('trusted');
+                btnDistrict.innerText = "[ DISTRICT CLEARED ]";
+                btnDistrict.style.borderColor = "var(--success)"; btnDistrict.style.color = "var(--success)";
+            } else {
+                trustEl.innerText = "TRUST_INDEX: 0%";
+                trustEl.classList.remove('trusted');
+                btnDistrict.innerText = "[ CITIZEN DISTRICT ]";
+                btnDistrict.style.borderColor = "var(--ti-color)"; btnDistrict.style.color = "var(--ti-color)";
+            }
+
+            if(hadidraStats.furnace) { document.getElementById('chk-furnace').classList.add('done'); document.getElementById('icon-furnace').innerText = '[OK]'; }
+            if(hadidraStats.pabrik) { document.getElementById('chk-pabrik').classList.add('done'); document.getElementById('icon-pabrik').innerText = '[OK]'; }
+            
+            if(hadidraStats.kereta) {
+                document.getElementById('chk-kereta').classList.add('done');
+                document.getElementById('icon-kereta').innerText = '[OK]';
+                document.getElementById('chk-kereta').style.opacity = '1';
+            } else if (hadidraStats.furnace && hadidraStats.pabrik) {
+                document.getElementById('chk-kereta').style.opacity = '1';
+                document.getElementById('icon-kereta').innerText = '[ERR]';
+                document.getElementById('icon-kereta').style.color = "var(--neon-red)";
+            }
+        }
+
+        // --- 3. REBOOT & EVALUASI A.I ---
+        function rebootSystem() {
+            const screen = document.getElementById('reboot-screen');
+            screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+
+            setTimeout(() => { document.getElementById('boot-1').style.display = 'block'; }, 800);
+            setTimeout(() => { document.getElementById('boot-2').style.display = 'block'; }, 1600);
+            setTimeout(() => { document.getElementById('boot-3').style.display = 'block'; }, 2400);
+            setTimeout(() => { document.getElementById('boot-4').style.display = 'block'; }, 3200);
+
+            setTimeout(() => {
+                hadidraStats.cycle += 1; 
+                playerStats.hp = playerStats.maxHp;
+                saveData(); updateUI();
+                typeTerminal("> SIKLUS BARU DIMULAI.<br>> HP DIPULIHKAN. SUHU MESIN OPTIMAL.<br>> MENUNGGU INPUT PROTOKOL SELANJUTNYA...", "ai-dialog");
+                document.getElementById('btn-eval').disabled = false;
+                document.getElementById('btn-eval').innerText = "[ REQUEST OVERRIDE ]";
+            }, 4000);
+
+            setTimeout(() => {
+                screen.style.opacity = '0'; screen.style.pointerEvents = 'none';
+                document.querySelectorAll('.code-line:not(:first-child)').forEach(el => el.style.display = 'none');
+            }, 5000);
+        }
+
+        function evaluasiAI() {
+            const btn = document.getElementById('btn-eval');
+
+            if (hadidraStats.kereta && !hadidraStats.pengeboranUnlocked) {
+                if(!hadidraStats.trust) {
+                    typeTerminal("> AKSES DITOLAK.<br>> WARGA MENOLAK KEHADIRANMU. TRUST INDEX RENDAH.<br>> SELESAIKAN PERMINTAAN DI DISTRIK WARGA.", "ai-dialog");
+                    return;
+                }
+                const msg = "> ANALISIS LOGISTIK: JALUR KERETA AKTIF.<br>> TRUST INDEX: 100%.<br>> MENGHAPUS PROTOKOL KEAMANAN SEKTOR LAUT.<br><br><span style='color:var(--neon-red);'>> [ AKSES PENGEBORAN LEPAS PANTAI TERBUKA ]</span>";
+                typeTerminal(msg, "ai-dialog");
+                hadidraStats.pengeboranUnlocked = true; saveData();
+                btn.innerText = "[ ACCESS GRANTED ]"; btn.disabled = true;
+                return;
+            }
+
+            if (hadidraStats.furnace && hadidraStats.pabrik && !hadidraStats.kereta) {
+                const msg = "> ANALISIS PRODUKSI: BAJA DAN SENJATA MENCAPAI KUOTA.<br><br><span style='color:var(--neon-red);'>> [ AKSES STASIUN KERETA UAP TERBUKA ]</span><br>> PERBAIKI MESIN LOKOMOTIF UNTUK MELANJUTKAN.";
+                typeTerminal(msg, "ai-dialog");
+                btn.innerText = "[ PROTOCOL UPDATED ]"; btn.disabled = true;
+                updateUI(); return;
+            }
+
+            if (!hadidraStats.furnace || !hadidraStats.pabrik) {
+                typeTerminal("> AKSES DITOLAK.<br>> THE GREAT FURNACE ATAU PABRIK ZIRAH MASIH MENGALAMI MALFUNGSI.<br>> PERBAIKI KEDUA FASILITAS DENGAN KELUAR KE PETA.", "ai-dialog");
+                return;
+            }
+
+            if (hadidraStats.pengeboranUnlocked) {
+                typeTerminal("> SELURUH PROTOKOL KEAMANAN TELAH DIHAPUS.<br>> JALUR MENUJU PENGEBORAN LAUT TELAH BERSIH.", "ai-dialog");
+                btn.innerText = "[ SYSTEM FULL_ACCESS ]"; btn.disabled = true;
+            }
+        }
+
+        // --- 4. CITIZEN QUEST LOGIC ---
+        function bukaLobbyWarga() { switchScene('scene-mainframe', 'scene-citizen'); }
+        function bukaQuestTi() { switchScene('scene-citizen', 'scene-ti'); document.getElementById('ti-msg').innerText = ""; }
+        function bukaQuestTe() { switchScene('scene-citizen', 'scene-te'); document.getElementById('te-msg').innerText = ""; }
+
+        function QuestSelesai(type) {
+            hadidraStats.trust = true; saveData(); updateUI();
+            let msgBox = document.getElementById(`${type}-msg`);
+            msgBox.style.color = "var(--success)";
+            msgBox.innerText = `> LOGIKA DITERIMA. TRUST INDEX MENJADI 100%.`;
+            
+            setTimeout(() => {
+                switchScene(`scene-${type}`, 'scene-mainframe');
+                typeTerminal("> PEMBARUAN SISTEM: WARGA MENGAKUI KOMPETENSIMU.<br>> TRUST_INDEX = 100%.<br>> SILAKAN REQUEST OVERRIDE UNTUK MELANJUTKAN.", "ai-dialog");
+            }, 2000);
+        }
+
+        function jawabTi(jawaban, btnEl) {
+            const buttons = document.querySelectorAll('.ti-btn');
+            buttons.forEach(b => b.style.pointerEvents = 'none');
+
+            if(jawaban === 'benar') { 
+                btnEl.style.background = "var(--success)"; btnEl.style.borderColor = "var(--success)"; btnEl.style.color = "#000";
+                QuestSelesai('ti'); 
+            } else { 
+                btnEl.style.background = "var(--neon-red)"; btnEl.style.borderColor = "var(--neon-red)"; btnEl.style.color = "#fff";
+                document.getElementById('ti-msg').style.color = "var(--neon-red)";
+                document.getElementById('ti-msg').innerText = "> ERR: ROBOT MELEDAK. LOGIKA SALAH!"; 
+                
+                setTimeout(() => {
+                    buttons.forEach(b => { b.style.pointerEvents = 'all'; b.style.background = "#1f2937"; b.style.borderColor = "var(--metal-light)"; });
+                    document.getElementById('ti-msg').innerText = "";
+                }, 1500);
+            }
+        }
+
+        function jawabTe(jawaban, btnEl) {
+            const buttons = document.querySelectorAll('.te-btn');
+            buttons.forEach(b => b.style.pointerEvents = 'none');
+
+            if(jawaban === 'benar') { 
+                btnEl.style.background = "var(--success)"; btnEl.style.borderColor = "var(--success)"; btnEl.style.color = "#000";
+                QuestSelesai('te'); 
+            } else { 
+                btnEl.style.background = "var(--neon-red)"; btnEl.style.borderColor = "var(--neon-red)"; btnEl.style.color = "#fff";
+                document.getElementById('te-msg').style.color = "var(--neon-red)";
+                document.getElementById('te-msg').innerText = "> ERR: MESIN MACET. KALKULASI SALAH!"; 
+                
+                setTimeout(() => {
+                    buttons.forEach(b => { b.style.pointerEvents = 'all'; b.style.background = "#1f2937"; b.style.borderColor = "var(--metal-light)"; });
+                    document.getElementById('te-msg').innerText = "";
+                }, 1500);
+            }
+        }
+
+        // --- 5. NAVIGASI & DEV TOOLS ---
+        function kembaliKePeta() { 
+            saveData();
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'index.html'; }, 800);
+        }
+        
+        function cheatItemHadidra() {
+            playerStats.titaniumPlate = (playerStats.titaniumPlate || 0) + 10;
+            playerStats.reactorCore = (playerStats.reactorCore || 0) + 10;
+            playerStats.coolantFluid = (playerStats.coolantFluid || 0) + 10;
+            playerStats.nanobotCapsule = (playerStats.nanobotCapsule || 0) + 10;
+            saveData(); updateUI(); showToast("> DEV_SYS: MATERIAL BESI DITAMBAHKAN.");
+        }
+        function cheatProtokol(lokasi) { hadidraStats[lokasi] = true; saveData(); updateUI(); }
+        function clearData() { localStorage.removeItem('hadidraSaveData'); localStorage.removeItem('playerInventory'); location.reload(); }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>

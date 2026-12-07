@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pabrik Perakitan - Hadidra Forge</title>
+    <style>
+        :root {
+            --metal-dark: #111827; --metal-light: #374151; --iron-border: #4b5563;
+            --neon-orange: #f97316; --neon-red: #ef4444; --success: #10b981;
+            --terminal-text: #ffedd5; --panel-bg: rgba(10, 10, 10, 0.95);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Courier New', Courier, monospace;
+            background: var(--metal-dark); color: var(--terminal-text);
+            overflow: hidden; touch-action: none;
+            background-image: 
+                linear-gradient(var(--iron-border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--iron-border) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--neon-orange); border-radius: 5px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(249, 115, 22, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 5px;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--neon-orange);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--neon-orange), var(--neon-red)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(10px);
+            border: 2px solid var(--neon-orange); color: var(--neon-orange);
+            padding: 10px 20px; border-radius: 5px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .back-btn-hud:hover { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+
+        /* --- AUTO LANDSCAPE HACK --- */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        .scanline {
+            position: absolute; top: 0; left: 0; width: 100%; height: 10px;
+            background: rgba(249, 115, 22, 0.15); opacity: 0.6; z-index: 99; pointer-events: none;
+            animation: scan 4s linear infinite;
+        }
+        @keyframes scan { 0% { top: -10%; } 100% { top: 110%; } }
+
+        /* CONTAINER UTAMA */
+        .forge-container {
+            width: 95vw; max-width: 1100px; height: 90vh; background: var(--panel-bg);
+            border: 2px solid var(--neon-orange); box-shadow: 0 0 30px rgba(249, 115, 22, 0.1);
+            display: flex; position: relative; z-index: 10;
+        }
+
+        /* PANEL KIRI (TERMINAL & INVENTORY) */
+        .left-panel {
+            flex: 1; border-right: 2px dashed var(--iron-border); padding: 25px;
+            display: flex; flex-direction: column; background: rgba(0,0,0,0.5);
+        }
+        
+        .header-title { font-size: 22px; font-weight: bold; color: var(--neon-orange); margin: 0 0 20px 0; border-bottom: 2px solid var(--neon-orange); padding-bottom: 10px; letter-spacing: 2px;}
+
+        .inv-box { border: 1px solid var(--iron-border); padding: 15px; margin-bottom: 20px; background: #000; }
+        .inv-title { font-size: 14px; color: #9ca3af; margin-bottom: 10px; letter-spacing: 1px; border-bottom: 1px dashed var(--iron-border); padding-bottom: 5px;}
+        .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .inv-item { font-size: 12px; display: flex; justify-content: space-between; color: #d1d5db;}
+        .inv-val { color: var(--success); font-weight: bold; }
+
+        .ai-terminal { flex: 1; border: 1px solid var(--neon-red); background: #000; padding: 15px; font-size: 13px; color: var(--neon-red); line-height: 1.5; overflow-y: auto; box-shadow: inset 0 0 15px rgba(239, 68, 68, 0.2);}
+        .cursor-blink { display: inline-block; width: 8px; height: 14px; background: var(--neon-red); animation: blink 1s step-end infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* PANEL KANAN (BLUEPRINT CRAFTING) */
+        .right-panel {
+            flex: 1.5; padding: 25px; overflow-y: auto;
+        }
+        .right-panel::-webkit-scrollbar { display: none; }
+
+        .blueprint-title { font-size: 18px; color: #fff; margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 2px; display: flex; justify-content: space-between;}
+        
+        .craft-card {
+            background: #1f2937; border: 1px solid var(--iron-border); padding: 20px; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 20px; transition: 0.3s; position: relative; overflow: hidden;
+        }
+        .craft-card::before { content: ''; position: absolute; left: 0; top: 0; width: 4px; height: 100%; background: var(--iron-border); }
+        .craft-card:hover { border-color: var(--neon-orange); background: rgba(249, 115, 22, 0.05); }
+        .craft-card.owned::before { background: var(--success); }
+        .craft-card.owned { border-color: var(--success); opacity: 0.8; }
+
+        .item-icon { font-size: 50px; min-width: 80px; height: 80px; background: #000; border: 1px solid var(--iron-border); display: flex; justify-content: center; align-items: center; }
+        .item-info { flex: 1; }
+        .item-name { font-size: 18px; font-weight: bold; color: var(--neon-orange); margin: 0 0 5px 0; text-transform: uppercase; }
+        .item-desc { font-size: 11px; color: #9ca3af; margin: 0 0 15px 0; line-height: 1.4; }
+        
+        .req-box { display: flex; gap: 10px; }
+        .req-item { font-size: 11px; background: #000; padding: 5px 10px; border: 1px solid var(--iron-border); }
+        .req-item.red { color: var(--neon-red); border-color: var(--neon-red); }
+        .req-item.green { color: var(--success); border-color: var(--success); }
+
+        .btn-action { background: rgba(249, 115, 22, 0.1); color: var(--neon-orange); border: 1px solid var(--neon-orange); padding: 12px 20px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 14px; white-space: nowrap;}
+        .btn-action:hover:not(:disabled) { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+        .btn-action:disabled { background: #1f2937; color: #6b7280; border-color: #4b5563; cursor: not-allowed; box-shadow: none; }
+
+        .btn-return { background: transparent; color: #9ca3af; border: 1px solid #9ca3af; width: 100%; padding: 12px; margin-top: 15px; cursor: pointer; transition: 0.2s; font-family: monospace; font-size: 14px;}
+        .btn-return:hover { background: #374151; color: #fff; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">⚙️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKeHub()">[ ← KEMBALI ]</button>
+
+    <div id="game-wrapper">
+        <div class="scanline"></div>
+
+        <div class="forge-container">
+            <div class="left-panel">
+                <h1 class="header-title">SYS.FABRICATION</h1>
+                
+                <div class="inv-box">
+                    <div class="inv-title">STORAGE_CAPACITY</div>
+                    <div class="inv-grid">
+                        <div class="inv-item"><span>⚙️ Plat Titanium</span><span class="inv-val" id="inv-titanium">0</span></div>
+                        <div class="inv-item"><span>🔋 Inti Reaktor</span><span class="inv-val" id="inv-reactor">0</span></div>
+                        <div class="inv-item"><span>🛢️ Cairan Pendingin</span><span class="inv-val" id="inv-coolant">0</span></div>
+                        <div class="inv-item"><span>💊 Kapsul Nanobot</span><span class="inv-val" id="inv-nano">0</span></div>
+                    </div>
+                    <div style="margin-top: 15px; padding-top: 10px; border-top: 1px dashed var(--iron-border); font-size: 12px; color: #d1d5db;">
+                        <span>Armament: </span> <span id="inv-weapon" style="color:var(--neon-orange); font-weight:bold;">Tangan Kosong</span><br>
+                        <span style="margin-top: 5px; display: inline-block;">Consumable: </span> <span id="inv-injection" style="color:var(--success); font-weight:bold;">0x Injeksi Nanobot</span>
+                    </div>
+                </div>
+
+                <div class="ai-terminal" id="terminal-dialog">
+                    > FORGE A.I ONLINE.<br>> MENUNGGU INPUT CETAK BIRU...<br>> PASTIKAN MATERIAL MENCUKUPI UNTUK FABRIKASI.
+                </div>
+
+                <button class="btn-return" onclick="kembaliKeHub()">[ TERMINATE_CONNECTION (KEMBALI) ]</button>
+            </div>
+
+            <div class="right-panel">
+                <div class="blueprint-title">
+                    <span>AVAILABLE_BLUEPRINTS</span>
+                    <span style="color: var(--neon-red); font-size: 14px;">[AUTHORIZATION: LEVEL 1]</span>
+                </div>
+
+                <div class="craft-card" id="card-claymore">
+                    <div class="item-icon" style="color: var(--neon-orange);">⚔️</div>
+                    <div class="item-info">
+                        <h3 class="item-name">Claymore Titanium</h3>
+                        <p class="item-desc">Pedang besar bermesin yang mengoyak musuh dengan panas reaktor murni. (+40 Attack, Fire/Metal Element)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-clay-1">⚙️ 10 Plat Titanium</div>
+                            <div class="req-item" id="req-clay-2">🔋 5 Inti Reaktor</div>
+                        </div>
+                    </div>
+                    <button class="btn-action" id="btn-claymore" onclick="craftWeapon()">[ FABRICATE ]</button>
+                </div>
+
+                <div class="craft-card" id="card-healer">
+                    <div class="item-icon" style="color: var(--success);">💉</div>
+                    <div class="item-info">
+                        <h3 class="item-name" style="color: var(--success);">Injeksi Nanobot</h3>
+                        <p class="item-desc">Memasukkan jutaan robot mikroskopis untuk menjahit jaringan organik yang rusak seketika. (+75 HP)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-heal-1">🛢️ 5 Cairan Pendingin</div>
+                            <div class="req-item" id="req-heal-2">💊 5 Kapsul Nanobot</div>
+                        </div>
+                    </div>
+                    <button class="btn-action" id="btn-healer" style="border-color: var(--success); color: var(--success);" onclick="craftHealer()">[ SYNTHESIZE ]</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. STATE MANAGEMENT ---
+        let playerStats = {
+            hp: 100, maxHp: 100,
+            titaniumPlate: 0, reactorCore: 0, coolantFluid: 0, nanobotCapsule: 0,
+            weapon: 'Tangan Kosong', nanoInjection: 0
+        };
+
+        const COST_WEAPON = { titanium: 10, reactor: 5 };
+        const COST_HEALER = { coolant: 5, nano: 5 };
+
+        // --- 2. INITIALIZATION ---
+        window.onload = function() {
+            loadData();
+            updateUI();
+        };
+
+        function loadData() {
+            let hadidraData = localStorage.getItem('hadidraSaveData');
+            if (hadidraData) {
+                let localStats = JSON.parse(hadidraData);
+                playerStats = { ...playerStats, ...localStats };
+            }
+
+            // Timpa material dengan data global terbaru
+            playerStats.titaniumPlate = globalInventory.titaniumPlate || 0;
+            playerStats.reactorCore = globalInventory.reactorCore || 0;
+            playerStats.coolantFluid = globalInventory.coolantFluid || 0;
+            playerStats.nanobotCapsule = globalInventory.nanobotCapsule || 0;
+            playerStats.nanoInjection = globalInventory.nanoInjection || 0;
+        }
+
+        function saveData() {
+            // Sinkronkan material yang berkurang ke global inventory
+            globalInventory.titaniumPlate = playerStats.titaniumPlate;
+            globalInventory.reactorCore = playerStats.reactorCore;
+            globalInventory.coolantFluid = playerStats.coolantFluid;
+            globalInventory.nanobotCapsule = playerStats.nanobotCapsule;
+            globalInventory.nanoInjection = playerStats.nanoInjection;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+
+            // Simpan state lokal
+            localStorage.setItem('hadidraSaveData', JSON.stringify(playerStats));
+        }
+
+        function setReqStyle(elId, hasEnough) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (hasEnough) {
+                el.classList.remove('red'); el.classList.add('green');
+            } else {
+                el.classList.remove('green'); el.classList.add('red');
+            }
+        }
+
+        let typeTimer;
+        function typeDialog(text) {
+            const el = document.getElementById('terminal-dialog');
+            el.innerHTML = "";
+            let i = 0; const speed = 15;
+            clearTimeout(typeTimer);
+            function type() {
+                if (i < text.length) {
+                    el.innerHTML += text.charAt(i); i++;
+                    typeTimer = setTimeout(type, speed);
+                } else {
+                    el.innerHTML += '<span class="cursor-blink"></span>';
+                }
+            }
+            type();
+        }
+
+        function updateUI() {
+            document.getElementById('inv-titanium').innerText = playerStats.titaniumPlate || 0;
+            document.getElementById('inv-reactor').innerText = playerStats.reactorCore || 0;
+            document.getElementById('inv-coolant').innerText = playerStats.coolantFluid || 0;
+            document.getElementById('inv-nano').innerText = playerStats.nanobotCapsule || 0;
+            
+            document.getElementById('inv-weapon').innerText = playerStats.weapon || 'Tangan Kosong';
+            document.getElementById('inv-injection').innerText = `${playerStats.nanoInjection || 0}x Injeksi Nanobot`;
+
+            let canWeap1 = (playerStats.titaniumPlate || 0) >= COST_WEAPON.titanium;
+            let canWeap2 = (playerStats.reactorCore || 0) >= COST_WEAPON.reactor;
+            setReqStyle('req-clay-1', canWeap1);
+            setReqStyle('req-clay-2', canWeap2);
+            
+            const btnClay = document.getElementById('btn-claymore');
+            if (playerStats.weapon === 'Claymore Titanium') {
+                btnClay.innerText = "[ INSTALLED ]";
+                btnClay.disabled = true;
+                btnClay.style.background = "var(--success)";
+                btnClay.style.color = "#000";
+                document.getElementById('card-claymore').classList.add('owned');
+            } else {
+                btnClay.disabled = !(canWeap1 && canWeap2);
+            }
+
+            let canHeal1 = (playerStats.coolantFluid || 0) >= COST_HEALER.coolant;
+            let canHeal2 = (playerStats.nanobotCapsule || 0) >= COST_HEALER.nano;
+            setReqStyle('req-heal-1', canHeal1);
+            setReqStyle('req-heal-2', canHeal2);
+            document.getElementById('btn-healer').disabled = !(canHeal1 && canHeal2);
+        }
+
+        // --- 3. CRAFTING FUNCTIONS ---
+        function craftWeapon() {
+            if ((playerStats.titaniumPlate || 0) >= COST_WEAPON.titanium && (playerStats.reactorCore || 0) >= COST_WEAPON.reactor) {
+                playerStats.titaniumPlate -= COST_WEAPON.titanium;
+                playerStats.reactorCore -= COST_WEAPON.reactor;
+                playerStats.weapon = 'Claymore Titanium';
+                
+                saveData(); updateUI();
+                
+                typeDialog("> PROSES FABRIKASI DIMULAI...<br>> MENGELAS PLAT TITANIUM... [OK]<br>> MEMASUKKAN INTI REAKTOR... [OK]<br>> <span style='color:var(--success);'>FABRIKASI SELESAI.</span><br>> CLAYMORE TITANIUM TELAH DILENGKAPKAN KE SISTEM PERSENJATAAN.");
+            }
+        }
+
+        function craftHealer() {
+            if ((playerStats.coolantFluid || 0) >= COST_HEALER.coolant && (playerStats.nanobotCapsule || 0) >= COST_HEALER.nano) {
+                playerStats.coolantFluid -= COST_HEALER.coolant;
+                playerStats.nanobotCapsule -= COST_HEALER.nano;
+                if(!playerStats.nanoInjection) playerStats.nanoInjection = 0;
+                playerStats.nanoInjection += 1;
+                
+                saveData(); updateUI();
+                
+                typeDialog("> SINTESIS NANOBOT DIMULAI...<br>> MENCAMPUR CAIRAN PENDINGIN... [OK]<br>> <span style='color:var(--success);'>SINTESIS SELESAI.</span><br>> +1 INJEKSI NANOBOT DITAMBAHKAN KE PENYIMPANAN MEDIS.");
+            }
+        }
+
+        // --- 4. NAVIGASI KELUAR ---
+        function kembaliKeHub() { 
+            saveData();
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>
