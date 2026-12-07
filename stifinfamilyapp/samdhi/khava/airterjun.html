@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Air Terjun Ilusi - Khava</title>
+    <style>
+        :root {
+            --astral-bg: #020617; --water-dark: #082f49; --water-panel: rgba(8, 47, 73, 0.85);
+            --sol-color: #3b82f6;
+            --sel-color: #06b6d4;
+            --star-gold: #fde047; --danger-red: #ef4444; --success: #10b981;
+            --text-astral: #e0f2fe; --glass-border: rgba(59, 130, 246, 0.4);
+            --rare-gold: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #0c4a6e 0%, var(--astral-bg) 100%);
+            color: var(--text-astral); display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--sol-color); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(59, 130, 246, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--sol-color);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--sol-color), var(--sel-color)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--sol-color); color: var(--sol-color);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--sol-color); color: #fff; box-shadow: 0 0 15px var(--sol-color); }
+
+        /* Ambient Water Droplets flowing UPWARDS */
+        .ambient-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;}
+        .drop-bg { position: absolute; width: 4px; height: 15px; border-radius: 5px; opacity: 0; animation: flow-up infinite linear; }
+        @keyframes flow-up { 0% { transform: translateY(100vh); opacity: 0; } 20% { opacity: 0.4; } 80% { opacity: 0.4; } 100% { transform: translateY(-10vh); opacity: 0; } }
+
+        /* KOTAK UTAMA */
+        .hub-container {
+            width: 1100px; height: 650px; background: var(--water-panel);
+            border: 2px solid var(--glass-border); border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 0 40px rgba(6, 182, 212, 0.1);
+            display: flex; position: relative; z-index: 10; backdrop-filter: blur(15px); overflow: hidden;
+        }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; transition: 0.5s ease; opacity: 1; pointer-events: all; }
+        .scene-hidden { opacity: 0 !important; pointer-events: none !important; z-index: -1; transform: scale(0.95); }
+
+        /* DIALOG OVERLAY */
+        #dialog-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.95); z-index: 100; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; padding: 40px; text-align: center;
+            transition: opacity 0.8s ease; backdrop-filter: blur(10px);
+        }
+        .npc-main-avatar { font-size: 80px; margin-bottom: 20px; filter: drop-shadow(0 0 20px var(--sol-color)); animation: pulse-glow 2s infinite alternate;}
+        @keyframes pulse-glow { from { transform: scale(0.95); filter: drop-shadow(0 0 10px var(--sol-color)); } to { transform: scale(1.05); filter: drop-shadow(0 0 40px var(--sol-color)); } }
+        
+        .dialog-box { width: 800px; max-width: 100%; }
+        .d-name { font-size: 20px; color: var(--sol-color); font-weight: bold; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 20px; }
+        .d-text { font-size: 18px; color: #e2e8f0; line-height: 1.8; font-style: italic; display: flex; flex-direction: column; gap: 15px;}
+        .d-text p { margin: 0; opacity: 0; transform: translateY(15px); transition: all 1s ease; }
+        .d-text p.visible { opacity: 1; transform: translateY(0); }
+        .btn-next { background: transparent; border: 1px solid var(--sol-color); color: var(--sol-color); padding: 12px 30px; border-radius: 30px; font-size: 14px; font-weight: bold; cursor: pointer; letter-spacing: 2px; text-transform: uppercase; transition: 0.3s; margin-top: 40px; display: none;}
+        .btn-next:hover { background: var(--sol-color); color: #fff; box-shadow: 0 0 20px var(--sol-color); }
+
+        /* SCENE: LOBBY HUB */
+        #scene-lobby { flex-direction: column; padding: 40px; box-sizing: border-box; background: rgba(8, 47, 73, 0.9);}
+        .lobby-title { font-size: 28px; color: var(--text-astral); text-align: center; border-bottom: 2px dashed var(--glass-border); padding-bottom: 10px; margin-top: 0; font-weight: 300;}
+        .path-container { display: flex; gap: 30px; height: 100%; margin-top: 20px;}
+        .path-card { flex: 1; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 20px; padding: 40px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; text-align: center;}
+        .path-card:hover { transform: translateY(-5px); background: rgba(0,0,0,0.6);}
+        .path-card.sol:hover { border-color: var(--sol-color); box-shadow: 0 0 30px rgba(59, 130, 246, 0.2); }
+        .path-card.sel:hover { border-color: var(--sel-color); box-shadow: 0 0 30px rgba(6, 182, 212, 0.2); }
+
+        /* QUEST BOARD GENERAL */
+        .npc-panel { flex: 1; border-right: 1px dashed var(--glass-border); padding: 40px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .npc-avatar { font-size: 80px; margin-bottom: 15px; animation: float-icon 3s infinite alternate ease-in-out; }
+        @keyframes float-icon { from { transform: translateY(0px); } to { transform: translateY(-15px); } }
+        .npc-title { font-size: 14px; font-style: italic; margin-bottom: 30px; }
+        .npc-chat { padding: 20px; border-radius: 15px; font-size: 14px; line-height: 1.6; font-style: italic; background: rgba(0,0,0,0.5); width: 100%; border-left: 3px solid;}
+        
+        .quest-panel { flex: 2; padding: 40px; display: flex; flex-direction: column;}
+        .sys-header { font-size: 24px; border-bottom: 1px dashed; padding-bottom: 10px; margin-top: 0; font-weight: 300; text-transform: uppercase; letter-spacing: 2px;}
+        .quest-list { display: flex; flex-direction: column; gap: 15px; overflow-y: auto; padding-right: 10px; margin-bottom: 20px;}
+        
+        .quest-btn { background: rgba(15, 23, 42, 0.6); border: 1px solid; padding: 15px 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.3s; text-align: left; }
+        .quest-btn:hover { background: rgba(255,255,255,0.05); transform: translateX(10px);}
+        .quest-btn.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        .quest-btn.done { border-color: var(--success) !important; background: rgba(16, 185, 129, 0.05); pointer-events: none;}
+        .quest-info strong { display: block; font-size: 16px; margin-bottom: 5px; letter-spacing: 1px; text-transform: uppercase;}
+        .quest-btn.done .quest-info strong { color: var(--success) !important; }
+        .quest-info span { font-size: 12px; color: #94a3b8; }
+        
+        .btn-claim { background: var(--star-gold); color: #000; border: none; padding: 15px; border-radius: 15px; font-weight: bold; font-size: 16px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; margin-top: auto; transition: 0.3s; box-shadow: 0 10px 20px rgba(253, 224, 71, 0.2);}
+        .btn-claim:hover { transform: scale(1.02); filter: brightness(1.2); }
+        .btn-claim:disabled { background: #334155; color: #64748b; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        /* MINIGAME SCENE WRAPPER */
+        .minigame-scene { background: rgba(2, 6, 23, 0.95); flex-direction: column; justify-content: center; align-items: center; z-index: 40; backdrop-filter: blur(10px); }
+        .mg-board { background: rgba(8, 47, 73, 0.9); padding: 30px; border: 1px solid; border-radius: 20px; text-align: center; position: relative;}
+        .mg-title { font-size: 20px; font-weight: 300; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 2px;}
+        .btn-back-mg { position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%); background: transparent; border: 1px solid #475569; color: #94a3b8; padding: 10px 20px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .btn-back-mg:hover { border-color: var(--text-astral); color: var(--text-astral); }
+
+        /* === MINIGAMES === */
+        .flow-grid { display: grid; grid-template-columns: repeat(3, 80px); gap: 15px; margin: 30px auto; justify-content: center; }
+        .flow-tile { height: 80px; font-size: 40px; cursor: pointer; transition: 0.3s; background: rgba(0,0,0,0.5); border: 2px solid #334155; border-radius: 10px; display: flex; align-items: center; justify-content: center;}
+        .flow-tile:hover { border-color: var(--sol-color); background: rgba(59, 130, 246, 0.1); }
+        .flow-up { animation: subtle-up 1s infinite alternate; }
+        .flow-down { animation: subtle-down 1s infinite alternate; }
+        @keyframes subtle-up { from {transform: translateY(5px);} to {transform: translateY(-5px);} }
+        @keyframes subtle-down { from {transform: translateY(-5px);} to {transform: translateY(5px);} }
+
+        .timeline-container { display: flex; flex-direction: column; gap: 20px; margin: 20px 0; align-items: center;}
+        .timeline-box { border: 1px dashed var(--glass-border); padding: 15px; border-radius: 15px; width: 350px;}
+        .timeline-title { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; font-weight: bold;}
+        .lane-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .lane-slot { height: 60px; background: rgba(0,0,0,0.4); border: 1px solid var(--water-dark); border-radius: 10px; display: flex; justify-content: center; align-items: center; font-size: 24px; transition: 0.3s;}
+        .slot-danger { background: rgba(239, 68, 68, 0.2); border-color: var(--danger-red); box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);}
+        .slot-safe { background: rgba(59, 130, 246, 0.2); border-color: var(--sol-color); }
+        .btn-lane { cursor: pointer; color: #fff; }
+        .btn-lane:hover { background: var(--sol-color); color: #fff; }
+        .player-shield { font-size: 30px; filter: drop-shadow(0 0 10px var(--sol-color)); }
+        #q1-timer { width: 100%; height: 5px; background: rgba(255,255,255,0.2); margin-top: 10px; border-radius: 5px; overflow: hidden; }
+        #q1-bar { height: 100%; width: 100%; background: var(--sol-color); transition: width 0.1s linear; }
+
+        .illusion-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 30px 0; justify-items: center;}
+        .mirror-portal { width: 100px; height: 100px; border-radius: 50%; background: radial-gradient(circle, #0c4a6e 0%, #020617 100%); border: 2px solid var(--sol-color); display: flex; justify-content: center; align-items: center; cursor: pointer; position: relative; overflow: hidden; transition: 0.3s; }
+        .mirror-portal:hover { border-color: #fff; box-shadow: 0 0 20px #fff; transform: scale(1.05);}
+        .portal-core { width: 30px; height: 30px; background: var(--sol-color); border-radius: 50%; filter: blur(5px); }
+        .pulse-true { animation: core-pulse 2s infinite alternate ease-in-out; }
+        .pulse-fake1 { animation: core-pulse 0.5s infinite alternate ease-in-out; }
+        .pulse-fake2 { animation: core-pulse 3.5s infinite alternate linear; }
+        .pulse-fake3 { animation: core-pulse 1.2s infinite alternate ease-in; }
+        @keyframes core-pulse { 0% { transform: scale(0.5); opacity: 0.3; } 100% { transform: scale(1.5); opacity: 1; } }
+        .true-source { width: 40px; height: 40px; border-radius: 50%; background: var(--sol-color); margin: 0 auto 20px auto; box-shadow: 0 0 30px var(--sol-color); animation: core-pulse 2s infinite alternate ease-in-out; }
+
+        .reverse-board { margin: 30px 0; padding: 30px; background: rgba(0,0,0,0.5); border-radius: 15px; border: 1px dashed var(--sel-color);}
+        .prompt-text { font-size: 32px; font-weight: bold; color: var(--text-astral); margin-bottom: 10px; letter-spacing: 2px;}
+        .prompt-warning { font-size: 14px; color: var(--danger-red); font-style: italic; margin-bottom: 30px;}
+        .btn-reverse-group { display: flex; justify-content: center; gap: 20px; }
+        .btn-rev { width: 150px; padding: 20px; background: transparent; border: 2px solid var(--sel-color); color: var(--sel-color); border-radius: 15px; font-size: 20px; font-weight: bold; cursor: pointer; transition: 0.2s;}
+        .btn-rev:hover { background: var(--sel-color); color: #000; box-shadow: 0 0 15px var(--sel-color);}
+
+        .elim-grid { display: grid; grid-template-columns: repeat(2, 100px); gap: 20px; margin: 30px auto; justify-content: center; }
+        .elim-tile { height: 100px; font-size: 50px; cursor: pointer; transition: 0.3s; background: rgba(0,0,0,0.5); border: 2px solid var(--sel-color); border-radius: 15px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;}
+        .elim-tile:hover { background: rgba(6, 182, 212, 0.2); }
+        .elim-tile.hidden { opacity: 0; transform: scale(0); pointer-events: none; }
+        .glitch-overlay { position: absolute; width: 100%; height: 100%; background: rgba(239, 68, 68, 0.2); display: none; }
+        .elim-tile.fake .glitch-overlay { display: block; animation: elim-glitch 2s infinite; }
+        @keyframes elim-glitch { 0%, 90% {opacity:0;} 95% {opacity:1;} 100% {opacity:0;} }
+
+        .inv-grid-container { position: relative; margin: 30px auto; width: 260px; height: 260px; }
+        .inv-grid { display: grid; grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(3, 80px); gap: 10px; }
+        .inv-tile { background: rgba(0,0,0,0.4); border: 2px solid var(--water-dark); border-radius: 10px; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 30px; transition: 0.2s; }
+        .inv-tile:hover { border-color: var(--sel-color); background: rgba(6, 182, 212, 0.1); }
+        .inv-tile.shadow-target { background: rgba(239, 68, 68, 0.2); border-color: var(--danger-red); box-shadow: inset 0 0 15px rgba(239, 68, 68, 0.5); pointer-events: none;}
+        .inv-tile.shadow-target::after { content: '⚠️'; filter: drop-shadow(0 0 5px var(--danger-red));}
+        .center-tile { background: rgba(255,255,255,0.05); border-color: #334155; pointer-events: none; }
+        .center-tile::after { content: '🪞'; opacity: 0.5; }
+
+        /* LOOT SCREEN */
+        #loot-screen { background: rgba(2, 6, 23, 0.98); z-index: 200; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .loot-grid { display: flex; gap: 20px; margin: 40px 0; }
+        .loot-box { background: rgba(15, 23, 42, 0.8); border: 1px solid var(--glass-border); padding: 20px; border-radius: 15px; width: 120px; animation: popIn 0.5s ease backwards; }
+        .loot-box.rare { border-color: var(--rare-gold); box-shadow: 0 0 20px rgba(251, 191, 36, 0.2); background: rgba(251, 191, 36, 0.05); }
+        .loot-icon { font-size: 40px; margin-bottom: 10px; }
+        .loot-qty { font-size: 18px; font-weight: bold; color: var(--text-astral); }
+        .loot-name { font-size: 11px; color: #94a3b8; margin-top: 5px; }
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 80% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">👁️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="ambient-container" id="ambient-container"></div>
+
+    <div class="hub-container">
+
+        <div id="dialog-overlay">
+            <div class="npc-main-avatar">💧</div>
+            <div class="dialog-box">
+                <div class="d-name">Ketua Optimyra</div>
+                <div class="d-text" id="optimyra-text"></div>
+            </div>
+            <button class="btn-next" id="btn-to-lobby" onclick="tutupOptimyra()">Pilih Penasihat</button>
+        </div>
+
+        <div id="scene-lobby" class="scene">
+            <h2 class="lobby-title">BENTURAN LOGIKA</h2>
+            <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;">Air di sini mengalir melawan kodratnya. Tentukan caramu menembus anomali ini.</p>
+            
+            <div class="path-container">
+                <div class="path-card sol" onclick="pilihJalur('solvion')">
+                    <div style="font-size: 60px; margin-bottom: 15px; filter: drop-shadow(0 0 10px var(--sol-color));">⏳</div>
+                    <h3 style="color: var(--sol-color); margin: 0 0 10px 0;">JALUR SOLVION</h3>
+                    <p style="font-size: 13px; color: #cbd5e1;">Waktu & Realitas. Pecahkan anomali aliran, antisipasi masa depan, dan selaraskan konflik kebenaran.</p>
+                </div>
+                <div class="path-card sel" onclick="pilihJalur('selectra')">
+                    <div style="font-size: 60px; margin-bottom: 15px; filter: drop-shadow(0 0 10px var(--sel-color));">🔀</div>
+                    <h3 style="color: var(--sel-color); margin: 0 0 10px 0;">JALUR SELECTRA</h3>
+                    <p style="font-size: 13px; color: #cbd5e1;">Probabilitas & Eliminasi. Bertindak berlawanan arah, musnahkan opsi salah, dan raba jalur tanpa petunjuk.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-solvion" class="scene scene-hidden" style="border-top: 4px solid var(--sol-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="color: var(--sol-color); text-shadow: 0 0 20px var(--sol-color);">🌊</div>
+                <div class="d-name" style="color: var(--sol-color); margin-bottom: 5px;">Solvion</div>
+                <div class="npc-title" style="color: var(--sol-color);">Penenun Aliran Waktu</div>
+                <div class="npc-chat" style="color: var(--sol-color); border-color: var(--sol-color);" id="sol-chat">
+                    "Hukum sebab-akibat tidak berlaku mutlak di sini. Air memantulkan apa yang akan terjadi. Bertindaklah mendahului waktu untuk merajut realitas yang benar."
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--sol-color); border-color: var(--sol-color);">Tugas Waktu & Realitas</h2>
+                <div class="quest-list">
+                    <div class="quest-btn" style="border-color: var(--sol-color);" id="btn-sol-q1" onclick="bukaMG('sol', 1)">
+                        <div class="quest-info"><strong style="color: var(--sol-color);">1. Aliran Tak Logis</strong><span>Temukan anomali air yang jatuh ke bawah.</span></div>
+                        <div class="quest-mark" id="qm-sol-1">⬇️</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--sol-color);" id="btn-sol-q2" onclick="bukaMG('sol', 2)">
+                        <div class="quest-info"><strong style="color: var(--sol-color);">2. Pilihan Masa Depan</strong><span>Hindari takdir buruk sebelum waktu habis.</span></div>
+                        <div class="quest-mark" id="qm-sol-2">⏳</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--sol-color);" id="btn-sol-q3" onclick="bukaMG('sol', 3)">
+                        <div class="quest-info"><strong style="color: var(--sol-color);">3. Konflik Realitas</strong><span>Pilih portal dengan denyut sinkron sempurna.</span></div>
+                        <div class="quest-mark" id="qm-sol-3">🪞</div>
+                    </div>
+                </div>
+                <button class="btn-claim" id="btn-claim-sol" disabled onclick="klaimReward('solvion')">Klaim Esensi Waktu</button>
+            </div>
+        </div>
+
+        <div id="scene-selectra" class="scene scene-hidden" style="border-top: 4px solid var(--sel-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="color: var(--sel-color); text-shadow: 0 0 20px var(--sel-color);">🌀</div>
+                <div class="d-name" style="color: var(--sel-color); margin-bottom: 5px;">Selectra</div>
+                <div class="npc-title" style="color: var(--sel-color);">Penguasa Probabilitas</div>
+                <div class="npc-chat" style="color: var(--sel-color); border-color: var(--sel-color);" id="sel-chat">
+                    "Dalam lautan kemungkinan, logika linear adalah jebakan. Tepis ilusi, hancurkan opsi yang salah, dan melangkahlah bahkan saat kau tak melihat jalan."
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--sel-color); border-color: var(--sel-color);">Tugas Spasial Probabilitas</h2>
+                <div class="quest-list">
+                    <div class="quest-btn" style="border-color: var(--sel-color);" id="btn-sel-q1" onclick="bukaMG('sel', 1)">
+                        <div class="quest-info"><strong style="color: var(--sel-color);">1. Lawan Kemungkinan</strong><span>Pilih instruksi yang berlawanan arah.</span></div>
+                        <div class="quest-mark" id="qm-sel-1">🔀</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--sel-color);" id="btn-sel-q2" onclick="bukaMG('sel', 2)">
+                        <div class="quest-info"><strong style="color: var(--sel-color);">2. Eliminasi Kesalahan</strong><span>Hancurkan semua ilusi dan sisakan realitas.</span></div>
+                        <div class="quest-mark" id="qm-sel-2">❌</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--sel-color);" id="btn-sel-q3" onclick="bukaMG('sel', 3)">
+                        <div class="quest-info"><strong style="color: var(--sel-color);">3. Jalur Tanpa Petunjuk</strong><span>Navigasi cermin menyilang secara diagonal.</span></div>
+                        <div class="quest-mark" id="qm-sel-3">🧭</div>
+                    </div>
+                </div>
+                <button class="btn-claim" id="btn-claim-sel" disabled onclick="klaimReward('selectra')">Klaim Esensi Spasial</button>
+            </div>
+        </div>
+
+        <!-- MINI GAMES SOLVION -->
+        <div id="scene-sol-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 400px; border-color: var(--sol-color); box-shadow: 0 0 30px rgba(59, 130, 246, 0.2);">
+                <div class="mg-title" style="color: var(--sol-color);">Aliran Tak Logis</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Air terjun ini mengalir ke ATAS. Klik satu-satunya aliran yang jatuh ke BAWAH!</p>
+                <div class="flow-grid" id="sol-mg1-grid"></div>
+                <div id="sol-q1-msg" style="font-weight: bold; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('sol', 1)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-sol-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--sol-color); box-shadow: 0 0 30px rgba(59, 130, 246, 0.2);">
+                <div class="mg-title" style="color: var(--sol-color);">Pilihan Masa Depan</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Hindari takdir buruk (⚠️) yang ada di layar masa depan!</p>
+                <div class="timeline-container">
+                    <div class="timeline-box" style="background: rgba(239, 68, 68, 0.05);">
+                        <div class="timeline-title" style="color: var(--danger-red);">Masa Depan (T+3 Detik)</div>
+                        <div class="lane-grid" id="future-lanes">
+                            <div class="lane-slot"></div><div class="lane-slot"></div><div class="lane-slot"></div>
+                        </div>
+                    </div>
+                    <div class="timeline-box" style="background: rgba(59, 130, 246, 0.05);">
+                        <div class="timeline-title" style="color: var(--sol-color);">Saat Ini (Sekarang)</div>
+                        <div class="lane-grid">
+                            <div class="lane-slot btn-lane" onclick="klikTimeline(0)" id="lane-0"></div>
+                            <div class="lane-slot btn-lane" onclick="klikTimeline(1)" id="lane-1"></div>
+                            <div class="lane-slot btn-lane" onclick="klikTimeline(2)" id="lane-2"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="q1-timer"><div id="q1-bar"></div></div>
+                <div id="sol-q2-msg" style="font-weight: bold; margin-top: 15px; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('sol', 2)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-sol-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--sol-color); box-shadow: 0 0 30px rgba(59, 130, 246, 0.2);">
+                <div class="mg-title" style="color: var(--sol-color);">Konflik Realitas</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Pilih portal dengan denyut yang sinkron dengan Inti Air.</p>
+                <div class="timeline-title" style="color: var(--sol-color); margin-bottom: 5px;">Inti Air</div>
+                <div class="true-source"></div>
+                <div class="illusion-grid" id="portal-grid"></div>
+                <div id="sol-q3-msg" style="font-weight: bold; margin-top: 20px; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('sol', 3)">Batal</button>
+            </div>
+        </div>
+
+        <!-- MINI GAMES SELECTRA -->
+        <div id="scene-sel-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--sel-color); box-shadow: 0 0 30px rgba(6, 182, 212, 0.2);">
+                <div class="mg-title" style="color: var(--sel-color);">Lawan Kemungkinan</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Pilih instruksi yang BERLAWANAN dari layar! (Mencapai 3/3)</p>
+                <div class="reverse-board">
+                    <div class="prompt-text" id="rev-prompt">PERINTAH: KIRI</div>
+                    <div class="prompt-warning">Gunakan Logika Terbalik!</div>
+                    <div class="btn-reverse-group">
+                        <button class="btn-rev" onclick="jawabReverse('KIRI')">KIRI</button>
+                        <button class="btn-rev" onclick="jawabReverse('KANAN')">KANAN</button>
+                    </div>
+                </div>
+                <div id="sel-q1-msg" style="font-weight: bold; margin-top: 10px; height: 20px;"></div>
+                <p style="font-size: 12px; color: #94a3b8;" id="sel-q1-score">Berhasil: 0 / 3</p>
+                <button class="btn-back-mg" onclick="tutupMG('sel', 1)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-sel-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 400px; border-color: var(--sel-color); box-shadow: 0 0 30px rgba(6, 182, 212, 0.2);">
+                <div class="mg-title" style="color: var(--sel-color);">Eliminasi Kesalahan</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Ada 3 ilusi yang sesekali memunculkan (Glitch merah). Klik mereka untuk menghancurkannya. Jangan sentuh 1 realitas yang murni!</p>
+                <div class="elim-grid" id="sel-mg2-grid"></div>
+                <div id="sel-q2-msg" style="font-weight: bold; margin-top: 20px; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('sel', 2)">Batal</button>
+            </div>
+        </div>
+
+        <div id="scene-sel-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--sel-color); box-shadow: 0 0 30px rgba(6, 182, 212, 0.2);">
+                <div class="mg-title" style="color: var(--sel-color);">Jalur Tanpa Petunjuk</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Bahaya (⚠️) muncul! Klik posisi yang <b>berlawanan menyilang</b> pusat cermin untuk menghindar! (Mencapai 3/3)</p>
+                <div class="inv-grid-container">
+                    <div class="inv-grid" id="inv-grid"></div>
+                </div>
+                <div id="sel-q3-msg" style="font-weight: bold; margin-top: 10px; height: 20px;"></div>
+                <p style="font-size: 12px; color: #94a3b8;" id="sel-q3-score">Berhasil: 0 / 3</p>
+                <button class="btn-back-mg" onclick="tutupMG('sel', 3)">Batal</button>
+            </div>
+        </div>
+
+        <div id="loot-screen" class="scene scene-hidden">
+            <h1 style="color: var(--star-gold); letter-spacing: 4px; text-transform: uppercase;">Realitas Tertata</h1>
+            <p style="color: #cbd5e1; font-style: italic; font-size: 16px;">"Air Terjun Ilusi kembali tenang. Ekstrak material anomali disimpan."</p>
+            <div class="loot-grid" id="loot-container"></div>
+            <button class="btn-claim" style="width: 300px; margin-top: 20px;" onclick="kembaliKePemukiman()">Kembali ke Pemukiman</button>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- AMBIENT ---
+        for(let i=0; i<40; i++) {
+            let s = document.createElement('div'); s.className = 'drop-bg';
+            s.style.left = Math.random() * 100 + '%';
+            s.style.animationDelay = (Math.random() * 5) + 's';
+            s.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            s.style.backgroundColor = Math.random() > 0.5 ? "var(--sol-color)" : "var(--sel-color)";
+            s.style.boxShadow = `0 0 5px ${s.style.backgroundColor}`;
+            document.getElementById('ambient-container').appendChild(s);
+        }
+
+        // --- ENGINE NARASI (OPTIMYRA) ---
+        const optimyraLines = [
+            "Selamat datang di Air Terjun Ilusi, tempat di mana waktu mengalir terbalik.",
+            "Gravitasi tidak memiliki kuasa di sini, begitu pula dengan kepastian.",
+            "Untuk melangkah maju, kau harus menyelesaikan konflik antara probabilitas dan realitas.",
+            "Pilih penasihatmu: Solvion yang membaca riak waktu, atau Selectra yang menyaring ilusi."
+        ];
+        let oIndex = 0; let oTimer;
+
+        function startOptimyra() {
+            if (oIndex < optimyraLines.length) {
+                let p = document.createElement('p'); p.innerHTML = optimyraLines[oIndex];
+                document.getElementById('optimyra-text').appendChild(p);
+                void p.offsetWidth; p.classList.add('visible');
+                oIndex++; oTimer = setTimeout(startOptimyra, 2500);
+            } else { document.getElementById('btn-to-lobby').style.display = 'block'; }
+        }
+
+        function tutupOptimyra() {
+            document.getElementById('dialog-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('dialog-overlay').style.display = 'none'; }, 800);
+        }
+
+        window.onload = () => {
+            if(sessionStorage.getItem('khavaWaterfallIntro')) {
+                document.getElementById('dialog-overlay').style.display = 'none';
+            } else {
+                sessionStorage.setItem('khavaWaterfallIntro', 'true');
+                startOptimyra();
+            }
+        };
+
+        // --- SCENE ROUTING ---
+        let solStatus = [false, false, false];
+        let selStatus = [false, false, false];
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => { document.getElementById(showId).classList.remove('scene-hidden'); }, 500);
+        }
+
+        function pilihJalur(path) { switchScene('scene-lobby', `scene-${path}`); }
+
+        function bukaMG(npc, num) { switchScene(`scene-${npc === 'sol' ? 'solvion' : 'selectra'}`, `scene-${npc}-mg${num}`); initMG(npc, num); }
+        function tutupMG(npc, num) { switchScene(`scene-${npc}-mg${num}`, `scene-${npc === 'sol' ? 'solvion' : 'selectra'}`); clearMGIntervals(); }
+
+        function checkQuest(npc) {
+            let status = npc === 'sol' ? solStatus : selStatus;
+            if(status[0]) { document.getElementById(`btn-${npc}-q2`).classList.remove('locked'); }
+            if(status[1]) { document.getElementById(`btn-${npc}-q3`).classList.remove('locked'); }
+            
+            if(status[0] && status[1] && status[2]) {
+                document.getElementById(`btn-claim-${npc}`).disabled = false;
+                document.getElementById(`${npc}-chat`).innerText = "Kau berhasil mengalahkan ilusi dimensi ini. Ambillah hakmu.";
+                document.getElementById(`${npc}-chat`).style.borderColor = "var(--success)";
+            }
+        }
+
+        function clearMGIntervals() { clearInterval(q1Timer); }
+
+        function initMG(npc, num) {
+            if(npc === 'sol' && num === 1) initSolMG1();
+            if(npc === 'sol' && num === 2) mulaiTimeline();
+            if(npc === 'sol' && num === 3) generatePortals();
+            if(npc === 'sel' && num === 1) { selQ1Score = 0; document.getElementById('sel-q1-score').innerText = `Berhasil: 0 / 3`; nextReverseRound(); }
+            if(npc === 'sel' && num === 2) initSelMG2();
+            if(npc === 'sel' && num === 3) { selQ3Score = 0; document.getElementById('sel-q3-score').innerText = `Berhasil: 0 / 3`; initInvGrid(); }
+        }
+
+        // === SOLVION MG1 ===
+        let targetIllogical = -1;
+        function initSolMG1() {
+            const grid = document.getElementById('sol-mg1-grid'); grid.innerHTML = '';
+            targetIllogical = Math.floor(Math.random() * 9);
+            for(let i=0; i<9; i++) {
+                let tile = document.createElement('div');
+                tile.className = 'flow-tile ' + (i === targetIllogical ? 'flow-down' : 'flow-up');
+                tile.innerHTML = (i === targetIllogical ? '💧' : '🌊');
+                tile.onclick = () => cekAliran(i, tile);
+                grid.appendChild(tile);
+            }
+        }
+        function cekAliran(i, tile) {
+            if(solStatus[0]) return;
+            if(i === targetIllogical) {
+                document.getElementById('sol-q1-msg').style.color = "var(--success)"; document.getElementById('sol-q1-msg').innerText = "Anomali Ditemukan!"; solStatus[0] = true;
+                tile.style.borderColor = "var(--success)"; tile.style.background = "var(--success)";
+                document.getElementById('btn-sol-q1').classList.add('done'); document.getElementById('qm-sol-1').innerText = "✅";
+                setTimeout(() => { tutupMG('sol', 1); checkQuest('sol'); }, 1000);
+            } else {
+                document.getElementById('sol-q1-msg').style.color = "var(--danger-red)"; document.getElementById('sol-q1-msg').innerText = "Itu aliran wajar di dimensi ini!";
+                setTimeout(() => { document.getElementById('sol-q1-msg').innerText = ""; initSolMG1(); }, 1000);
+            }
+        }
+
+        // === SOLVION MG2 ===
+        let q1SafeLane = -1, q1Timer, q1TimeLeft = 100, playerHasActed = false;
+        function mulaiTimeline() {
+            playerHasActed = false; q1TimeLeft = 100;
+            document.getElementById('q1-bar').style.width = '100%'; document.getElementById('sol-q2-msg').innerText = "";
+            for(let i=0; i<3; i++) { document.getElementById(`lane-${i}`).innerHTML = ""; }
+
+            q1SafeLane = Math.floor(Math.random() * 3);
+            const futureSlots = document.getElementById('future-lanes').children;
+            for(let i=0; i<3; i++) {
+                futureSlots[i].className = 'lane-slot'; futureSlots[i].innerHTML = '';
+                if(i !== q1SafeLane) { futureSlots[i].classList.add('slot-danger'); futureSlots[i].innerHTML = '⚠️'; } 
+                else { futureSlots[i].classList.add('slot-safe'); }
+            }
+
+            clearInterval(q1Timer);
+            q1Timer = setInterval(() => {
+                q1TimeLeft -= 2; document.getElementById('q1-bar').style.width = Math.max(0, q1TimeLeft) + '%';
+                if(q1TimeLeft <= 0) { clearInterval(q1Timer); if(!playerHasActed) gagalTimeline("Waktu habis!"); }
+            }, 60);
+        }
+        function klikTimeline(lane) {
+            if(playerHasActed || solStatus[1]) return;
+            playerHasActed = true; clearInterval(q1Timer);
+            document.getElementById(`lane-${lane}`).innerHTML = '<div class="player-shield">🛡️</div>';
+            if(lane === q1SafeLane) {
+                document.getElementById('sol-q2-msg').style.color = "var(--success)"; document.getElementById('sol-q2-msg').innerText = "Takdir Berhasil Dihindari!"; solStatus[1] = true;
+                document.getElementById('btn-sol-q2').classList.add('done'); document.getElementById('qm-sol-2').innerText = "✅";
+                setTimeout(() => { tutupMG('sol', 2); checkQuest('sol'); }, 1500);
+            } else { gagalTimeline("Salah mengambil langkah!"); }
+        }
+        function gagalTimeline(pesan) {
+            document.getElementById('sol-q2-msg').style.color = "var(--danger-red)"; document.getElementById('sol-q2-msg').innerText = pesan;
+            setTimeout(mulaiTimeline, 2000);
+        }
+
+        // === SOLVION MG3 ===
+        function generatePortals() {
+            const grid = document.getElementById('portal-grid'); grid.innerHTML = "";
+            let anims = ['pulse-true', 'pulse-fake1', 'pulse-fake2', 'pulse-fake3'].sort(() => Math.random() - 0.5); 
+            anims.forEach(anim => {
+                let portal = document.createElement('div'); portal.className = 'mirror-portal';
+                portal.onclick = () => {
+                    if(solStatus[2]) return;
+                    if(anim === 'pulse-true') {
+                        portal.style.borderColor = "var(--success)"; document.getElementById('sol-q3-msg').style.color = "var(--success)"; document.getElementById('sol-q3-msg').innerText = "Sinkronisasi Sempurna!"; solStatus[2] = true;
+                        document.getElementById('btn-sol-q3').classList.add('done'); document.getElementById('qm-sol-3').innerText = "✅";
+                        setTimeout(() => { tutupMG('sol', 3); checkQuest('sol'); }, 1500);
+                    } else {
+                        portal.style.borderColor = "var(--danger-red)"; document.getElementById('sol-q3-msg').style.color = "var(--danger-red)"; document.getElementById('sol-q3-msg').innerText = "Denyut tidak selaras!";
+                        setTimeout(() => { document.getElementById('sol-q3-msg').innerText = ""; generatePortals(); }, 1000);
+                    }
+                };
+                let core = document.createElement('div'); core.className = `portal-core ${anim}`;
+                portal.appendChild(core); grid.appendChild(portal);
+            });
+        }
+
+        // === SELECTRA MG1 ===
+        let selQ1Score = 0, currentReverseTarget = "";
+        function nextReverseRound() {
+            if(selQ1Score >= 3) {
+                document.getElementById('sel-q1-msg').style.color = "var(--success)"; document.getElementById('sel-q1-msg').innerText = "Probabilitas Dikuasai!"; selStatus[0] = true;
+                document.getElementById('btn-sel-q1').classList.add('done'); document.getElementById('qm-sel-1').innerText = "✅";
+                setTimeout(() => { tutupMG('sel', 1); checkQuest('sel'); }, 1500); return;
+            }
+            let p = Math.random() > 0.5 ? 'KIRI' : 'KANAN';
+            currentReverseTarget = (p === 'KIRI') ? 'KANAN' : 'KIRI';
+            document.getElementById('rev-prompt').innerText = `PERINTAH: ${p}`;
+        }
+        function jawabReverse(jawaban) {
+            if(selStatus[0]) return;
+            if(jawaban === currentReverseTarget) {
+                selQ1Score++; document.getElementById('sel-q1-score').innerText = `Berhasil: ${selQ1Score} / 3`;
+                document.getElementById('sel-q1-msg').style.color = "var(--success)"; document.getElementById('sel-q1-msg').innerText = "Tepat!";
+                setTimeout(() => { document.getElementById('sel-q1-msg').innerText = ""; nextReverseRound(); }, 500);
+            } else {
+                selQ1Score = 0; document.getElementById('sel-q1-score').innerText = `Berhasil: 0 / 3`;
+                document.getElementById('sel-q1-msg').style.color = "var(--danger-red)"; document.getElementById('sel-q1-msg').innerText = "Gagal membalikkan logika! Ulangi.";
+                setTimeout(() => { document.getElementById('sel-q1-msg').innerText = ""; nextReverseRound(); }, 1500);
+            }
+        }
+
+        // === SELECTRA MG2 ===
+        let elimCount = 0, elimSafe = -1;
+        function initSelMG2() {
+            const grid = document.getElementById('sel-mg2-grid'); grid.innerHTML = '';
+            elimCount = 0; elimSafe = Math.floor(Math.random() * 4);
+            for(let i=0; i<4; i++) {
+                let tile = document.createElement('div');
+                tile.className = 'elim-tile ' + (i === elimSafe ? 'safe' : 'fake');
+                tile.innerHTML = '🪨<div class="glitch-overlay"></div>';
+                tile.onclick = () => klikElim(i, tile);
+                grid.appendChild(tile);
+            }
+        }
+        function klikElim(i, el) {
+            if(selStatus[1]) return;
+            if(i === elimSafe) {
+                document.getElementById('sel-q2-msg').style.color = "var(--danger-red)"; document.getElementById('sel-q2-msg').innerText = "Kau menghancurkan realitas! Diulang.";
+                setTimeout(() => { document.getElementById('sel-q2-msg').innerText = ""; initSelMG2(); }, 1500);
+            } else {
+                el.classList.add('hidden'); elimCount++;
+                if(elimCount === 3) {
+                    document.getElementById('sel-q2-msg').style.color = "var(--success)"; document.getElementById('sel-q2-msg').innerText = "Hanya Realitas yang tersisa!"; selStatus[1] = true;
+                    document.getElementById('btn-sel-q2').classList.add('done'); document.getElementById('qm-sel-2').innerText = "✅";
+                    document.getElementById('sel-mg2-grid').children[elimSafe].style.borderColor = "var(--success)";
+                    setTimeout(() => { tutupMG('sel', 2); checkQuest('sel'); }, 1500);
+                }
+            }
+        }
+
+        // === SELECTRA MG3 ===
+        let selQ3Score = 0, activeTargetIndex = -1;
+        const validIndices = [0, 1, 2, 3, 5, 6, 7, 8];
+        function initInvGrid() {
+            const grid = document.getElementById('inv-grid'); grid.innerHTML = "";
+            for(let i=0; i<9; i++) {
+                let tile = document.createElement('div');
+                if(i === 4) { tile.className = 'inv-tile center-tile'; } 
+                else { tile.className = 'inv-tile'; tile.id = `inv-${i}`; tile.onclick = () => klikInvTile(i, tile); }
+                grid.appendChild(tile);
+            }
+            nextInvRound();
+        }
+        function nextInvRound() {
+            if(selQ3Score >= 3) {
+                document.getElementById('sel-q3-msg').style.color = "var(--success)"; document.getElementById('sel-q3-msg').innerText = "Jalur Tertembus!"; selStatus[2] = true;
+                document.getElementById('btn-sel-q3').classList.add('done'); document.getElementById('qm-sel-3').innerText = "✅";
+                setTimeout(() => { tutupMG('sel', 3); checkQuest('sel'); }, 1500); return;
+            }
+            validIndices.forEach(idx => { let el = document.getElementById(`inv-${idx}`); el.className = 'inv-tile'; el.style.borderColor = ""; el.style.background = ""; });
+            activeTargetIndex = validIndices[Math.floor(Math.random() * validIndices.length)];
+            document.getElementById(`inv-${activeTargetIndex}`).classList.add('shadow-target');
+        }
+        function klikInvTile(clickedIndex, tileEl) {
+            if(selStatus[2]) return;
+            let correctOpposite = 8 - activeTargetIndex;
+            if(clickedIndex === correctOpposite) {
+                selQ3Score++; document.getElementById('sel-q3-score').innerText = `Berhasil: ${selQ3Score} / 3`;
+                tileEl.style.borderColor = "var(--success)"; tileEl.style.background = "var(--success)";
+                document.getElementById('sel-q3-msg').style.color = "var(--success)"; document.getElementById('sel-q3-msg').innerText = "Tepat Sasaran!";
+                setTimeout(() => { document.getElementById('sel-q3-msg').innerText = ""; nextInvRound(); }, 600);
+            } else {
+                selQ3Score = 0; document.getElementById('sel-q3-score').innerText = `Berhasil: 0 / 3`;
+                tileEl.style.borderColor = "var(--danger-red)";
+                document.getElementById('sel-q3-msg').style.color = "var(--danger-red)"; document.getElementById('sel-q3-msg').innerText = "Langkah salah! Reset.";
+                setTimeout(() => { document.getElementById('sel-q3-msg').innerText = ""; nextInvRound(); }, 1500);
+            }
+        }
+
+        // === LOOT SYSTEM ===
+        function klaimReward(npc) {
+            switchScene(`scene-${npc}`, 'loot-screen');
+            const container = document.getElementById('loot-container'); container.innerHTML = '';
+            
+            let leyline = Math.floor(Math.random() * 4) + 1;
+            let embun = Math.floor(Math.random() * 3) + 1;
+            let loots = [ { id: 'serpihanLeyline', name: 'Leyline', qty: leyline, icon: '✨', rare: false }, { id: 'embunIlusi', name: 'Embun Ilusi', qty: embun, icon: '💧', rare: false } ];
+            
+            let rareRoll = Math.random();
+            if (rareRoll < 0.3) loots.push({ id: 'intiOptimyra', name: 'Inti Optimyra', qty: 1, icon: '🧿', rare: true });
+            else if (rareRoll < 0.4) loots.push({ id: 'cerminRetak', name: 'Cermin Retak', qty: 1, icon: '🪞', rare: true });
+
+            loots.forEach((l, index) => {
+                let box = document.createElement('div'); box.className = `loot-box ${l.rare ? 'rare' : ''}`; box.style.animationDelay = `${index * 0.2}s`;
+                box.innerHTML = `<div class="loot-icon">${l.icon}</div><div class="loot-qty">x${l.qty}</div><div class="loot-name">${l.name}</div>`;
+                container.appendChild(box);
+            });
+
+            // Simpan ke global inventory
+            let khavaVillage = JSON.parse(localStorage.getItem('khavaVillageSave')) || {};
+            loots.forEach(l => { 
+                khavaVillage[l.id] = (khavaVillage[l.id] || 0) + l.qty;
+                globalInventory[l.id] = (globalInventory[l.id] || 0) + l.qty;
+            });
+            khavaVillage.waterfallCleared = true;
+            localStorage.setItem('khavaVillageSave', JSON.stringify(khavaVillage));
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function kembaliKePemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>

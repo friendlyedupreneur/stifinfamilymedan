@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Laboratorium Sintesis - Khava</title>
+    <style>
+        :root {
+            --space-dark: #020617;
+            --space-light: #1e1b4b;
+            --holo-cyan: #06b6d4;
+            --holo-purple: #a855f7;
+            --glass-bg: rgba(2, 6, 23, 0.65);
+            --glass-border: rgba(168, 85, 247, 0.4);
+            --text-light: #f8fafc;
+            --danger: #f43f5e; --success: #10b981; --rare-gold: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at center, var(--space-light) 0%, var(--space-dark) 100%);
+            color: var(--text-light); overflow: hidden; touch-action: none;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--holo-cyan); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(6, 182, 212, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--holo-cyan);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--holo-cyan), var(--holo-purple)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--holo-purple); color: var(--holo-purple);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--holo-purple); color: #fff; box-shadow: 0 0 15px var(--holo-purple); }
+
+        /* --- AUTO LANDSCAPE HACK --- */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* PARTICLES / CONSTELLATIONS */
+        .constellations { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: 0.3; }
+        .star { position: absolute; background: var(--holo-cyan); border-radius: 50%; box-shadow: 0 0 8px var(--holo-cyan); animation: twinkle 3s infinite alternate; }
+        @keyframes twinkle { 0% { opacity: 0.2; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.2); } }
+
+        /* HEADER & KEMBALI */
+        .header-bar { width: 100%; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(2, 6, 23, 0.85); border-bottom: 2px solid var(--holo-purple); box-sizing: border-box; position: absolute; top: 0; z-index: 10; backdrop-filter: blur(10px);}
+        .title { font-size: 16px; font-weight: 300; color: #fff; text-shadow: 0 0 10px var(--holo-purple); letter-spacing: 4px; margin: 0; display: none; text-transform: uppercase;}
+
+        .inv-panel { display: flex; flex-wrap: wrap; gap: 8px; background: rgba(168, 85, 247, 0.05); padding: 5px 10px; border-radius: 10px; border: 1px dashed var(--glass-border); justify-content: center; flex: 1; margin-left: 15px;}
+        .inv-item { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: bold; background: rgba(255,255,255,0.05); padding: 3px 6px; border-radius: 5px;}
+        .inv-icon { font-size: 12px; }
+
+        @media (min-width: 768px) {
+            .title { display: block; }
+            .inv-panel { flex: none; margin-left: 0; }
+        }
+
+        /* MAIN CONTENT */
+        .content-area { display: flex; width: 95%; max-width: 1050px; height: 78%; margin-top: 50px; gap: 20px; z-index: 10; }
+        
+        .npc-panel { flex: 1; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 15px; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(15px); box-shadow: 0 10px 40px rgba(0,0,0,0.8), inset 0 0 20px rgba(168, 85, 247, 0.1); text-align: center; position: relative;}
+        .npc-avatar { font-size: 70px; margin-bottom: 15px; filter: drop-shadow(0 0 20px var(--holo-purple)); animation: float-avatar 4s infinite alternate ease-in-out;}
+        @keyframes float-avatar { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+        .npc-chat { background: rgba(168, 85, 247, 0.1); padding: 15px; border-radius: 10px; font-style: italic; border-left: 3px solid var(--holo-cyan); font-size: 12px; line-height: 1.6; color: #cbd5e1;}
+
+        .craft-panel { flex: 2.2; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 15px; padding: 20px; overflow-y: auto; backdrop-filter: blur(15px); box-shadow: 0 10px 40px rgba(0,0,0,0.8);}
+        .craft-panel::-webkit-scrollbar { display: none; }
+        
+        .craft-card { background: rgba(0,0,0,0.4); border: 1px solid #334155; padding: 15px; margin-bottom: 15px; border-radius: 12px; display: flex; align-items: center; gap: 15px; transition: 0.3s; position: relative; overflow: hidden;}
+        .craft-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: #334155; transition: 0.3s; }
+        .craft-card:hover { border-color: var(--holo-purple); background: rgba(168, 85, 247, 0.05); }
+        .craft-card:hover::before { background: var(--holo-purple); }
+        .craft-card.owned { border-color: var(--success); background: rgba(16, 185, 129, 0.05); }
+        .craft-card.owned::before { background: var(--success); }
+        
+        .item-icon { font-size: 35px; min-width: 65px; height: 65px; background: rgba(255,255,255,0.05); border-radius: 10px; display: flex; justify-content: center; align-items: center; border: 1px dashed #64748b;}
+        .item-info { flex: 1; }
+        .item-title { font-size: 14px; font-weight: bold; color: var(--holo-cyan); margin: 0 0 5px; text-transform: uppercase; letter-spacing: 1px;}
+        .item-desc { font-size: 11px; color: #94a3b8; margin: 0 0 10px; line-height: 1.4;}
+        
+        .req-box { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+        .req-item { font-size: 10px; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 4px; border: 1px solid #334155; font-weight: bold; letter-spacing: 0.5px;}
+        .req-item.red { color: var(--danger); border-color: rgba(244, 63, 94, 0.3); }
+        .req-item.green { color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
+
+        .btn-craft { background: transparent; color: var(--holo-purple); border: 1px solid var(--holo-purple); padding: 10px 15px; font-weight: bold; border-radius: 8px; cursor: pointer; text-transform: uppercase; transition: 0.2s; white-space: nowrap; font-size: 11px; letter-spacing: 1px;}
+        .btn-craft:hover { background: var(--holo-purple); color: #fff; box-shadow: 0 0 15px rgba(168, 85, 247, 0.5); }
+        .btn-craft:disabled { background: rgba(255,255,255,0.05); color: #64748b; cursor: not-allowed; border-color: #334155; box-shadow: none;}
+        .btn-craft.epic { background: var(--holo-cyan); color: #000; border-color: var(--holo-cyan); }
+        .btn-craft.epic:hover { background: #0891b2; box-shadow: 0 0 20px var(--holo-cyan); color: #fff;}
+
+        .category-title { font-size: 12px; color: #cbd5e1; border-bottom: 1px dashed var(--glass-border); padding-bottom: 5px; margin: 20px 0 10px 0; text-transform: uppercase; letter-spacing: 2px; font-weight: 300;}
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">👁️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePemukiman()">[ ← KEMBALI ]</button>
+
+    <div id="game-wrapper">
+        <div class="constellations" id="stars-container"></div>
+        
+        <div class="header-bar">
+            <h1 class="title">SINTESIS ASTRAL</h1>
+            
+            <div class="inv-panel">
+                <div class="inv-item" title="Spora Pendar"><span class="inv-icon">✨</span> <span id="inv-spora">0</span></div>
+                <div class="inv-item" title="Embun Ilusi"><span class="inv-icon">💧</span> <span id="inv-embun">0</span></div>
+                <div class="inv-item" title="Leyline"><span class="inv-icon">🌟</span> <span id="inv-leyline">0</span></div>
+                <div class="inv-item" title="Getah Induk"><span class="inv-icon">🍯</span> <span id="inv-getah">0</span></div>
+                <div class="inv-item" title="Akar Emas"><span class="inv-icon">🎋</span> <span id="inv-akar">0</span></div>
+                <div class="inv-item" title="Jamur Abadi" style="border-left: 1px solid #475569; padding-left: 8px;"><span class="inv-icon">🍄</span> <span id="inv-jamur" style="color: var(--rare-gold);">0</span></div>
+                <div class="inv-item" title="Detecron"><span class="inv-icon">🔮</span> <span id="inv-detecron" style="color: var(--rare-gold);">0</span></div>
+                <div class="inv-item" title="Optimyra"><span class="inv-icon">🧿</span> <span id="inv-optimyra" style="color: var(--rare-gold);">0</span></div>
+                <div class="inv-item" title="Cermin Retak"><span class="inv-icon">🪞</span> <span id="inv-cermin" style="color: var(--rare-gold);">0</span></div>
+                <div class="inv-item" title="Inti Perfaelis" style="border-left: 1px solid #475569; padding-left: 8px;"><span class="inv-icon">🌌</span> <span id="inv-perfaelis" style="color: var(--holo-purple);">0</span></div>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="npc-panel">
+                <div class="npc-avatar">🧙‍♂️</div>
+                <h3 style="color: var(--holo-cyan); margin: 0 0 5px; font-size: 18px; font-weight: 300; letter-spacing: 2px;">XYLON</h3>
+                <p style="font-size: 10px; color: var(--holo-purple); margin: 0 0 15px; text-transform: uppercase;">Penenun Dimensi</p>
+                <div class="npc-chat" id="npc-dialog">
+                    "Selamat datang di matriks sintesis, Bos. Materi fisik di Khava hanyalah ilusi. Bawa fragmen-fragmen itu padaku, dan aku akan memanifestasikannya menjadi realita konseptual yang bisa kau genggam."
+                </div>
+            </div>
+
+            <div class="craft-panel">
+                
+                <div class="category-title">Konsumsi LifePath</div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--holo-cyan);">🧪</div>
+                    <div class="item-info">
+                        <h3 class="item-title">Ramuan Pendar Ilusi</h3>
+                        <p class="item-desc">Memulihkan matriks avatar secara instan di area pertempuran. (+30 HP)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-ramuan-1">✨ 2 Spora Pendar</div>
+                            <div class="req-item" id="req-ramuan-2">💧 2 Embun Ilusi</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-ramuan" onclick="craftItem('ramuanPendar')">SINTESIS</button>
+                </div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--success);">🍃</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--success);">Getah Regenerasi</h3>
+                        <p class="item-desc">Memicu pemulihan bertahap pada struktur energi tubuh. (Regen HP)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-getah-1">🍯 2 Getah Pohon</div>
+                            <div class="req-item" id="req-getah-2">🌟 2 Leyline</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-regen" onclick="craftItem('getahRegen')">SINTESIS</button>
+                </div>
+
+                <div class="category-title">Persenjataan Menengah</div>
+
+                <div class="craft-card" id="card-belati">
+                    <div class="item-icon">🗡️</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--text-light);">Belati Kaca Ilusi</h3>
+                        <p class="item-desc">Senjata taktis dengan anomali ruang. Peluang critical/glitch tinggi.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-belati-1">🪞 2 Cermin Retak</div>
+                            <div class="req-item" id="req-belati-2">🎋 2 Akar Emas</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-belati" onclick="craftWeapon('Belati Kaca Ilusi', 'card-belati')">MANIFESTASI</button>
+                </div>
+
+                <div class="craft-card" id="card-cambuk">
+                    <div class="item-icon" style="border-color: #84cc16;">🪢</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: #84cc16;">Cambuk Akar Beracun</h3>
+                        <p class="item-desc">Akar hidup yang menyebarkan racun neuro-toksik ilusi. (Damage Per Second)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-cambuk-1">🍄 2 Jamur Abadi</div>
+                            <div class="req-item" id="req-cambuk-2">✨ 2 Spora Pendar</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-cambuk" onclick="craftWeapon('Cambuk Akar Beracun', 'card-cambuk')">MANIFESTASI</button>
+                </div>
+
+                <div class="category-title">Katalisator Senjata Legenda</div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--holo-cyan);">⚡</div>
+                    <div class="item-info">
+                        <h3 class="item-title">Duri Energi Alam</h3>
+                        <p class="item-desc">Katalisator padat yang memancarkan energi mematikan. Bahan inti Ixtrey.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-duri-1">🔮 2 Detecron</div>
+                            <div class="req-item" id="req-duri-2">🧿 2 Optimyra</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-duri" onclick="craftItem('duriEnergiAlam')">SINTESIS</button>
+                </div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--success);">🌿</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--success);">Akar Hidup Murni</h3>
+                        <p class="item-desc">Fondasi senjata organik yang dapat bernapas. Bahan gagang Ixtrey.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-akarm-1">🍄 2 Jamur Abadi</div>
+                            <div class="req-item" id="req-akarm-2">🍯 2 Getah Pohon</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-akarm" onclick="craftItem('akarHidupMurni')">SINTESIS</button>
+                </div>
+
+                <div class="category-title" style="color: var(--holo-purple); border-bottom-color: var(--holo-purple);">PROYEKSI PUNCAK (ULTIMATE)</div>
+
+                <div class="craft-card" id="card-ixtrey" style="border-color: var(--holo-purple); background: rgba(168, 85, 247, 0.1);">
+                    <div class="item-icon" style="border-color: var(--holo-cyan); box-shadow: 0 0 15px var(--holo-cyan);">🌌</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: #fff; text-shadow: 0 0 5px var(--holo-purple);">IXTREY</h3>
+                        <p class="item-desc" style="color: var(--holo-cyan);">Senjata absolut Khava. Akar hidup yang membelit lengan, mengalirkan energi alam murni. Menembus batas ilusi.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-ix-1" style="border-color: var(--holo-purple);">🌌 1 Inti Perfaelis</div>
+                            <div class="req-item" id="req-ix-2">⚡ 1 Duri Energi Alam</div>
+                            <div class="req-item" id="req-ix-3">🌿 1 Akar Hidup Murni</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft epic" id="btn-ixtrey" onclick="craftIxtrey()">PANGGIL IXTREY</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // BACKGROUND STARS
+        const starContainer = document.getElementById('stars-container');
+        for(let i=0; i<50; i++){
+            let star = document.createElement('div');
+            star.className = 'star';
+            star.style.width = Math.random() * 3 + 'px';
+            star.style.height = star.style.width;
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDelay = Math.random() * 3 + 's';
+            starContainer.appendChild(star);
+        }
+
+        // --- 1. DATA DEFAULT PEMAIN ---
+        let playerStats = {
+            sporaPendar: 0, embunIlusi: 0, serpihanLeyline: 0, getahInduk: 0, akarEmas: 0,
+            jamurAbadi: 0, kristalDetecron: 0, intiOptimyra: 0, cerminRetak: 0,
+            intiPerfaelis: 0,
+            ramuanPendar: 0, getahRegen: 0, duriEnergiAlam: 0, akarHidupMurni: 0,
+            weapon: 'Tangan Kosong'
+        };
+
+        // --- 2. BIAYA CRAFTING (INTUITING LOGIC) ---
+        const RECIPES = {
+            ramuanPendar: { sporaPendar: 2, embunIlusi: 2 },
+            getahRegen: { getahInduk: 2, serpihanLeyline: 2 },
+            belati: { cerminRetak: 2, akarEmas: 2 },
+            cambuk: { jamurAbadi: 2, sporaPendar: 2 },
+            duriEnergiAlam: { kristalDetecron: 2, intiOptimyra: 2 },
+            akarHidupMurni: { jamurAbadi: 2, getahInduk: 2 },
+            ixtrey: { intiPerfaelis: 1, duriEnergiAlam: 1, akarHidupMurni: 1 }
+        };
+
+        // --- 3. INITIALIZATION ---
+        window.onload = function() {
+            loadData();
+            updateUI();
+        };
+
+        function loadData() {
+            let globalData = localStorage.getItem('khavaVillageSave');
+            if (globalData) {
+                let localStats = JSON.parse(globalData);
+                playerStats = { ...playerStats, ...localStats };
+            }
+
+            // Sync dari global inventory
+            playerStats.sporaPendar = globalInventory.sporaPendar || 0;
+            playerStats.embunIlusi = globalInventory.embunIlusi || 0;
+            playerStats.serpihanLeyline = globalInventory.serpihanLeyline || 0;
+            playerStats.getahInduk = globalInventory.getahInduk || 0;
+            playerStats.akarEmas = globalInventory.akarEmas || 0;
+            playerStats.jamurAbadi = globalInventory.jamurAbadi || 0;
+            playerStats.kristalDetecron = globalInventory.kristalDetecron || 0;
+            playerStats.intiOptimyra = globalInventory.intiOptimyra || 0;
+            playerStats.cerminRetak = globalInventory.cerminRetak || 0;
+            playerStats.intiPerfaelis = globalInventory.intiPerfaelis || 0;
+            playerStats.weapon = globalInventory.weapon || 'Tangan Kosong';
+            playerStats.ramuanPendar = globalInventory.ramuanPendar || 0;
+            playerStats.getahRegen = globalInventory.getahRegen || 0;
+            playerStats.duriEnergiAlam = globalInventory.duriEnergiAlam || 0;
+            playerStats.akarHidupMurni = globalInventory.akarHidupMurni || 0;
+        }
+
+        function saveData() {
+            localStorage.setItem('khavaVillageSave', JSON.stringify(playerStats));
+            // Sync ke global
+            globalInventory.sporaPendar = playerStats.sporaPendar;
+            globalInventory.embunIlusi = playerStats.embunIlusi;
+            globalInventory.serpihanLeyline = playerStats.serpihanLeyline;
+            globalInventory.getahInduk = playerStats.getahInduk;
+            globalInventory.akarEmas = playerStats.akarEmas;
+            globalInventory.jamurAbadi = playerStats.jamurAbadi;
+            globalInventory.kristalDetecron = playerStats.kristalDetecron;
+            globalInventory.intiOptimyra = playerStats.intiOptimyra;
+            globalInventory.cerminRetak = playerStats.cerminRetak;
+            globalInventory.intiPerfaelis = playerStats.intiPerfaelis;
+            globalInventory.weapon = playerStats.weapon;
+            globalInventory.ramuanPendar = playerStats.ramuanPendar;
+            globalInventory.getahRegen = playerStats.getahRegen;
+            globalInventory.duriEnergiAlam = playerStats.duriEnergiAlam;
+            globalInventory.akarHidupMurni = playerStats.akarHidupMurni;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        function setReqStyle(elId, hasEnough) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (hasEnough) {
+                el.classList.remove('red'); el.classList.add('green');
+            } else {
+                el.classList.remove('green'); el.classList.add('red');
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('inv-spora').innerText = playerStats.sporaPendar;
+            document.getElementById('inv-embun').innerText = playerStats.embunIlusi;
+            document.getElementById('inv-leyline').innerText = playerStats.serpihanLeyline;
+            document.getElementById('inv-getah').innerText = playerStats.getahInduk;
+            document.getElementById('inv-akar').innerText = playerStats.akarEmas;
+            document.getElementById('inv-jamur').innerText = playerStats.jamurAbadi;
+            document.getElementById('inv-detecron').innerText = playerStats.kristalDetecron;
+            document.getElementById('inv-optimyra').innerText = playerStats.intiOptimyra;
+            document.getElementById('inv-cermin').innerText = playerStats.cerminRetak;
+            document.getElementById('inv-perfaelis').innerText = playerStats.intiPerfaelis;
+
+            // Check Ramuan
+            let canRamuan = (playerStats.sporaPendar >= 2 && playerStats.embunIlusi >= 2);
+            setReqStyle('req-ramuan-1', playerStats.sporaPendar >= 2); setReqStyle('req-ramuan-2', playerStats.embunIlusi >= 2);
+            document.getElementById('btn-ramuan').disabled = !canRamuan;
+
+            // Check Getah
+            let canRegen = (playerStats.getahInduk >= 2 && playerStats.serpihanLeyline >= 2);
+            setReqStyle('req-getah-1', playerStats.getahInduk >= 2); setReqStyle('req-getah-2', playerStats.serpihanLeyline >= 2);
+            document.getElementById('btn-regen').disabled = !canRegen;
+
+            // Check Duri
+            let canDuri = (playerStats.kristalDetecron >= 2 && playerStats.intiOptimyra >= 2);
+            setReqStyle('req-duri-1', playerStats.kristalDetecron >= 2); setReqStyle('req-duri-2', playerStats.intiOptimyra >= 2);
+            document.getElementById('btn-duri').disabled = !canDuri;
+
+            // Check Akar Murni
+            let canAkarM = (playerStats.jamurAbadi >= 2 && playerStats.getahInduk >= 2);
+            setReqStyle('req-akarm-1', playerStats.jamurAbadi >= 2); setReqStyle('req-akarm-2', playerStats.getahInduk >= 2);
+            document.getElementById('btn-akarm').disabled = !canAkarM;
+
+            // Weapon Logics
+            checkWeaponState('Belati Kaca Ilusi', 'card-belati', 'btn-belati', 
+                playerStats.cerminRetak >= 2, playerStats.akarEmas >= 2, 
+                'req-belati-1', 'req-belati-2');
+            
+            checkWeaponState('Cambuk Akar Beracun', 'card-cambuk', 'btn-cambuk', 
+                playerStats.jamurAbadi >= 2, playerStats.sporaPendar >= 2, 
+                'req-cambuk-1', 'req-cambuk-2');
+
+            // IXTREY Logic
+            let hasPerf = playerStats.intiPerfaelis >= 1;
+            let hasDuri = playerStats.duriEnergiAlam >= 1;
+            let hasAkarM = playerStats.akarHidupMurni >= 1;
+            setReqStyle('req-ix-1', hasPerf); setReqStyle('req-ix-2', hasDuri); setReqStyle('req-ix-3', hasAkarM);
+            
+            const btnIx = document.getElementById('btn-ixtrey');
+            if(playerStats.weapon === 'IXTREY') {
+                btnIx.innerText = "TERMANIFESTASI"; btnIx.disabled = true; btnIx.style.background = "var(--success)"; btnIx.style.borderColor = "var(--success)";
+                document.getElementById('card-ixtrey').classList.add('owned');
+            } else {
+                btnIx.disabled = !(hasPerf && hasDuri && hasAkarM);
+            }
+        }
+
+        function checkWeaponState(wpnName, cardId, btnId, req1, req2, id1, id2) {
+            setReqStyle(id1, req1); setReqStyle(id2, req2);
+            const btn = document.getElementById(btnId);
+            if (playerStats.weapon === wpnName || playerStats.weapon === 'IXTREY') {
+                btn.innerText = "DIMILIKI"; btn.disabled = true; btn.style.color = "var(--success)"; btn.style.borderColor = "var(--success)";
+                document.getElementById(cardId).classList.add('owned');
+            } else {
+                btn.disabled = !(req1 && req2);
+            }
+        }
+
+        // --- 4. CRAFTING FUNCTIONS ---
+        function craftItem(itemKey) {
+            let recipe = RECIPES[itemKey];
+            let canCraft = true;
+            for(let mat in recipe) { if(playerStats[mat] < recipe[mat]) canCraft = false; }
+            
+            if(canCraft) {
+                for(let mat in recipe) { playerStats[mat] -= recipe[mat]; }
+                playerStats[itemKey] += 1;
+                saveData(); updateUI();
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--holo-cyan); font-weight:bold;'>[ SINTESIS SELESAI ]</span><br>Struktur molekul berhasil diubah. Silakan periksa inventarismu, Bos.";
+            }
+        }
+
+        function craftWeapon(wpnName, cardId) {
+            let key = wpnName.includes('Belati') ? 'belati' : 'cambuk';
+            let recipe = RECIPES[key];
+            
+            for(let mat in recipe) { playerStats[mat] -= recipe[mat]; }
+            playerStats.weapon = wpnName;
+            saveData(); updateUI();
+            
+            document.getElementById('npc-dialog').innerHTML = `<span style='color:var(--holo-purple); font-weight:bold;'>[ MANIFESTASI BERHASIL ]</span><br>Proyeksi senjata <b>${wpnName}</b> telah stabil. Gunakan dengan bijak di area anomali.`;
+        }
+
+        function craftIxtrey() {
+            if(playerStats.intiPerfaelis >= 1 && playerStats.duriEnergiAlam >= 1 && playerStats.akarHidupMurni >= 1) {
+                playerStats.intiPerfaelis -= 1;
+                playerStats.duriEnergiAlam -= 1;
+                playerStats.akarHidupMurni -= 1;
+                
+                playerStats.weapon = 'IXTREY';
+                saveData(); updateUI();
+                
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--holo-cyan); font-weight:bold; font-size: 16px;'>[ SINGULARITAS TERCAPAI ]</span><br>Mustahil... Kau benar-benar menggabungkan materi murni dimensi ini! <b>IXTREY</b> kini terikat pada DNA astral-mu. Tidak ada ilusi yang bisa menghentikanmu sekarang!";
+                
+                document.body.style.animation = "flash 1s ease-out";
+                setTimeout(() => { document.body.style.animation = ""; }, 1000);
+            }
+        }
+
+        // --- 5. NAVIGASI KELUAR ---
+        function kembaliKePemukiman() {
+            saveData();
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+    <style>
+        @keyframes flash { 0% { background: #fff; } 100% { background: radial-gradient(circle at center, var(--space-light) 0%, var(--space-dark) 100%); } }
+    </style>
+</body>
+</html>

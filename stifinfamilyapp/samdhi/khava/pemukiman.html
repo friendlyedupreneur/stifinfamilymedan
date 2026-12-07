@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Desa Kanopi - Istana Pikiran Khava</title>
+    <style>
+        :root {
+            --forest-bg: #020617; --wood-panel: rgba(15, 23, 42, 0.85);
+            --magic-cyan: #06b6d4; --magic-purple: #a855f7; --toxic-green: #84cc16;
+            --text-astral: #f8fafc; --glass-border: rgba(6, 182, 212, 0.4);
+            --danger: #e11d48; --warning: #f59e0b; --rare-gold: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #1e1b4b 0%, var(--forest-bg) 100%);
+            color: var(--text-astral); overflow: hidden; touch-action: none;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--magic-cyan); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(6, 182, 212, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--magic-cyan);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--magic-cyan), var(--magic-purple)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--magic-cyan); color: var(--magic-cyan);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--magic-cyan); color: #000; box-shadow: 0 0 15px var(--magic-cyan); }
+
+        /* Animasi Node Latar Belakang */
+        .astral-nodes { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .node {
+            position: absolute; width: 4px; height: 4px; background: var(--magic-cyan);
+            border-radius: 50%; opacity: 0.6; filter: drop-shadow(0 0 8px var(--magic-cyan));
+            animation: float-node linear infinite;
+        }
+        @keyframes float-node {
+            0% { transform: translateY(100vh) translateX(0) scale(0.5); opacity: 0; }
+            20% { opacity: 0.8; }
+            80% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) translateX(50px) scale(1.5); opacity: 0; }
+        }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* GLOBAL BTN */
+        .btn-action { background: var(--magic-cyan); color: #000; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; box-shadow: 0 5px 15px rgba(6, 182, 212, 0.4); font-size: 12px; white-space: nowrap;}
+        .btn-action:hover { background: #0891b2; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(6, 182, 212, 0.6);}
+        .btn-action:active { transform: scale(0.95); }
+        .btn-action:disabled { background: #334155; cursor: not-allowed; box-shadow: none; transform: none; color: #94a3b8;}
+
+        .btn-map { background: rgba(0,0,0,0.5); color: var(--magic-cyan); border: 2px solid var(--magic-cyan); padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px;}
+        .btn-map:hover { background: var(--magic-cyan); color: #000; }
+
+        /* KOTAK UTAMA BALAI KHAVA */
+        .hub-container { 
+            width: 95vw; max-width: 950px; height: 90vh; margin-top: 40px;
+            background: var(--wood-panel); border: 2px solid var(--glass-border); 
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 0 30px rgba(168,85,247,0.15); 
+            display: grid; grid-template-columns: 1.2fr 1.8fr; backdrop-filter: blur(25px); overflow: hidden;
+        }
+        
+        /* PANEL KIRI */
+        .left-panel { background: rgba(0,0,0,0.3); padding: 15px; border-right: 2px solid var(--glass-border); display: flex; flex-direction: column; overflow-y: auto;}
+        .left-panel::-webkit-scrollbar { display: none; }
+        
+        .char-box { text-align: center; margin-bottom: 10px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 15px; border: 1px dashed var(--magic-purple);}
+        .avatar { font-size: 40px; filter: drop-shadow(0 0 10px var(--magic-purple)); animation: hover-avatar 3s infinite alternate ease-in-out;}
+        @keyframes hover-avatar { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+        .hp-bar-bg { width: 100%; height: 10px; background: #1e293b; border-radius: 10px; overflow: hidden; border: 1px solid #334155;}
+        .hp-bar-fill { height: 100%; background: var(--magic-cyan); transition: width 0.3s; }
+
+        .inv-title { font-size: 10px; font-weight: bold; margin: 15px 0 5px; color: var(--rare-gold); text-transform: uppercase; border-bottom: 1px dashed var(--glass-border); padding-bottom: 5px; letter-spacing: 1px;}
+        .inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;}
+        .inv-item { background: rgba(255,255,255,0.05); border: 1px solid #334155; border-radius: 8px; padding: 5px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.2);}
+        .inv-icon { font-size: 14px; margin-bottom: 2px; }
+        .inv-val { font-weight: bold; font-size: 11px; color: var(--magic-cyan);}
+        .inv-label { font-size: 8px; color: #94a3b8; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        
+        .item-rare { border-color: var(--rare-gold); box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.1); }
+        .item-epic { border-color: var(--magic-purple); box-shadow: inset 0 0 8px rgba(168, 85, 247, 0.2); background: rgba(168, 85, 247, 0.1);}
+
+        .equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; margin-bottom: 10px; }
+        .equip-box { background: rgba(0,0,0,0.5); border: 1px solid var(--magic-cyan); border-radius: 10px; padding: 8px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;}
+        .equip-header { font-size: 9px; color: var(--magic-cyan); font-weight: bold; margin-bottom: 3px; text-transform: uppercase;}
+        .equip-content { font-size: 11px; color: var(--text-astral); font-weight: bold; display: flex; align-items: center; gap: 5px;}
+        .equip-box.elixir { border-color: var(--toxic-green); }
+        .equip-box.elixir .equip-header { color: var(--toxic-green); }
+
+        /* PANEL KANAN */
+        .right-panel { padding: 15px 25px; display: flex; flex-direction: column; gap: 10px;}
+        
+        .elder-section { display: flex; gap: 15px; align-items: flex-start; position: relative;}
+        .btn-intro-replay { position: absolute; top: -10px; left: 10px; background: var(--magic-purple); color: #fff; font-size: 9px; font-weight: bold; padding: 3px 8px; border-radius: 10px; border: none; cursor: pointer; transition: 0.2s;}
+        .btn-intro-replay:hover { background: #7e22ce; }
+
+        .elder-avatar { font-size: 50px; background: rgba(0,0,0,0.6); min-width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--magic-cyan); box-shadow: 0 0 20px rgba(6, 182, 212, 0.2); margin-top: 15px;}
+        .dialog-box { background: rgba(0,0,0,0.5); color: #cbd5e1; padding: 12px 15px; border-radius: 15px; border-left: 4px solid var(--magic-cyan); flex: 1; font-size: 12px; line-height: 1.5; min-height: 70px; font-style: italic; margin-top: 15px;}
+
+        .quest-section { display: flex; flex-direction: column; flex: 1; }
+        .hub-title { font-size: 16px; font-weight: 300; color: var(--rare-gold); border-bottom: 1px dashed var(--glass-border); padding-bottom: 5px; margin: 0 0 5px 0; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; letter-spacing: 2px;}
+        .day-counter { font-size: 12px; color: #94a3b8; font-weight: bold; letter-spacing: 1px; }
+
+        .checklist { display: flex; flex-direction: column; gap: 8px; margin-top: 5px; flex: 1; overflow-y: auto;}
+        .check-item { background: rgba(0,0,0,0.4); border: 1px solid #334155; padding: 8px 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 11px; transition: 0.3s;}
+        .check-item.done { background: rgba(132, 204, 22, 0.1); border-color: var(--toxic-green); color: var(--toxic-green); }
+
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 5px;}
+
+        /* QUEST BOARD */
+        .quest-container { width: 95%; max-width: 800px; height: 85%; background: rgba(15, 23, 42, 0.9); border: 2px solid var(--glass-border); border-radius: 20px; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.8); display: flex; overflow: hidden;}
+        .npc-panel { flex: 1; border-right: 2px dashed var(--glass-border); padding: 20px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .npc-avatar-board { font-size: 60px; margin-bottom: 10px; background: rgba(0,0,0,0.5); width: 90px; height: 90px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--magic-purple); box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);}
+        .npc-chat-board { background: rgba(0,0,0,0.6); color: #cbd5e1; padding: 12px; border-radius: 10px; font-size: 12px; line-height: 1.4; border-left: 4px solid var(--magic-purple); margin-bottom: 10px; font-style: italic;}
+        .quest-panel { flex: 2; padding: 15px; overflow-y: auto; background: rgba(0,0,0,0.2); }
+        .quest-panel::-webkit-scrollbar { display: none; }
+        
+        .quest-card { background: rgba(0,0,0,0.5); border: 1px solid #334155; border-left: 4px solid #334155; padding: 12px; margin-bottom: 10px; border-radius: 10px; transition: 0.3s;}
+        .quest-card.active { border-left-color: var(--magic-cyan); background: rgba(6, 182, 212, 0.05); box-shadow: 0 0 15px rgba(6, 182, 212, 0.2); }
+        .quest-card.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .q-title { font-size: 13px; font-weight: bold; margin: 0 0 5px 0; color: var(--magic-cyan); text-transform: uppercase;}
+        .q-desc { font-size: 11px; color: #94a3b8; margin-bottom: 8px; line-height: 1.3;}
+
+        /* MINI GAMES */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(15px); }
+        .mg-board { background: #0f172a; padding: 20px; border-radius: 15px; border: 2px solid var(--magic-cyan); box-shadow: 0 0 40px rgba(6, 182, 212, 0.2); text-align: center; width: 90%; max-width: 600px; position: relative;}
+        .mg-title { color: var(--magic-cyan); font-size: 18px; text-transform: uppercase; margin-bottom: 5px; font-weight: 300; letter-spacing: 2px;}
+        .puzzle-container { display: flex; gap: 40px; align-items: center; justify-content: center; margin: 30px 0;}
+
+        .pz-ring-wrapper { position: relative; width: 100px; height: 100px; cursor: pointer; }
+        .pz-ring-outer { position: absolute; width: 100%; height: 100%; border: 2px dashed #475569; border-radius: 50%; transition: 0.2s; }
+        .pz-ring-inner { position: absolute; top: 20px; left: 20px; width: 60px; height: 60px; border: 2px solid #475569; border-radius: 50%; }
+        .pz-dot { position: absolute; top: -6px; left: 45px; width: 12px; height: 12px; background: var(--magic-cyan); border-radius: 50%; box-shadow: 0 0 10px var(--magic-cyan); }
+        .pz-target-line { position: absolute; top: -20px; left: 48px; width: 4px; height: 20px; background: #64748b; border-radius: 2px; }
+        .pz-ring-wrapper.solved .pz-ring-outer { border-color: var(--magic-cyan); border-style: solid; box-shadow: 0 0 20px rgba(6, 182, 212, 0.3); }
+        .pz-ring-wrapper.solved .pz-ring-inner { border-color: var(--magic-cyan); background: rgba(6, 182, 212, 0.1); }
+        .pz-ring-wrapper.solved .pz-target-line { background: var(--magic-cyan); box-shadow: 0 0 10px var(--magic-cyan); }
+
+        .pz-illusion { width: 90px; height: 90px; border-radius: 10px; border: 2px solid #475569; background: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(71, 85, 105, 0.2) 5px, rgba(71, 85, 105, 0.2) 10px); cursor: pointer; position: relative; overflow: hidden; transition: 0.1s; }
+        .pz-illusion-fill { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; background: var(--magic-purple); transition: height 0.1s linear; opacity: 0.8; box-shadow: 0 0 20px var(--magic-purple); }
+        .pz-illusion.solved { border-color: var(--magic-purple); background: rgba(168, 85, 247, 0.2); animation: none !important; transform: none !important;}
+        .pz-illusion.solved .pz-illusion-fill { height: 100%; opacity: 0.4; }
+        
+        .pz-balance { width: 140px; height: 20px; border: 2px solid #475569; border-radius: 20px; position: relative; display: flex; cursor: pointer; transform-origin: center; transition: transform 0.3s ease-out; }
+        .pz-bal-left, .pz-bal-right { flex: 1; height: 100%; }
+        .pz-bal-center { position: absolute; top: -15px; left: 65px; width: 10px; height: 50px; background: #64748b; border-radius: 5px; }
+        .pz-balance.solved { border-color: var(--toxic-green); transform: rotate(0deg) !important; }
+        .pz-balance.solved .pz-bal-center { background: var(--toxic-green); box-shadow: 0 0 15px var(--toxic-green); }
+
+        .pz2-container { display: flex; gap: 30px; margin: 40px 0; justify-content: center;}
+        .pz2-crystal { width: 60px; height: 100px; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); background: #1e293b; border: 2px solid #475569; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.3s; font-size: 24px; color: transparent;}
+        .pz2-crystal.active { background: var(--magic-purple); box-shadow: 0 0 20px var(--magic-purple); color: #fff;}
+        .pz2-crystal.solved { background: var(--toxic-green); border-color: var(--toxic-green); color: #fff;}
+        .pz2-crystal.wrong { background: var(--danger); animation: shake 0.3s; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
+
+        .pz3-container { position: relative; width: 200px; height: 200px; margin: 20px auto;}
+        .pz3-layer { position: absolute; border-radius: 50%; border: 15px solid transparent; cursor: pointer; transition: transform 0.3s ease; }
+        .pz3-outer { width: 200px; height: 200px; top: 0; left: 0; border-top-color: var(--magic-cyan); border-right-color: var(--magic-purple); }
+        .pz3-mid { width: 140px; height: 140px; top: 30px; left: 30px; border-bottom-color: var(--magic-cyan); border-left-color: var(--magic-purple); }
+        .pz3-inner { width: 80px; height: 80px; top: 60px; left: 60px; border-top-color: var(--magic-cyan); border-left-color: var(--magic-purple); }
+        .pz3-container.solved .pz3-layer { filter: drop-shadow(0 0 10px var(--toxic-green)); border-color: var(--toxic-green) !important;}
+
+        #meditation-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.98); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 1.5s; backdrop-filter: blur(10px); }
+        .sleep-core { width: 100px; height: 100px; border-radius: 50%; border: 2px dashed var(--magic-purple); animation: breathe 3s infinite alternate ease-in-out; box-shadow: 0 0 30px var(--magic-purple); }
+
+        .toast { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.95); color: var(--magic-cyan); padding: 10px 20px; border-radius: 30px; font-weight: bold; font-size: 11px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; box-shadow: 0 5px 15px rgba(0,0,0,0.5); text-transform: uppercase; white-space: nowrap; border: 1px solid var(--magic-cyan);}
+        .toast.show { opacity: 1; }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">👁️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePeta()">[ ← PETA UTAMA ]</button>
+
+    <div id="game-wrapper">
+        <div class="astral-nodes" id="node-container"></div>
+
+        <div id="meditation-screen">
+            <div class="sleep-core"></div>
+            <div style="color: var(--magic-purple); font-style: italic; letter-spacing: 3px; margin-top: 30px; font-size: 14px;">M E N Y E L A R A S K A N  R U A N G . . .</div>
+        </div>
+
+        <div class="toast" id="sys-toast">Pesan Sistem...</div>
+
+        <div id="scene-hub" class="scene scene-active">
+            <div class="hub-container">
+                
+                <div class="left-panel">
+                    <div class="char-box">
+                        <div class="avatar">🥷</div>
+                        <h3 style="margin: 5px 0; color: var(--magic-purple); font-size: 14px; font-weight: 300; letter-spacing: 2px;">BOS CC</h3>
+                        <div style="font-size: 10px; color: #94a3b8; font-weight: bold; margin-bottom: 5px;">ENERGI: <span id="val-hp" style="color: var(--text-astral);">150</span> / <span id="val-maxhp">150</span></div>
+                        <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-bar"></div></div>
+                    </div>
+
+                    <div class="equip-grid">
+                        <div class="equip-box">
+                            <div class="equip-header">WEAPON</div>
+                            <div class="equip-content"><span id="weap-icon" style="font-size: 14px;">✊</span> <span id="val-weapon" style="font-size:9px;">Kosong</span></div>
+                        </div>
+                        <div class="equip-box elixir">
+                            <div class="equip-header">CONSUMABLE</div>
+                            <div class="equip-content"><span style="font-size: 14px;">🧪</span> <span id="val-potion-equip" style="font-size:9px;">0x Ramuan</span></div>
+                        </div>
+                    </div>
+
+                    <div class="inv-title">Material Ardhaqal</div>
+                    <div class="inv-grid">
+                        <div class="inv-item"><div class="inv-icon">🪨</div><div class="inv-val" id="val-pasirBesi">0</div><div class="inv-label">Pasir Besi</div></div>
+                        <div class="inv-item"><div class="inv-icon">🌿</div><div class="inv-val" id="val-kelpBiru">0</div><div class="inv-label">Kelp Biru</div></div>
+                        <div class="inv-item"><div class="inv-icon">🍃</div><div class="inv-val" id="val-seratDaun">0</div><div class="inv-label">Daun Suci</div></div>
+                        <div class="inv-item"><div class="inv-icon">🔪</div><div class="inv-val" id="val-obsidian">0</div><div class="inv-label">Obsidian</div></div>
+                        <div class="inv-item"><div class="inv-icon">💎</div><div class="inv-val" id="val-intan">0</div><div class="inv-label">Intan Bumi</div></div>
+                        <div class="inv-item"><div class="inv-icon">🔥</div><div class="inv-val" id="val-lahar">0</div><div class="inv-label">Lahar</div></div>
+                    </div>
+
+                    <div class="inv-title">Material Vayurah</div>
+                    <div class="inv-grid">
+                        <div class="inv-item"><div class="inv-icon">☁️</div><div class="inv-val" id="val-pecahanAwan">0</div><div class="inv-label">Kapas</div></div>
+                        <div class="inv-item"><div class="inv-icon">🪶</div><div class="inv-val" id="val-buluAngin">0</div><div class="inv-label">Bulu</div></div>
+                        <div class="inv-item"><div class="inv-icon">🌪️</div><div class="inv-val" id="val-kristalTopan">0</div><div class="inv-label">Bambu</div></div>
+                    </div>
+
+                    <div class="inv-title">Material Khava (Biasa)</div>
+                    <div class="inv-grid">
+                        <div class="inv-item"><div class="inv-icon">✨</div><div class="inv-val" id="val-sporaPendar">0</div><div class="inv-label">Spora Pendar</div></div>
+                        <div class="inv-item"><div class="inv-icon">💧</div><div class="inv-val" id="val-embunIlusi">0</div><div class="inv-label">Embun Ilusi</div></div>
+                        <div class="inv-item"><div class="inv-icon">🌟</div><div class="inv-val" id="val-serpihanLeyline">0</div><div class="inv-label">Leyline</div></div>
+                        <div class="inv-item"><div class="inv-icon">🍯</div><div class="inv-val" id="val-getahInduk">0</div><div class="inv-label">Getah Pohon</div></div>
+                        <div class="inv-item"><div class="inv-icon">🎋</div><div class="inv-val" id="val-akarEmas">0</div><div class="inv-label">Akar Emas</div></div>
+                    </div>
+
+                    <div class="inv-title">Material Khava (Langka & Epic)</div>
+                    <div class="inv-grid">
+                        <div class="inv-item item-rare"><div class="inv-icon">🍄</div><div class="inv-val" id="val-jamurAbadi">0</div><div class="inv-label">Jamur Abadi</div></div>
+                        <div class="inv-item item-rare"><div class="inv-icon">🔮</div><div class="inv-val" id="val-kristalDetecron">0</div><div class="inv-label">Detecron</div></div>
+                        <div class="inv-item item-rare"><div class="inv-icon">🧿</div><div class="inv-val" id="val-intiOptimyra">0</div><div class="inv-label">Optimyra</div></div>
+                        <div class="inv-item item-rare"><div class="inv-icon">🪞</div><div class="inv-val" id="val-cerminRetak">0</div><div class="inv-label">Cermin Retak</div></div>
+                        <div class="inv-item item-epic" style="grid-column: span 4;"><div class="inv-icon">🌌</div><div class="inv-val" style="color: var(--magic-purple);" id="val-intiPerfaelis">0</div><div class="inv-label">INTI PERFAELIS</div></div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="elder-section">
+                        <button class="btn-intro-replay" onclick="ulangiIntro()">🔄 INTRO</button>
+                        <div class="elder-avatar">🦉</div>
+                        <div class="dialog-box" id="elder-dialog"></div>
+                    </div>
+
+                    <button class="btn-action" id="btn-quest-luma" style="background: var(--magic-purple); color: #fff;" onclick="bukaQuestBoard()">✨ TEMUI LUMA (ANOMALI AWAL)</button>
+                    <button class="btn-action" id="btn-patroli" style="background: var(--danger); display: none;" onclick="patroliAcak()">🎲 PAPAN EKSPLORASI (3 TERSISA)</button>
+                    <button class="btn-action" id="btn-eval" style="background: transparent; color: var(--rare-gold); border: 1px solid var(--rare-gold); display: none;" onclick="evaluasiSesepuh()">MINTA PETUNJUK SESEPUH</button>
+
+                    <div class="quest-section">
+                        <div class="hub-title"><span>Buku Dimensi</span> <span class="day-counter" id="day-display">SIKLUS 1</span></div>
+                        
+                        <div class="checklist">
+                            <div class="check-item" id="chk-jamur"><span>🍄 Hutan Jamur Raksasa</span><span id="icon-jamur">❌</span></div>
+                            <div class="check-item" id="chk-airterjun"><span>🌊 Air Terjun Ilusi</span><span id="icon-airterjun">❌</span></div>
+                            <div class="check-item" id="chk-core" style="opacity: 0.5;"><span>🌳 Pohon Kehidupan Induk</span><span id="icon-core">🔒</span></div>
+                        </div>
+
+                        <div class="action-row">
+                            <button class="btn-action" style="background: var(--toxic-green); color: #000;" onclick="istirahat()">⛺ Meditasi (-5 Spora)</button>
+                            <button class="btn-action" style="background: var(--rare-gold); color:#0f172a;" onclick="keBengkel()">🔨 Ke Bengkel</button>
+                            <button class="btn-action" style="background: transparent; color: #cbd5e1; border: 1px solid #475569;" onclick="simpanProgres()">💾 Simpan</button>
+                            <button class="btn-map" onclick="kembaliKePeta()">🗺️ Peta Utama</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-quest-board" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar-board">🧚‍♀️</div>
+                    <div class="npc-chat-board">
+                        "Hei Bos! Dimensi Khava sedang terdistorsi oleh 3 anomali utama. Selesaikan teka-tekinya agar kita bisa mengamankan desa ini dan membuka jalan ke Hutan Jamur!"
+                    </div>
+                    <button class="btn-map" style="margin-top: auto;" onclick="kembaliKeHub()">⬅ KEMBALI KE BALAI</button>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: var(--magic-cyan); border-bottom: 2px dashed #334155; padding-bottom: 10px; font-size: 14px; letter-spacing: 1px;">TUGAS ANOMALI KHAVA</h2>
+
+                    <div class="quest-card active" id="card-q1">
+                        <div class="q-title">1. Geometri Ilusi</div>
+                        <p class="q-desc">Ruang dan waktu saling bertabrakan. Seimbangkan bentuk, isian, dan neraca gravitasi pada instrumen ini.</p>
+                        <button class="btn-action" id="btn-q1" onclick="bukaPuzzle(1)">[ PECAHKAN ANOMALI 1 ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q2">
+                        <div class="q-title">2. Sonik Leyline</div>
+                        <p class="q-desc">Kristal leyline merespon dengan pola tertentu. Perhatikan urutan resonansinya dan tiru dengan presisi.</p>
+                        <button class="btn-action" id="btn-q2" onclick="bukaPuzzle(2)">[ PECAHKAN ANOMALI 2 ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="card-q3">
+                        <div class="q-title">3. Tautan Akar</div>
+                        <p class="q-desc">Tiga lapisan dimensi Khava terpelintir. Putar lapisan luar, tengah, dan dalam hingga semuanya sejajar.</p>
+                        <button class="btn-action" id="btn-q3" onclick="bukaPuzzle(3)">[ PECAHKAN ANOMALI 3 ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">Anomali 1: Geometri Ilusi</div>
+                <p style="color: #94a3b8; font-size: 12px; font-weight: bold;">Seimbangkan ruang, waktu, dan materi. Ketuk untuk berinteraksi!</p>
+                <div class="puzzle-container">
+                    <div class="pz-ring-wrapper" id="pz1" onmousedown="clickRing()" ontouchstart="clickRing()">
+                        <div class="pz-target-line"></div>
+                        <div class="pz-ring-outer" id="pz1-outer"><div class="pz-dot"></div></div>
+                        <div class="pz-ring-inner"></div>
+                    </div>
+                    <div class="pz-illusion" id="pz2" onmousedown="startIllusion()" onmouseup="stopIllusion()" onmouseleave="stopIllusion()" ontouchstart="startIllusion()" ontouchend="stopIllusion()">
+                        <div class="pz-illusion-fill" id="pz2-fill"></div>
+                    </div>
+                    <div class="pz-balance" id="pz3" style="transform: rotate(-30deg);">
+                        <div class="pz-bal-left" onclick="tiltBalance(-15)"></div>
+                        <div class="pz-bal-center"></div>
+                        <div class="pz-bal-right" onclick="tiltBalance(15)"></div>
+                    </div>
+                </div>
+                <button class="btn-map" style="width: 200px; margin: 0 auto;" onclick="tutupPuzzle(1)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--magic-purple);">
+                <div class="mg-title" style="color: var(--magic-purple);">Anomali 2: Sonik Leyline</div>
+                <p style="color: #94a3b8; font-size: 12px; font-weight: bold;">Tiru urutan resonansi kristal: Tengah -> Kanan -> Kiri</p>
+                <div class="pz2-container">
+                    <div class="pz2-crystal" id="crys-0" onclick="clickCrystal(0)">✧</div>
+                    <div class="pz2-crystal" id="crys-1" onclick="clickCrystal(1)">✧</div>
+                    <div class="pz2-crystal" id="crys-2" onclick="clickCrystal(2)">✧</div>
+                </div>
+                <button class="btn-map" style="width: 200px; margin: 0 auto; border-color: var(--magic-purple);" onclick="tutupPuzzle(2)">BATAL</button>
+            </div>
+        </div>
+
+        <div id="scene-puzzle-3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--toxic-green);">
+                <div class="mg-title" style="color: var(--toxic-green);">Anomali 3: Tautan Akar</div>
+                <p style="color: #94a3b8; font-size: 12px; font-weight: bold;">Ketuk setiap lapisan untuk memutarnya hingga sejajar!</p>
+                <div class="pz3-container" id="pz3-main">
+                    <div class="pz3-layer pz3-outer" id="layer-outer" onclick="rotateLayer('outer')"></div>
+                    <div class="pz3-layer pz3-mid" id="layer-mid" onclick="rotateLayer('mid')"></div>
+                    <div class="pz3-layer pz3-inner" id="layer-inner" onclick="rotateLayer('inner')"></div>
+                </div>
+                <button class="btn-map" style="width: 200px; margin: 0 auto; border-color: var(--toxic-green);" onclick="tutupPuzzle(3)">BATAL</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. AMBIENT NODES ---
+        function createNodes() {
+            const container = document.getElementById('node-container');
+            for(let i=0; i<30; i++) {
+                let l = document.createElement('div');
+                l.className = 'node';
+                l.style.left = Math.random() * 100 + '%';
+                l.style.animationDuration = (Math.random() * 6 + 4) + 's';
+                l.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(l);
+            }
+        }
+        createNodes();
+
+        // --- 2. STATE MANAGEMENT ---
+        let playerStats = { 
+            day: 1, hp: 150, maxHp: 150, patrolsToday: 0,
+            // Ardhaqal
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            // Vayurah
+            cloudBerry: 0, windBamboo: 0, garudaFeather: 0,
+            // Khava
+            sporaPendar: 0, embunIlusi: 0, serpihanLeyline: 0, getahInduk: 0, akarEmas: 0,
+            jamurAbadi: 0, kristalDetecron: 0, intiOptimyra: 0, cerminRetak: 0, intiPerfaelis: 0,
+            // Crafted Items / Equip
+            weapon: 'Tangan Kosong', 
+            ramuanPendar: 0, getahRegen: 0, duriEnergiAlam: 0, akarHidupMurni: 0,
+            // Quest State
+            khavaQuestStep: 1, mushroomCleared: false, waterfallCleared: false, coreCleared: false,
+            q1Solved: false, q2Solved: false, q3Solved: false
+        };
+
+        const TEKS_INTRO = "Dimensi Khava menyambutmu. Sesuatu merusak tenunan ruang di sini. Luma menantimu untuk memperbaiki 3 anomali utama sebelum aku membukakan portal menuju Hutan Jamur raksasa.";
+        const TEKS_RETURNING = "Jejak dimensimu terdeteksi, Bos. Papan eksplorasi sudah disesuaikan. Kau bisa berangkat 3 kali sehari. Hati-hati, ilusi Khava seringkali menyamar.";
+        const TEKS_REST = "Energi avatar-mu telah mencapai ambang batas hari ini. Lakukan <strong>MEDITASI</strong> untuk sinkronisasi ulang energi, atau tekan <strong>SIMPAN</strong> untuk beristirahat.";
+
+        function loadData() {
+            const savedData = localStorage.getItem('khavaVillageSave');
+            if(savedData) {
+                playerStats = { ...playerStats, ...JSON.parse(savedData) };
+                if(playerStats.khavaQuestStep === undefined) playerStats.khavaQuestStep = 1;
+                if(playerStats.patrolsToday === undefined) playerStats.patrolsToday = 0;
+            }
+
+            // Timpa material dengan global inventory
+            playerStats.sporaPendar = globalInventory.sporaPendar || 0;
+            playerStats.embunIlusi = globalInventory.embunIlusi || 0;
+            playerStats.serpihanLeyline = globalInventory.serpihanLeyline || 0;
+            playerStats.getahInduk = globalInventory.getahInduk || 0;
+            playerStats.akarEmas = globalInventory.akarEmas || 0;
+            playerStats.jamurAbadi = globalInventory.jamurAbadi || 0;
+            playerStats.kristalDetecron = globalInventory.kristalDetecron || 0;
+            playerStats.intiOptimyra = globalInventory.intiOptimyra || 0;
+            playerStats.cerminRetak = globalInventory.cerminRetak || 0;
+            playerStats.intiPerfaelis = globalInventory.intiPerfaelis || 0;
+            playerStats.ramuanPendar = globalInventory.ramuanPendar || 0;
+            playerStats.weapon = globalInventory.weapon || 'Tangan Kosong';
+
+            updateUI();
+            
+            if(playerStats.khavaQuestStep < 2) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_INTRO;
+            } else {
+                setPemukimanSelesai();
+            }
+            checkGlobalAnomalies();
+        }
+
+        function saveData() { 
+            localStorage.setItem('khavaVillageSave', JSON.stringify(playerStats)); 
+            // Sinkronkan material ke global
+            globalInventory.sporaPendar = playerStats.sporaPendar;
+            globalInventory.embunIlusi = playerStats.embunIlusi;
+            globalInventory.serpihanLeyline = playerStats.serpihanLeyline;
+            globalInventory.getahInduk = playerStats.getahInduk;
+            globalInventory.akarEmas = playerStats.akarEmas;
+            globalInventory.jamurAbadi = playerStats.jamurAbadi;
+            globalInventory.kristalDetecron = playerStats.kristalDetecron;
+            globalInventory.intiOptimyra = playerStats.intiOptimyra;
+            globalInventory.cerminRetak = playerStats.cerminRetak;
+            globalInventory.intiPerfaelis = playerStats.intiPerfaelis;
+            globalInventory.ramuanPendar = playerStats.ramuanPendar;
+            globalInventory.weapon = playerStats.weapon;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        function simpanProgres() { saveData(); showToast("💾 Progres Tersimpan di Akar Khava!"); }
+        
+        function keBengkel() { 
+            saveData(); 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'bengkel.html'; }, 800);
+        }
+        
+        function kembaliKePeta() { 
+            saveData(); 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'index.html'; }, 800);
+        }
+
+        function updateUI() {
+            document.getElementById('day-display').innerText = `SIKLUS ${playerStats.day}`;
+            
+            if(playerStats.mushroomCleared) { document.getElementById('chk-jamur').classList.add('done'); document.getElementById('icon-jamur').innerText = '✅'; }
+            if(playerStats.waterfallCleared) { document.getElementById('chk-airterjun').classList.add('done'); document.getElementById('icon-airterjun').innerText = '✅'; }
+            if(playerStats.coreCleared) { document.getElementById('chk-core').classList.add('done'); document.getElementById('icon-core').innerText = '✅'; document.getElementById('chk-core').style.opacity = '1'; }
+            else if (playerStats.mushroomCleared && playerStats.waterfallCleared) { document.getElementById('chk-core').style.opacity = '1'; document.getElementById('icon-core').innerText = '❌'; }
+
+            document.getElementById('val-hp').innerText = playerStats.hp;
+            document.getElementById('val-maxhp').innerText = playerStats.maxHp;
+            let hpPercent = (playerStats.hp / playerStats.maxHp) * 100;
+            const hpBar = document.getElementById('hp-bar');
+            hpBar.style.width = `${hpPercent}%`;
+            hpBar.style.background = hpPercent > 60 ? 'var(--magic-cyan)' : (hpPercent > 30 ? 'var(--warning)' : 'var(--danger)');
+
+            const mapIds = ['pasirBesi', 'kelpBiru', 'seratDaun', 'obsidian', 'intan', 'lahar', 'pecahanAwan', 'buluAngin', 'kristalTopan', 'sporaPendar', 'embunIlusi', 'serpihanLeyline', 'getahInduk', 'akarEmas', 'jamurAbadi', 'kristalDetecron', 'intiOptimyra', 'cerminRetak', 'intiPerfaelis'];
+            const statKeys = ['pasirBesi', 'kelpBiru', 'seratDaunSuci', 'obsidianTajam', 'intanBumi', 'laharKristal', 'cloudBerry', 'garudaFeather', 'windBamboo', 'sporaPendar', 'embunIlusi', 'serpihanLeyline', 'getahInduk', 'akarEmas', 'jamurAbadi', 'kristalDetecron', 'intiOptimyra', 'cerminRetak', 'intiPerfaelis'];
+            
+            for(let i=0; i<mapIds.length; i++) {
+                let el = document.getElementById(`val-${mapIds[i]}`);
+                if(el) el.innerText = playerStats[statKeys[i]] || 0;
+            }
+
+            document.getElementById('val-potion-equip').innerText = `${playerStats.ramuanPendar || 0}x Ramuan Pendar`;
+            document.getElementById('val-weapon').innerText = playerStats.weapon || 'Kosong';
+            
+            let wpn = playerStats.weapon || 'Tangan Kosong';
+            if(wpn === 'Tangan Kosong') document.getElementById('weap-icon').innerText = '✊';
+            else if (wpn === 'Belati Kaca Ilusi') document.getElementById('weap-icon').innerText = '🗡️';
+            else if (wpn === 'Cambuk Akar Beracun') document.getElementById('weap-icon').innerText = '🪢';
+            else document.getElementById('weap-icon').innerText = '🌌';
+
+            if(playerStats.q1Solved) { document.getElementById('btn-q1').innerText = "✅ SELESAI"; document.getElementById('btn-q1').disabled = true; }
+            if(playerStats.q2Solved) { document.getElementById('btn-q2').innerText = "✅ SELESAI"; document.getElementById('btn-q2').disabled = true; }
+            if(playerStats.q3Solved) { document.getElementById('btn-q3').innerText = "✅ SELESAI"; document.getElementById('btn-q3').disabled = true; }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('sys-toast');
+            toast.innerHTML = msg; toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function bukaQuestBoard() { switchScene('scene-hub', 'scene-quest-board'); }
+        function kembaliKeHub() { switchScene('scene-quest-board', 'scene-hub'); }
+        function ulangiIntro() { document.getElementById('elder-dialog').innerHTML = TEKS_INTRO; showToast("Memutar ulang memori intro..."); }
+
+        function setPemukimanSelesai() {
+            document.getElementById('btn-quest-luma').style.display = 'none';
+            document.getElementById('btn-patroli').style.display = 'block'; 
+            document.getElementById('btn-eval').style.display = 'block';
+
+            if (playerStats.patrolsToday >= 3) {
+                document.getElementById('elder-dialog').innerHTML = TEKS_REST;
+                document.getElementById('btn-patroli').disabled = true;
+                document.getElementById('btn-patroli').innerText = "💤 BATAS EKSPLORASI (ISTIRAHAT)";
+            } else {
+                document.getElementById('elder-dialog').innerHTML = TEKS_RETURNING;
+                document.getElementById('btn-patroli').disabled = false;
+                document.getElementById('btn-patroli').innerText = `🎲 PAPAN EKSPLORASI (${3 - playerStats.patrolsToday} TERSISA)`;
+            }
+        }
+
+        function patroliAcak() {
+            if (!playerStats.weapon || playerStats.weapon === 'Tangan Kosong') {
+                alert("SESEPUH: Medan anomali akan mencabik-cabikmu jika kau masuk tanpa senjata. Ke Bengkel Sintesis dan ciptakan sesuatu!");
+                return;
+            }
+            if (playerStats.patrolsToday >= 3) return;
+
+            let availableQuests = [];
+            if (!playerStats.mushroomCleared) availableQuests.push('jamur');
+            if (!playerStats.waterfallCleared) availableQuests.push('airterjun');
+            availableQuests.push('monster'); 
+
+            playerStats.patrolsToday += 1; saveData();
+
+            let roll = availableQuests[Math.floor(Math.random() * availableQuests.length)];
+            
+            if (roll === 'monster') { 
+                alert("ANOMALI! Entitas Ilusi mencegatmu di persimpangan dimensi!"); 
+                window.location.href = 'combat.html'; 
+            } 
+            else if (roll === 'jamur') { 
+                alert("Portal mengarahkanmu ke Hutan Jamur Raksasa."); 
+                window.location.href = 'jamur.html'; 
+            } 
+            else if (roll === 'airterjun') { 
+                alert("Kau tersedot ke Air Terjun Ilusi!"); 
+                window.location.href = 'airterjun.html'; 
+            } 
+        }
+
+        function istirahat() {
+            if (playerStats.hp >= playerStats.maxHp && playerStats.patrolsToday === 0) { showToast("Energi penuh & belum beraktivitas!"); return; }
+            if (playerStats.sporaPendar >= 5) {
+                const screen = document.getElementById('meditation-screen');
+                screen.style.pointerEvents = 'all'; screen.style.opacity = '1';
+                playerStats.sporaPendar -= 5; playerStats.hp = playerStats.maxHp;
+
+                setTimeout(() => {
+                    playerStats.day += 1; playerStats.patrolsToday = 0; saveData(); updateUI();
+                    if(playerStats.khavaQuestStep >= 2) {
+                        setPemukimanSelesai();
+                        document.getElementById('elder-dialog').innerHTML = "Dimensi berputar. Siklus baru di Khava. Papan eksplorasi telah disiapkan.";
+                    }
+                }, 1500);
+                setTimeout(() => { screen.style.opacity = '0'; screen.style.pointerEvents = 'none'; showToast("HP pulih & Eksplorasi di-reset!"); }, 3000);
+            } else { showToast("Spora Pendar tidak cukup! (Butuh 5)"); }
+        }
+
+        function evaluasiSesepuh() {
+            const dialog = document.getElementById('elder-dialog');
+            const btn = document.getElementById('btn-eval');
+
+            if (playerStats.coreCleared) {
+                dialog.innerHTML = "Luar biasa... Kau berhasil menjinakkan The Core. Final Boss menanti di ujung dimensi. Bersiaplah menggunakan Senjata Ultimate-mu.";
+                btn.innerText = "FINAL BOSS DIBUKA"; btn.disabled = true; return;
+            }
+            if (playerStats.mushroomCleared && playerStats.waterfallCleared && !playerStats.coreCleared) {
+                dialog.innerHTML = "Ilusi telah dipatahkan. Jalan menuju The Core, Pohon Kehidupan Induk, telah terbuka. Pergilah ke Peta Utama.";
+                if(playerStats.khavaQuestStep < 3) playerStats.khavaQuestStep = 3; saveData(); btn.innerText = "THE CORE DIBUKA"; btn.disabled = true; updateUI(); return;
+            }
+            if (!playerStats.mushroomCleared || !playerStats.waterfallCleared) {
+                dialog.innerHTML = "Ilusi dimensi masih pekat. Lakukan Eksplorasi untuk menaklukkan Hutan Jamur dan Air Terjun sebelum menantang Inti."; return;
+            }
+        }
+
+        // --- 3. MINI GAMES ---
+        function bukaPuzzle(num) { 
+            if(num === 1 && !playerStats.q1Solved) { startRingAnimation(); glitchIllusion(); document.getElementById('card-q1').classList.remove('active'); }
+            if(num === 2 && !playerStats.q2Solved) { resetCrystal(); document.getElementById('card-q2').classList.remove('active'); }
+            if(num === 3 && !playerStats.q3Solved) { randomizeAkar(); document.getElementById('card-q3').classList.remove('active'); }
+            switchScene('scene-quest-board', `scene-puzzle-${num}`); 
+        }
+        function tutupPuzzle(num) { switchScene(`scene-puzzle-${num}`, 'scene-quest-board'); }
+
+        function checkGlobalAnomalies() {
+            if(playerStats.q1Solved) { document.getElementById('card-q2').classList.remove('locked'); document.getElementById('card-q2').classList.add('active'); }
+            if(playerStats.q2Solved) { document.getElementById('card-q3').classList.remove('locked'); document.getElementById('card-q3').classList.add('active'); }
+            if(playerStats.q1Solved && playerStats.q2Solved && playerStats.q3Solved) {
+                if(playerStats.khavaQuestStep < 2) {
+                    playerStats.khavaQuestStep = 2; saveData(); setPemukimanSelesai();
+                    alert("LUMA: 'Luar biasa Bos! Semua anomali telah dinetralisir. Area pemukiman aman. Coba bicara dengan Sesepuh.'");
+                    switchScene('scene-quest-board', 'scene-hub');
+                }
+            }
+        }
+
+        // --- PUZZLE 1: GEOMETRI ILUSI ---
+        let p1a=false, p1b=false, p1c=false;
+        let ringAngle = 0, ringAnim;
+        function startRingAnimation() {
+            if(p1a) return;
+            ringAngle += 3; if(ringAngle >= 360) ringAngle = 0;
+            document.getElementById('pz1-outer').style.transform = `rotate(${ringAngle}deg)`;
+            ringAnim = requestAnimationFrame(startRingAnimation);
+        }
+        function clickRing() {
+            if(p1a) return;
+            if(ringAngle < 25 || ringAngle > 335) {
+                p1a = true; cancelAnimationFrame(ringAnim);
+                document.getElementById('pz1-outer').style.transform = `rotate(0deg)`;
+                document.getElementById('pz1').classList.add('solved'); checkP1();
+            } else {
+                document.getElementById('pz1').style.transform = "translateX(5px)";
+                setTimeout(()=> document.getElementById('pz1').style.transform = "none", 100);
+            }
+        }
+        
+        let illusionCharge = 0, illusionTimer, illusionGlitch;
+        function glitchIllusion() {
+            if(p1b) return;
+            document.getElementById('pz2').style.transform = `translate(${Math.random()*10-5}px, ${Math.random()*10-5}px)`;
+            illusionGlitch = setTimeout(glitchIllusion, 200);
+        }
+        function startIllusion() {
+            if(p1b) return;
+            clearTimeout(illusionGlitch); document.getElementById('pz2').style.transform = "none";
+            illusionTimer = setInterval(() => {
+                illusionCharge += 5; document.getElementById('pz2-fill').style.height = illusionCharge + '%';
+                if(illusionCharge >= 100) {
+                    clearInterval(illusionTimer); p1b = true;
+                    document.getElementById('pz2').classList.add('solved'); checkP1();
+                }
+            }, 50);
+        }
+        function stopIllusion() {
+            if(p1b) return;
+            clearInterval(illusionTimer); illusionCharge = 0;
+            document.getElementById('pz2-fill').style.height = '0%'; glitchIllusion();
+        }
+
+        let balanceAngle = -30;
+        function tiltBalance(amount) {
+            if(p1c) return;
+            balanceAngle += amount;
+            document.getElementById('pz3').style.transform = `rotate(${balanceAngle}deg)`;
+            if(balanceAngle === 0) {
+                p1c = true; document.getElementById('pz3').classList.add('solved'); checkP1();
+            } else if (balanceAngle > 45 || balanceAngle < -45) { balanceAngle = balanceAngle > 0 ? 45 : -45; }
+        }
+
+        function checkP1() {
+            if(p1a && p1b && p1c) {
+                playerStats.q1Solved = true; saveData(); updateUI(); showToast("ANOMALI 1 TERPECAHKAN!");
+                setTimeout(() => { tutupPuzzle(1); checkGlobalAnomalies(); }, 1500);
+            }
+        }
+
+        // --- PUZZLE 2: SONIK LEYLINE ---
+        let pattern = [1, 2, 0]; 
+        let userPattern = [];
+        
+        function resetCrystal() {
+            userPattern = [];
+            document.querySelectorAll('.pz2-crystal').forEach(c => { c.classList.remove('active', 'wrong', 'solved'); });
+        }
+
+        function clickCrystal(idx) {
+            if(playerStats.q2Solved) return;
+            let crystal = document.getElementById(`crys-${idx}`);
+            crystal.classList.add('active');
+            
+            if(pattern[userPattern.length] === idx) {
+                userPattern.push(idx);
+                if(userPattern.length === pattern.length) {
+                    document.querySelectorAll('.pz2-crystal').forEach(c => c.classList.add('solved'));
+                    playerStats.q2Solved = true; saveData(); updateUI(); showToast("ANOMALI 2 TERPECAHKAN!");
+                    setTimeout(() => { tutupPuzzle(2); checkGlobalAnomalies(); }, 1500);
+                }
+            } else {
+                crystal.classList.remove('active'); crystal.classList.add('wrong');
+                setTimeout(() => { resetCrystal(); }, 300);
+            }
+        }
+
+        // --- PUZZLE 3: TAUTAN AKAR ---
+        let rot = { outer: 90, mid: 180, inner: 270 };
+        
+        function randomizeAkar() {
+            document.getElementById('layer-outer').style.transform = `rotate(${rot.outer}deg)`;
+            document.getElementById('layer-mid').style.transform = `rotate(${rot.mid}deg)`;
+            document.getElementById('layer-inner').style.transform = `rotate(${rot.inner}deg)`;
+        }
+
+        function rotateLayer(layer) {
+            if(playerStats.q3Solved) return;
+            rot[layer] += 90; if(rot[layer] >= 360) rot[layer] = 0;
+            document.getElementById(`layer-${layer}`).style.transform = `rotate(${rot[layer]}deg)`;
+            
+            if(rot.outer === 0 && rot.mid === 0 && rot.inner === 0) {
+                document.getElementById('pz3-main').classList.add('solved');
+                playerStats.q3Solved = true; saveData(); updateUI(); showToast("ANOMALI 3 TERPECAHKAN!");
+                setTimeout(() => { tutupPuzzle(3); checkGlobalAnomalies(); }, 1500);
+            }
+        }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>

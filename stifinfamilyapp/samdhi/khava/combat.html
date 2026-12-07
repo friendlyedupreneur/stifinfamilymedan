@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pertempuran Astral - Khava</title>
+    <style>
+        :root {
+            --space-dark: #020617; --space-light: #1e1b4b;
+            --hp-green: #10b981; --hp-red: #f43f5e; --mp-blue: #06b6d4;
+            --panel-bg: rgba(2, 6, 23, 0.95);
+            --border-glow: #a855f7;
+            --text-light: #f8fafc; --text-cyan: #06b6d4;
+            --damage-color: #fca5a5;
+            --crit-color: #fbbf24;
+            --rare-gold: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at top, var(--space-light) 0%, var(--space-dark) 100%);
+            color: var(--text-light); overflow: hidden; touch-action: none;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--text-cyan); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(6, 182, 212, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--text-cyan);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--text-cyan), var(--border-glow)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--text-cyan); color: var(--text-cyan);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--text-cyan); color: #000; box-shadow: 0 0 15px var(--text-cyan); }
+
+        /* --- AUTO LANDSCAPE HACK --- */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; flex-direction: column;
+            transition: transform 0.1s; 
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* AMBIENT EFFECTS */
+        .astral-waves { position: absolute; width: 100%; height: 100%; pointer-events: none; opacity: 0.15; background: repeating-radial-gradient(circle at 50% 50%, transparent, transparent 50px, rgba(168, 85, 247, 0.4) 52px, transparent 54px); animation: pulseWave 4s linear infinite;}
+        @keyframes pulseWave { 0% { transform: scale(1); opacity: 0.1; } 50% { transform: scale(1.5); opacity: 0.3; } 100% { transform: scale(2); opacity: 0; } }
+
+        /* BATTLE ARENA */
+        .arena { flex: 1; display: flex; justify-content: space-around; align-items: center; padding: 10px 30px; position: relative; z-index: 5;}
+        
+        .entity { display: flex; flex-direction: column; align-items: center; width: 220px; }
+        .sprite-box { width: 130px; height: 130px; display: flex; justify-content: center; align-items: center; font-size: 80px; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.8)); transition: 0.2s; position: relative;}
+        
+        .entity-name { font-size: 16px; font-weight: 900; margin-bottom: 5px; text-transform: uppercase; text-shadow: 0 2px 4px rgba(0,0,0,0.8); letter-spacing: 2px;}
+        .entity-weapon { font-size: 10px; color: var(--text-cyan); margin-bottom: 10px; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 10px; font-weight: bold; border: 1px dashed var(--border-glow);}
+        
+        .bar-bg { width: 100%; height: 18px; background: rgba(0,0,0,0.7); border: 2px solid #334155; border-radius: 10px; overflow: hidden; position: relative; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);}
+        .hp-fill { height: 100%; background: var(--hp-green); transition: width 0.3s ease-out; width: 100%;}
+        .hp-text { position: absolute; width: 100%; text-align: center; font-size: 11px; font-weight: bold; line-height: 18px; top: 0; left: 0; text-shadow: 0 1px 2px #000, 0 0 5px #000;}
+
+        /* ANIMATIONS */
+        .anim-attack-right { animation: atkRight 0.2s ease-in-out; filter: drop-shadow(0 0 20px var(--text-cyan)); }
+        @keyframes atkRight { 0% {transform: translateX(0) scale(1);} 50% {transform: translateX(80px) scale(1.2) rotate(10deg);} 100% {transform: translateX(0) scale(1);} }
+        
+        .anim-attack-left { animation: atkLeft 0.3s ease-in-out; filter: drop-shadow(0 0 20px var(--border-glow)); }
+        @keyframes atkLeft { 0% {transform: translateX(0) scale(1);} 50% {transform: translateX(-70px) scale(1.1) rotate(-10deg);} 100% {transform: translateX(0) scale(1);} }
+        
+        .anim-hit { animation: hitShake 0.3s ease-in-out; filter: hue-rotate(90deg) brightness(2) drop-shadow(0 0 30px var(--hp-red)) !important; }
+        @keyframes hitShake { 0%,100% {transform: translateX(0);} 25% {transform: translateX(-15px);} 75% {transform: translateX(15px);} }
+        
+        .anim-heal { animation: healGlow 0.5s ease-in-out; filter: drop-shadow(0 0 30px var(--hp-green)) !important; }
+        @keyframes healGlow { 0%,100% {transform: scale(1);} 50% {transform: scale(1.2) translateY(-10px);} }
+
+        .global-shake { animation: bigShake 0.4s ease-in-out; }
+        @keyframes bigShake { 0%,100% {transform: translate(0,0);} 20% {transform: translate(-10px, 5px);} 40% {transform: translate(10px, -5px);} 60% {transform: translate(-5px, -10px);} 80% {transform: translate(5px, 10px);} }
+
+        /* DAMAGE POPUP */
+        .dmg-popup { position: absolute; font-size: 30px; font-weight: 900; color: #fff; text-shadow: 0 0 15px var(--hp-red), 2px 2px 0 #000; pointer-events: none; animation: floatUp 1s forwards; opacity: 0; z-index: 10;}
+        .crit-popup { color: var(--crit-color) !important; text-shadow: 0 0 20px #d97706, 2px 2px 0 #000 !important; font-size: 36px; transform: scale(1.2);}
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(0.5); } 20% {transform: translateY(-20px) scale(1.2);} 100% { opacity: 0; transform: translateY(-80px) scale(1); } }
+
+        /* BOTTOM UI PANEL */
+        .bottom-panel { height: 140px; background: var(--panel-bg); border-top: 2px dashed var(--border-glow); display: flex; z-index: 10; box-shadow: 0 -10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(15px);}
+        
+        .log-box { flex: 2; padding: 15px; border-right: 2px solid #334155; overflow-y: hidden; display: flex; flex-direction: column; justify-content: flex-end;}
+        .log-text { font-size: 12px; margin: 3px 0; color: #94a3b8; font-style: italic; font-weight: bold;}
+        .log-text.player-log { color: var(--text-cyan); }
+        .log-text.enemy-log { color: var(--damage-color); }
+        .log-text.system-log { color: var(--border-glow); font-weight: 900; letter-spacing: 1px;}
+
+        /* ACTION MENU */
+        .action-menu { flex: 1.5; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: center;}
+        .btn-action { background: rgba(0,0,0,0.5); color: var(--text-light); border: 1px solid #475569; padding: 10px; border-radius: 10px; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.5);}
+        .btn-action:hover:not(:disabled) { background: rgba(168, 85, 247, 0.1); border-color: var(--border-glow); color: #fff; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(168, 85, 247, 0.3);}
+        .btn-action:active:not(:disabled) { transform: scale(0.95); }
+        .btn-action:disabled { opacity: 0.3; cursor: not-allowed; filter: grayscale(1);}
+        
+        .action-icon { font-size: 20px; margin-bottom: 4px;}
+
+        /* BATTLE END SCREEN */
+        #end-screen { position: absolute; top:0; left:0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.98); z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.5s; backdrop-filter: blur(15px);}
+        .end-title { font-size: 40px; font-weight: 900; margin-bottom: 15px; letter-spacing: 8px; text-transform: uppercase; text-shadow: 0 0 20px var(--text-cyan);}
+        .loot-box { background: rgba(168, 85, 247, 0.1); border: 1px dashed var(--border-glow); padding: 20px 30px; border-radius: 15px; margin-bottom: 20px; box-shadow: inset 0 0 20px rgba(0,0,0,0.5);}
+        .btn-return { background: transparent; color: var(--text-cyan); border: 2px solid var(--text-cyan); padding: 12px 30px; font-size: 14px; font-weight: bold; border-radius: 50px; cursor: pointer; margin-top: 10px; text-transform: uppercase; box-shadow: 0 5px 15px rgba(6, 182, 212, 0.2); transition: 0.2s;}
+        .btn-return:hover { transform: scale(1.05); background: var(--text-cyan); color: #000;}
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">👁️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="fleeCombat()">[ ← MUNDUR ]</button>
+
+    <div id="game-wrapper">
+        <div class="astral-waves"></div>
+        
+        <div class="arena">
+            <div class="entity">
+                <div class="entity-name" style="color: var(--text-cyan);">BOS CC</div>
+                <div class="entity-weapon" id="ui-weapon">Senjata: Tangan Kosong</div>
+                <div class="sprite-box" id="player-sprite">🥷</div>
+                <div class="bar-bg">
+                    <div class="hp-fill" id="player-hp-fill"></div>
+                    <div class="hp-text" id="player-hp-text">150 / 150</div>
+                </div>
+            </div>
+
+            <div style="font-size: 40px; font-weight: 300; color: #475569; letter-spacing: 5px;">VS</div>
+
+            <div class="entity">
+                <div class="entity-name" style="color: var(--border-glow);">ENTITAS ILUSI</div>
+                <div class="entity-weapon" style="color: #94a3b8; border-color: #475569;">Elemen: Distorsi & Bayangan</div>
+                <div class="sprite-box" id="enemy-sprite" style="animation: float 3s infinite ease-in-out alternate; font-size: 90px; filter: drop-shadow(0 0 20px var(--border-glow));">🦹</div>
+                <style>@keyframes float { from {transform: translateY(0) scale(1);} to {transform: translateY(-15px) scale(1.05);} }</style>
+                <div class="bar-bg" style="border-color: #7f1d1d;">
+                    <div class="hp-fill" id="enemy-hp-fill" style="background: var(--hp-red);"></div>
+                    <div class="hp-text" id="enemy-hp-text">280 / 280</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="log-box" id="combat-log">
+                <div class="log-text system-log">ANOMALI ASTRAL MENGADANG! Entitas Ilusi bermanifestasi.</div>
+            </div>
+            
+            <div class="action-menu">
+                <button class="btn-action" id="btn-atk" onclick="playerAttack()">
+                    <span class="action-icon">⚔️</span> SERANG
+                </button>
+                <button class="btn-action" id="btn-heal" onclick="playerHeal()">
+                    <span class="action-icon">🧪</span> RAMUAN (<span id="ui-ramuan-count">0</span>)
+                </button>
+                <button class="btn-action" id="btn-def" onclick="playerDefend()">
+                    <span class="action-icon">🛡️</span> BERTAHAN
+                </button>
+                <button class="btn-action" id="btn-flee" onclick="fleeCombat()">
+                    <span class="action-icon">🌀</span> MUNDUR
+                </button>
+            </div>
+        </div>
+
+        <div id="end-screen">
+            <div class="end-title" id="end-title">SINKRONISASI SELESAI</div>
+            <div class="loot-box" id="end-desc" style="font-size: 13px; color: #f8fafc; text-align: center; line-height: 1.6; font-weight: bold;"></div>
+            <button class="btn-return" onclick="kembaliKeMap()">KEMBALI KE PEMUKIMAN</button>
+        </div>
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- 1. DATA & STATS KHAVA ---
+        let player = { 
+            hp: 150, maxHp: 150, 
+            weapon: 'Tangan Kosong', 
+            ramuanPendar: 0, 
+            isDefending: false,
+            sporaPendar: 0, embunIlusi: 0, serpihanLeyline: 0, jamurAbadi: 0, kristalDetecron: 0
+        };
+        
+        let enemy = { name: "Entitas Ilusi", hp: 280, maxHp: 280 };
+        let isPlayerTurn = true;
+        let isCombatActive = true;
+
+        // --- 2. INITIALIZATION ---
+        window.onload = function() {
+            loadPlayerData();
+            updateUI();
+        };
+
+        function loadPlayerData() {
+            let globalData = localStorage.getItem('khavaVillageSave');
+            if (globalData) {
+                let saved = JSON.parse(globalData);
+                player.hp = saved.hp || 150;
+                player.maxHp = saved.maxHp || 150;
+                player.weapon = saved.weapon || 'Tangan Kosong';
+                player.ramuanPendar = saved.ramuanPendar || 0;
+            }
+
+            // Sync dari global inventory juga
+            player.ramuanPendar = globalInventory.ramuanPendar || player.ramuanPendar;
+            player.weapon = globalInventory.weapon || player.weapon;
+            player.sporaPendar = globalInventory.sporaPendar || 0;
+            player.embunIlusi = globalInventory.embunIlusi || 0;
+            player.serpihanLeyline = globalInventory.serpihanLeyline || 0;
+            player.jamurAbadi = globalInventory.jamurAbadi || 0;
+            player.kristalDetecron = globalInventory.kristalDetecron || 0;
+
+            const sprite = document.getElementById('player-sprite');
+            if (player.weapon === 'Belati Kaca Ilusi') sprite.innerText = "🗡️";
+            else if (player.weapon === 'Cambuk Akar Beracun') sprite.innerText = "🪢";
+            else if (player.weapon !== 'Tangan Kosong') sprite.innerText = "🌌";
+
+            document.getElementById('ui-weapon').innerText = `Senjata: ${player.weapon}`;
+        }
+
+        function savePlayerData() {
+            let globalData = localStorage.getItem('khavaVillageSave');
+            let saved = globalData ? JSON.parse(globalData) : {};
+            
+            saved.hp = player.hp;
+            saved.ramuanPendar = player.ramuanPendar;
+            saved.sporaPendar = player.sporaPendar;
+            saved.embunIlusi = player.embunIlusi;
+            saved.serpihanLeyline = player.serpihanLeyline;
+            saved.jamurAbadi = player.jamurAbadi;
+            saved.kristalDetecron = player.kristalDetecron;
+            localStorage.setItem('khavaVillageSave', JSON.stringify(saved));
+
+            // Sinkron juga ke global
+            globalInventory.sporaPendar = player.sporaPendar;
+            globalInventory.embunIlusi = player.embunIlusi;
+            globalInventory.serpihanLeyline = player.serpihanLeyline;
+            globalInventory.jamurAbadi = player.jamurAbadi;
+            globalInventory.kristalDetecron = player.kristalDetecron;
+            globalInventory.ramuanPendar = player.ramuanPendar;
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        // --- 3. UI UPDATER ---
+        function updateUI() {
+            let pPercent = (player.hp / player.maxHp) * 100;
+            document.getElementById('player-hp-fill').style.width = `${Math.max(0, pPercent)}%`;
+            document.getElementById('player-hp-text').innerText = `${Math.max(0, player.hp)} / ${player.maxHp}`;
+            
+            let ePercent = (enemy.hp / enemy.maxHp) * 100;
+            document.getElementById('enemy-hp-fill').style.width = `${Math.max(0, ePercent)}%`;
+            document.getElementById('enemy-hp-text').innerText = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+
+            document.getElementById('ui-ramuan-count').innerText = player.ramuanPendar;
+            
+            let btns = document.querySelectorAll('.action-menu .btn-action');
+            btns.forEach(btn => btn.disabled = !isPlayerTurn || !isCombatActive);
+            
+            if (player.ramuanPendar <= 0) document.getElementById('btn-heal').disabled = true;
+        }
+
+        function addLog(text, typeClass) {
+            const logBox = document.getElementById('combat-log');
+            const p = document.createElement('div');
+            p.className = `log-text ${typeClass}`;
+            p.innerText = text;
+            logBox.appendChild(p);
+            
+            while (logBox.children.length > 4) { logBox.removeChild(logBox.firstChild); }
+        }
+
+        function showDamage(elementId, amount, color, isCrit = false) {
+            const el = document.getElementById(elementId);
+            const popup = document.createElement('div');
+            popup.className = isCrit ? 'dmg-popup crit-popup' : 'dmg-popup';
+            popup.innerText = amount > 0 ? `-${amount}${isCrit ? ' CRIT!' : ''}` : `+${Math.abs(amount)}`;
+            popup.style.color = color;
+            popup.style.top = '0';
+            popup.style.left = '50%';
+            popup.style.transform = 'translateX(-50%)';
+            el.appendChild(popup);
+            setTimeout(() => popup.remove(), 1000);
+        }
+
+        // --- 4. PLAYER ACTIONS ---
+        function playerAttack() {
+            if(!isPlayerTurn || !isCombatActive) return;
+            isPlayerTurn = false; player.isDefending = false; updateUI();
+
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.classList.add('anim-attack-right');
+            setTimeout(() => pSprite.classList.remove('anim-attack-right'), 250);
+
+            let damage = 0;
+            let isCrit = false;
+
+            if (player.weapon === 'Belati Kaca Ilusi') {
+                isCrit = Math.random() > 0.6;
+                damage = isCrit ? Math.floor(Math.random() * 20) + 50 : Math.floor(Math.random() * 15) + 25;
+                addLog(isCrit ? `Glitch ruang! Belati menembus ilusi. (${damage} DMG)` : `Bos menyayat dengan Belati Kaca. (${damage} DMG)`, 'player-log');
+            } else if (player.weapon === 'Cambuk Akar Beracun') {
+                damage = Math.floor(Math.random() * 10) + 30;
+                addLog(`Cambuk membelit dan meracuni Entitas! (${damage} DMG)`, 'player-log');
+            } else if (player.weapon !== 'Tangan Kosong') {
+                damage = Math.floor(Math.random() * 30) + 70;
+                addLog(`Energi alam membludak! Senjata Legenda menghantam keras! (${damage} DMG)`, 'player-log');
+                isCrit = true;
+            } else {
+                damage = Math.floor(Math.random() * 8) + 5; 
+                addLog(`Bos memukul dengan tangan kosong... (${damage} DMG)`, 'player-log');
+            }
+
+            setTimeout(() => {
+                enemy.hp -= damage;
+                const eSprite = document.getElementById('enemy-sprite');
+                eSprite.classList.add('anim-hit');
+                showDamage('enemy-sprite', damage, isCrit ? 'var(--crit-color)' : '#fff', isCrit);
+                
+                if (damage > 40) {
+                    document.getElementById('game-wrapper').classList.add('global-shake');
+                    setTimeout(() => document.getElementById('game-wrapper').classList.remove('global-shake'), 400);
+                }
+
+                setTimeout(() => eSprite.classList.remove('anim-hit'), 300);
+                updateUI(); checkCombatState();
+            }, 250);
+        }
+
+        function playerHeal() {
+            if(!isPlayerTurn || !isCombatActive || player.ramuanPendar <= 0) return;
+            isPlayerTurn = false; player.isDefending = false;
+            
+            player.ramuanPendar -= 1;
+            let healAmount = 30;
+            player.hp = Math.min(player.maxHp, player.hp + healAmount);
+            savePlayerData(); updateUI();
+
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.classList.add('anim-heal');
+            showDamage('player-sprite', -healAmount, 'var(--hp-green)');
+            setTimeout(() => pSprite.classList.remove('anim-heal'), 500);
+
+            addLog(`Bos meminum Ramuan Pendar! Memulihkan ${healAmount} HP.`, 'player-log');
+            setTimeout(() => { checkCombatState(); }, 800);
+        }
+
+        function playerDefend() {
+            if(!isPlayerTurn || !isCombatActive) return;
+            isPlayerTurn = false; player.isDefending = true; updateUI();
+            
+            addLog(`Bos menstabilkan energi untuk menahan serangan.`, 'player-log');
+            setTimeout(() => { enemyTurn(); }, 800);
+        }
+
+        // --- 5. ENEMY TURN ---
+        function enemyTurn() {
+            if(!isCombatActive) return;
+
+            addLog(`Entitas Ilusi memancarkan gelombang distorsi!`, 'enemy-log');
+            
+            const eSprite = document.getElementById('enemy-sprite');
+            eSprite.classList.add('anim-attack-left');
+            setTimeout(() => eSprite.classList.remove('anim-attack-left'), 300);
+
+            setTimeout(() => {
+                let baseDamage = Math.floor(Math.random() * 20) + 25;
+                
+                if (player.isDefending) {
+                    baseDamage = Math.floor(baseDamage * 0.4); 
+                    addLog(`Matriks pertahanan Bos aktif! Terkena ${baseDamage} damage.`, 'enemy-log');
+                } else {
+                    addLog(`Distorsi merobek ruang di sekitar Bos! Terkena ${baseDamage} damage.`, 'enemy-log');
+                }
+
+                player.hp -= baseDamage; savePlayerData();
+
+                const pSprite = document.getElementById('player-sprite');
+                pSprite.classList.add('anim-hit');
+                showDamage('player-sprite', baseDamage, '#fff');
+                document.getElementById('game-wrapper').classList.add('global-shake');
+                
+                setTimeout(() => {
+                    pSprite.classList.remove('anim-hit');
+                    document.getElementById('game-wrapper').classList.remove('global-shake');
+                }, 400);
+
+                updateUI();
+                
+                if (player.hp <= 0) { endCombat(false); } 
+                else { isPlayerTurn = true; updateUI(); }
+            }, 300);
+        }
+
+        // --- 6. COMBAT LOGIC ---
+        function checkCombatState() {
+            if (enemy.hp <= 0) { endCombat(true); } 
+            else { setTimeout(enemyTurn, 1000); }
+        }
+
+        function fleeCombat() {
+            addLog(`Bos memutus proyeksi astral dan kabur...`, 'system-log');
+            isCombatActive = false; updateUI();
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 1500);
+        }
+
+        function endCombat(isWin) {
+            isCombatActive = false; updateUI();
+            const screen = document.getElementById('end-screen');
+            const title = document.getElementById('end-title');
+            const desc = document.getElementById('end-desc');
+
+            if (isWin) {
+                let lSpora = Math.floor(Math.random() * 4) + 2;
+                let lEmbun = Math.floor(Math.random() * 3) + 1;
+                let lLeyline = Math.floor(Math.random() * 3) + 1;
+                
+                let rareText = "";
+                if(Math.random() > 0.75) {
+                    let isJamur = Math.random() > 0.5;
+                    if(isJamur) { player.jamurAbadi += 1; rareText = "<br>🍄 <span style='color:var(--rare-gold);'>+1 Jamur Abadi (RARE)</span>"; }
+                    else { player.kristalDetecron += 1; rareText = "<br>🔮 <span style='color:var(--rare-gold);'>+1 Detecron (RARE)</span>"; }
+                }
+
+                player.sporaPendar += lSpora;
+                player.embunIlusi += lEmbun;
+                player.serpihanLeyline += lLeyline;
+                savePlayerData();
+
+                title.innerText = "ANOMALI DIBERSIHKAN";
+                title.style.color = "var(--text-cyan)";
+                desc.innerHTML = `Entitas ilusi terpecah kembali menjadi partikel dimensi.<br><br><span style="color:var(--text-cyan);">🔮 MATERI DIAMANKAN:</span><br>✨ +${lSpora} Spora Pendar<br>💧 +${lEmbun} Embun Ilusi<br>🌟 +${lLeyline} Serpihan Leyline${rareText}`;
+            } else {
+                title.innerText = "SINKRONISASI GAGAL";
+                title.style.color = "var(--hp-red)";
+                title.style.textShadow = "0 0 20px var(--hp-red)";
+                desc.innerHTML = "Matriks avatar-mu hancur akibat distorsi...<br>Kesadaranmu ditarik paksa kembali ke pemukiman.";
+                player.hp = Math.max(10, Math.floor(player.maxHp * 0.2)); 
+                savePlayerData();
+            }
+
+            setTimeout(() => { screen.style.opacity = 1; screen.style.pointerEvents = "all"; }, 1000);
+        }
+
+        function kembaliKeMap() { 
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>

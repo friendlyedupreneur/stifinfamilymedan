@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pohon Kehidupan Induk - Khava</title>
+    <style>
+        :root {
+            --core-bg: #020617; --tree-dark: #0f172a; --panel-glass: rgba(15, 23, 42, 0.85);
+            --deep-color: #a855f7;
+            --dies-color: #f59e0b;
+            --core-gold: #fbbf24; --danger-red: #ef4444; --success: #10b981;
+            --text-astral: #f8fafc; --glass-border: rgba(251, 191, 36, 0.3);
+            --rare-gold: #fcd34d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #2e1065 0%, var(--core-bg) 100%);
+            color: var(--text-astral); display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+
+        /* === HUD PEMAIN === */
+        .player-hud {
+            position: absolute; top: 20px; left: 20px;
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--core-gold); border-radius: 50px;
+            padding: 8px 20px 8px 8px; z-index: 100;
+            box-shadow: 0 5px 20px rgba(251, 191, 36, 0.3);
+        }
+        .player-hud .avatar {
+            width: 45px; height: 45px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 24px;
+            border: 2px solid var(--core-gold);
+        }
+        .player-hud .info { display: flex; flex-direction: column; }
+        .player-hud .name { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        .player-hud .bar-bg { width: 100px; height: 6px; background: rgba(0,0,0,0.5); border-radius: 3px; margin-top: 4px; overflow: hidden; border: 1px solid #333;}
+        .player-hud .bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--core-gold), var(--dies-color)); transition: width 0.3s; }
+
+        .back-btn-hud {
+            position: absolute; top: 25px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px);
+            border: 1px solid var(--core-gold); color: var(--core-gold);
+            padding: 10px 20px; border-radius: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; letter-spacing: 1px;
+        }
+        .back-btn-hud:hover { background: var(--core-gold); color: #000; box-shadow: 0 0 15px var(--core-gold); }
+
+        /* Jaringan Neuron Background */
+        .ambient-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;}
+        .neuron-line { position: absolute; background: var(--core-gold); opacity: 0.1; filter: blur(1px); animation: pulse-line 4s infinite alternate; }
+        @keyframes pulse-line { 0% { opacity: 0.05; } 100% { opacity: 0.2; } }
+
+        /* KOTAK UTAMA */
+        .hub-container {
+            width: 1100px; height: 650px; background: var(--panel-glass);
+            border: 2px solid var(--glass-border); border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.9), inset 0 0 50px rgba(251, 191, 36, 0.1);
+            display: flex; position: relative; z-index: 10; backdrop-filter: blur(15px); overflow: hidden;
+        }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; transition: 0.5s ease; opacity: 1; pointer-events: all; }
+        .scene-hidden { opacity: 0 !important; pointer-events: none !important; z-index: -1; transform: scale(0.95); }
+
+        /* DIALOG OVERLAY */
+        #dialog-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.95); z-index: 100; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; padding: 40px; text-align: center;
+            transition: opacity 0.8s ease; backdrop-filter: blur(10px);
+        }
+        .npc-main-avatar { font-size: 90px; margin-bottom: 20px; filter: drop-shadow(0 0 30px var(--core-gold)); animation: levitate 3s infinite alternate ease-in-out;}
+        @keyframes levitate { from { transform: translateY(10px); } to { transform: translateY(-10px); } }
+        
+        .dialog-box { width: 800px; max-width: 100%; }
+        .d-name { font-size: 22px; color: var(--core-gold); font-weight: bold; letter-spacing: 5px; text-transform: uppercase; margin-bottom: 20px; text-shadow: 0 0 10px var(--core-gold);}
+        .d-text { font-size: 18px; color: #e2e8f0; line-height: 1.8; font-style: italic; display: flex; flex-direction: column; gap: 15px;}
+        .d-text p { margin: 0; opacity: 0; transform: translateY(15px); transition: all 1s ease; }
+        .d-text p.visible { opacity: 1; transform: translateY(0); }
+        .btn-next { background: transparent; border: 1px solid var(--core-gold); color: var(--core-gold); padding: 12px 30px; border-radius: 30px; font-size: 14px; font-weight: bold; cursor: pointer; letter-spacing: 2px; text-transform: uppercase; transition: 0.3s; margin-top: 40px; display: none;}
+        .btn-next:hover { background: var(--core-gold); color: #000; box-shadow: 0 0 20px var(--core-gold); }
+
+        /* SCENE: LOBBY HUB */
+        #scene-lobby { flex-direction: column; padding: 40px; box-sizing: border-box; background: rgba(15, 23, 42, 0.9);}
+        .lobby-title { font-size: 28px; color: var(--core-gold); text-align: center; border-bottom: 2px dashed var(--glass-border); padding-bottom: 10px; margin-top: 0; font-weight: 300; letter-spacing: 2px;}
+        .path-container { display: flex; gap: 30px; height: 100%; margin-top: 20px;}
+        .path-card { flex: 1; background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 20px; padding: 40px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; text-align: center;}
+        .path-card:hover { transform: translateY(-5px); background: rgba(0,0,0,0.7);}
+        .path-card.deep:hover { border-color: var(--deep-color); box-shadow: 0 0 30px rgba(168, 85, 247, 0.2); }
+        .path-card.dies:hover { border-color: var(--dies-color); box-shadow: 0 0 30px rgba(245, 158, 11, 0.2); }
+
+        /* QUEST BOARD GENERAL */
+        .npc-panel { flex: 1; border-right: 1px dashed var(--glass-border); padding: 40px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.4); text-align: center;}
+        .npc-avatar { font-size: 80px; margin-bottom: 15px; animation: levitate 3s infinite alternate ease-in-out; }
+        .npc-title { font-size: 14px; font-style: italic; margin-bottom: 30px; letter-spacing: 1px; text-transform: uppercase;}
+        .npc-chat { padding: 20px; border-radius: 15px; font-size: 14px; line-height: 1.6; font-style: italic; background: rgba(0,0,0,0.5); width: 100%; border-left: 3px solid;}
+        
+        .quest-panel { flex: 2; padding: 40px; display: flex; flex-direction: column;}
+        .sys-header { font-size: 24px; border-bottom: 1px dashed; padding-bottom: 10px; margin-top: 0; font-weight: 300; text-transform: uppercase; letter-spacing: 2px;}
+        .quest-list { display: flex; flex-direction: column; gap: 15px; overflow-y: auto; padding-right: 10px; margin-bottom: 20px;}
+        
+        .quest-btn { background: rgba(15, 23, 42, 0.6); border: 1px solid; padding: 15px 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.3s; text-align: left; }
+        .quest-btn:hover { background: rgba(255,255,255,0.05); transform: translateX(10px);}
+        .quest-btn.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        .quest-btn.done { border-color: var(--success) !important; background: rgba(16, 185, 129, 0.05); pointer-events: none;}
+        .quest-info strong { display: block; font-size: 16px; margin-bottom: 5px; letter-spacing: 1px; text-transform: uppercase;}
+        .quest-btn.done .quest-info strong { color: var(--success) !important; }
+        .quest-info span { font-size: 12px; color: #94a3b8; }
+        
+        .btn-claim { background: var(--core-gold); color: #000; border: none; padding: 15px; border-radius: 15px; font-weight: bold; font-size: 16px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; margin-top: auto; transition: 0.3s; box-shadow: 0 10px 20px rgba(251, 191, 36, 0.2);}
+        .btn-claim:hover { transform: scale(1.02); filter: brightness(1.2); }
+        .btn-claim:disabled { background: #334155; color: #64748b; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        /* MINIGAME SCENE WRAPPER */
+        .minigame-scene { background: rgba(2, 6, 23, 0.95); flex-direction: column; justify-content: center; align-items: center; z-index: 40; backdrop-filter: blur(10px); }
+        .mg-board { background: rgba(15, 23, 42, 0.9); padding: 30px; border: 1px solid; border-radius: 20px; text-align: center; position: relative;}
+        .mg-title { font-size: 20px; font-weight: 300; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 2px;}
+        .btn-back-mg { position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%); background: transparent; border: 1px solid #475569; color: #94a3b8; padding: 10px 20px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .btn-back-mg:hover { border-color: var(--text-astral); color: var(--text-astral); }
+
+        /* === MINIGAMES DEEPNOX === */
+        .deep-grid { display: grid; grid-template-columns: repeat(4, 70px); gap: 10px; margin: 30px auto; justify-content: center; }
+        .deep-tile { width: 70px; height: 70px; background: #000; border: 1px solid #1e1b4b; border-radius: 8px; cursor: pointer; transition: background 0.5s; display: flex; justify-content: center; align-items: center; font-size: 30px;}
+        .deep-tile:hover { background: rgba(168, 85, 247, 0.1); border-color: var(--deep-color); }
+        .deep-tile span { opacity: 0; transition: opacity 0.5s; }
+        .deep-tile:hover span { opacity: 0.2; }
+        .deep-tile.revealed { background: rgba(168, 85, 247, 0.3); border-color: var(--deep-color); box-shadow: 0 0 20px var(--deep-color); }
+        .deep-tile.revealed span { opacity: 1; }
+
+        .time-link-container { display: flex; justify-content: space-between; width: 400px; margin: 30px auto; position: relative;}
+        .time-col { display: flex; flex-direction: column; gap: 20px; }
+        .time-node { width: 100px; padding: 15px 0; background: rgba(0,0,0,0.5); border: 2px solid #334155; border-radius: 10px; color: var(--text-astral); cursor: pointer; transition: 0.3s; font-weight: bold;}
+        .time-node.selected { border-color: var(--deep-color); background: rgba(168, 85, 247, 0.2); box-shadow: 0 0 15px var(--deep-color); }
+        .time-node.matched { border-color: var(--success); background: rgba(16, 185, 129, 0.2); pointer-events: none; color: var(--success);}
+
+        .logic-board { margin: 30px 0; padding: 30px; background: rgba(0,0,0,0.5); border-radius: 15px; border: 1px dashed var(--deep-color);}
+        .prompt-text { font-size: 28px; font-weight: bold; color: var(--text-astral); margin-bottom: 20px; font-family: monospace;}
+        .btn-logic-group { display: flex; justify-content: center; gap: 15px; }
+        .btn-illogic { flex: 1; padding: 20px 10px; background: transparent; border: 2px solid var(--deep-color); color: var(--text-astral); border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s;}
+        .btn-illogic:hover { background: var(--deep-color); color: #000; box-shadow: 0 0 15px var(--deep-color);}
+
+        /* === MINIGAMES DIESELION === */
+        .balance-container { width: 400px; height: 40px; background: rgba(0,0,0,0.5); border: 2px solid #334155; border-radius: 20px; margin: 30px auto; position: relative; overflow: hidden;}
+        .balance-zone { position: absolute; width: 60px; height: 100%; left: 170px; background: rgba(16, 185, 129, 0.3); border-left: 2px dashed var(--success); border-right: 2px dashed var(--success); }
+        .balance-pointer { position: absolute; width: 20px; height: 50px; background: var(--dies-color); top: -5px; left: 10px; border-radius: 5px; box-shadow: 0 0 10px var(--dies-color); transition: left 0.1s linear;}
+        .btn-stabilize { background: var(--dies-color); color: #000; border: none; padding: 15px 40px; border-radius: 30px; font-size: 16px; font-weight: bold; cursor: pointer; text-transform: uppercase; margin-top: 10px;}
+
+        .focus-container { position: relative; width: 300px; height: 200px; margin: 30px auto; display: flex; justify-content: center; align-items: center; border: 1px dashed var(--dies-color); border-radius: 20px;}
+        .btn-focus { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, var(--dies-color) 0%, transparent 80%); border: 2px solid var(--dies-color); color: #fff; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; text-transform: uppercase; user-select: none; z-index: 5; transition: transform 0.1s;}
+        .btn-focus:active { transform: scale(0.9); background: var(--dies-color); color: #000;}
+        .glitch-distraction { position: absolute; width: 50px; height: 50px; background: var(--danger-red); opacity: 0.5; filter: blur(2px); border-radius: 10px; z-index: 1; pointer-events: none; display: none;}
+        .shake-board { animation: board-shake 0.1s infinite; }
+        @keyframes board-shake { 0% { transform: translate(2px, 1px) rotate(0deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 100% { transform: translate(1px, -2px) rotate(1deg); } }
+        .focus-bar-bg { width: 100%; height: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; margin-top: 15px; overflow: hidden; }
+        .focus-bar-fill { height: 100%; width: 0%; background: var(--dies-color); transition: width 0.1s linear;}
+
+        .pattern-grid { display: grid; grid-template-columns: repeat(3, 80px); gap: 10px; margin: 30px auto; justify-content: center;}
+        .pattern-tile { height: 80px; background: rgba(0,0,0,0.4); border: 2px solid #334155; border-radius: 10px; cursor: pointer; transition: 0.2s;}
+        .pattern-tile.stable { background: rgba(16, 185, 129, 0.2); border-color: var(--success); }
+        .pattern-tile.unstable { background: rgba(239, 68, 68, 0.4); border-color: var(--danger-red); box-shadow: inset 0 0 15px var(--danger-red); animation: blink-danger 0.3s infinite alternate;}
+        @keyframes blink-danger { from { opacity: 1; } to { opacity: 0.6; } }
+
+        /* LOOT SCREEN */
+        #loot-screen { background: rgba(2, 6, 23, 0.98); z-index: 200; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .loot-grid { display: flex; gap: 20px; margin: 40px 0; }
+        .loot-box { background: rgba(15, 23, 42, 0.8); border: 1px solid var(--glass-border); padding: 20px; border-radius: 15px; width: 130px; animation: popIn 0.5s ease backwards; }
+        .loot-box.rare { border-color: var(--rare-gold); box-shadow: 0 0 20px rgba(251, 191, 36, 0.2); background: rgba(251, 191, 36, 0.05); }
+        .loot-icon { font-size: 45px; margin-bottom: 10px; }
+        .loot-qty { font-size: 18px; font-weight: bold; color: var(--text-astral); }
+        .loot-name { font-size: 12px; color: #94a3b8; margin-top: 5px; }
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 80% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+
+        /* Transisi Keluar */
+        #fade-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+    </style>
+</head>
+<body>
+
+    <!-- HUD Pemain -->
+    <div class="player-hud">
+        <div class="avatar">👁️</div>
+        <div class="info">
+            <div class="name" id="hud-player-name">Komandan</div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+    </div>
+    <button class="back-btn-hud" onclick="kembaliKePemukiman()">[ ← KEMBALI ]</button>
+
+    <div class="ambient-container" id="ambient-container"></div>
+
+    <div class="hub-container">
+
+        <div id="dialog-overlay">
+            <div class="npc-main-avatar">🌳</div>
+            <div class="dialog-box">
+                <div class="d-name">Ketua Perfaelis</div>
+                <div class="d-text" id="perfaelis-text"></div>
+            </div>
+            <button class="btn-next" id="btn-to-lobby" onclick="tutupPerfaelis()">Akses Terminal Inti</button>
+        </div>
+
+        <div id="scene-lobby" class="scene">
+            <h2 class="lobby-title">BENTURAN KESADARAN</h2>
+            <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;">Kau telah mencapai Inti Khava. Nasib sistem ini bergantung pada filosofi yang kau pilih.</p>
+            
+            <div class="path-container">
+                <div class="path-card deep" onclick="pilihJalur('deepnox')">
+                    <div style="font-size: 60px; margin-bottom: 15px; filter: drop-shadow(0 0 15px var(--deep-color));">👁️</div>
+                    <h3 style="color: var(--deep-color); margin: 0 0 10px 0;">JALUR DEEPNOX</h3>
+                    <p style="font-size: 13px; color: #cbd5e1;">Pikiran & Abstraksi. Telusuri alam bawah sadar, manipulasi garis waktu, dan hancurkan belenggu logika mutlak.</p>
+                </div>
+                <div class="path-card dies" onclick="pilihJalur('dieselion')">
+                    <div style="font-size: 60px; margin-bottom: 15px; filter: drop-shadow(0 0 15px var(--dies-color));">⚙️</div>
+                    <h3 style="color: var(--dies-color); margin: 0 0 10px 0;">JALUR DIESELION</h3>
+                    <p style="font-size: 13px; color: #cbd5e1;">Sistem & Keseimbangan. Pertahankan ekuilibrium mekanis, tolak anomali ilusi, dan jaga tatanan pola tetap absolut.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-deepnox" class="scene scene-hidden" style="border-top: 4px solid var(--deep-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="color: var(--deep-color); text-shadow: 0 0 20px var(--deep-color);">🌌</div>
+                <div class="d-name" style="color: var(--deep-color); margin-bottom: 5px;">Deepnox</div>
+                <div class="npc-title" style="color: var(--deep-color);">Manifestasi Pikiran Bawah Sadar</div>
+                <div class="npc-chat" style="color: var(--deep-color); border-color: var(--deep-color);" id="deep-chat">
+                    "Logika adalah sangkar. Khava hidup dari mimpi yang tak beraturan. Selami kegelapan, temukan utas ingatan, dan bertindaklah di luar nalar."
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--deep-color); border-color: var(--deep-color);">Tugas Kedalaman Pikiran</h2>
+                <div class="quest-list">
+                    <div class="quest-btn" style="border-color: var(--deep-color);" id="btn-dp-q1" onclick="bukaMG('dp', 1)">
+                        <div class="quest-info"><strong style="color: var(--deep-color);">1. Pikiran Terdalam</strong><span>Raba kegelapan untuk menemukan inti memori yang tersembunyi.</span></div>
+                        <div class="quest-mark" id="qm-dp-1">⬛</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--deep-color);" id="btn-dp-q2" onclick="bukaMG('dp', 2)">
+                        <div class="quest-info"><strong style="color: var(--deep-color);">2. Benang Waktu</strong><span>Hubungkan simpul masa lalu dengan masa depan yang tepat.</span></div>
+                        <div class="quest-mark" id="qm-dp-2">⏳</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--deep-color);" id="btn-dp-q3" onclick="bukaMG('dp', 3)">
+                        <div class="quest-info"><strong style="color: var(--deep-color);">3. Melampaui Nalar</strong><span>Ambil keputusan fatal tanpa menggunakan perhitungan logis.</span></div>
+                        <div class="quest-mark" id="qm-dp-3">🌀</div>
+                    </div>
+                </div>
+                <button class="btn-claim" id="btn-claim-dp" style="background: var(--deep-color);" disabled onclick="klaimReward('deepnox')">Ekstrak Pikiran Murni</button>
+            </div>
+        </div>
+
+        <div id="scene-dieselion" class="scene scene-hidden" style="border-top: 4px solid var(--dies-color);">
+            <div class="npc-panel">
+                <div class="npc-avatar" style="color: var(--dies-color); text-shadow: 0 0 20px var(--dies-color);">⚖️</div>
+                <div class="d-name" style="color: var(--dies-color); margin-bottom: 5px;">Dieselion</div>
+                <div class="npc-title" style="color: var(--dies-color);">Kalkulator Keseimbangan Absolut</div>
+                <div class="npc-chat" style="color: var(--dies-color); border-color: var(--dies-color);" id="dies-chat">
+                    "Kekacauan adalah penyakit. Pohon Induk membutuhkan kalibrasi. Pertahankan poros, tolak distorsi optik, dan hancurkan anomali demi tatanan."
+                </div>
+            </div>
+            <div class="quest-panel">
+                <h2 class="sys-header" style="color: var(--dies-color); border-color: var(--dies-color);">Tugas Stabilitas Sistem</h2>
+                <div class="quest-list">
+                    <div class="quest-btn" style="border-color: var(--dies-color);" id="btn-ds-q1" onclick="bukaMG('ds', 1)">
+                        <div class="quest-info"><strong style="color: var(--dies-color);">1. Kalibrasi Poros</strong><span>Stabilkan jarum keseimbangan tepat di zona hijau.</span></div>
+                        <div class="quest-mark" id="qm-ds-1">⚖️</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--dies-color);" id="btn-ds-q2" onclick="bukaMG('ds', 2)">
+                        <div class="quest-info"><strong style="color: var(--dies-color);">2. Fokus Absolut</strong><span>Tahan konsentrasi sistem di tengah badai ilusi.</span></div>
+                        <div class="quest-mark" id="qm-ds-2">🎯</div>
+                    </div>
+                    <div class="quest-btn locked" style="border-color: var(--dies-color);" id="btn-ds-q3" onclick="bukaMG('ds', 3)">
+                        <div class="quest-info"><strong style="color: var(--dies-color);">3. Eliminasi Anomali</strong><span>Netralisir node merah sebelum merusak matriks.</span></div>
+                        <div class="quest-mark" id="qm-ds-3">💥</div>
+                    </div>
+                </div>
+                <button class="btn-claim" id="btn-claim-ds" style="background: var(--dies-color);" disabled onclick="klaimReward('dieselion')">Ekstrak Inti Tatanan</button>
+            </div>
+        </div>
+
+        <!-- MINI GAMES DEEPNOX -->
+        <div id="scene-dp-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--deep-color); box-shadow: 0 0 40px rgba(168, 85, 247, 0.2);">
+                <div class="mg-title" style="color: var(--deep-color);">Telusuri Pikiran Terdalam</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Hanya satu petak yang menyimpan inti pikiran (👁️). Raba dengan kursor dan temukan!</p>
+                <div class="deep-grid" id="dp-mg1-grid"></div>
+                <div id="dp-q1-msg" style="font-weight: bold; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('dp', 1)">Batal Telusur</button>
+            </div>
+        </div>
+
+        <div id="scene-dp-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 500px; border-color: var(--deep-color); box-shadow: 0 0 40px rgba(168, 85, 247, 0.2);">
+                <div class="mg-title" style="color: var(--deep-color);">Hubungkan Garis Waktu</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Pilih satu titik di Masa Lalu, lalu pasangkan dengan Masa Depan yang beresonansi (simbol/huruf yang sama).</p>
+                <div class="time-link-container">
+                    <div class="time-col" id="col-past"></div>
+                    <div class="time-col" id="col-future"></div>
+                </div>
+                <div id="dp-q2-msg" style="font-weight: bold; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('dp', 2)">Batal Hubung</button>
+            </div>
+        </div>
+
+        <div id="scene-dp-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 500px; border-color: var(--deep-color); box-shadow: 0 0 40px rgba(168, 85, 247, 0.2);">
+                <div class="mg-title" style="color: var(--deep-color);">Ambil Keputusan Tanpa Logika</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Sistem menuntut jawaban matematis mutlak. Apa yang akan kau berikan?</p>
+                <div class="logic-board">
+                    <div class="prompt-text">1 + 1 = ?</div>
+                    <div class="btn-logic-group">
+                        <button class="btn-illogic" onclick="jawabIllogic('LOGIC')">2</button>
+                        <button class="btn-illogic" onclick="jawabIllogic('LOGIC')">11</button>
+                        <button class="btn-illogic" style="color: var(--deep-color); border-style: dashed;" onclick="jawabIllogic('ABSTRACT')">Kekacauan</button>
+                    </div>
+                </div>
+                <div id="dp-q3-msg" style="font-weight: bold; margin-top: 10px; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('dp', 3)">Batal Keputusan</button>
+            </div>
+        </div>
+
+        <!-- MINI GAMES DIESELION -->
+        <div id="scene-ds-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 500px; border-color: var(--dies-color); box-shadow: 0 0 40px rgba(245, 158, 11, 0.2);">
+                <div class="mg-title" style="color: var(--dies-color);">Pertahankan Keseimbangan</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Tekan [ STABILKAN ] tepat saat jarum berada di dalam Zona Hijau! (Mencapai 3/3)</p>
+                <div class="balance-container">
+                    <div class="balance-zone"></div>
+                    <div class="balance-pointer" id="ds-pointer"></div>
+                </div>
+                <button class="btn-stabilize" onclick="cekKeseimbangan()">[ STABILKAN ]</button>
+                <div id="ds-q1-msg" style="font-weight: bold; margin-top: 15px; height: 20px;"></div>
+                <p style="font-size: 12px; color: #94a3b8;" id="ds-q1-score">Kalibrasi: 0 / 3</p>
+                <button class="btn-back-mg" onclick="tutupMG('ds', 1)">Batal Kalibrasi</button>
+            </div>
+        </div>
+
+        <div id="scene-ds-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" id="focus-board" style="width: 450px; border-color: var(--dies-color); box-shadow: 0 0 40px rgba(245, 158, 11, 0.2);">
+                <div class="mg-title" style="color: var(--dies-color);">Tahan Gangguan Ilusi</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Tahan tombol [ FOKUS ] selama 3 detik. Abaikan guncangan dan ilusi merah yang muncul!</p>
+                
+                <div class="focus-container">
+                    <div class="btn-focus" id="btn-focus" onmousedown="mulaiFokus()" onmouseup="lepasFokus()" onmouseleave="lepasFokus()">Fokus</div>
+                    <div class="glitch-distraction" id="g-dist-1"></div>
+                    <div class="glitch-distraction" id="g-dist-2"></div>
+                </div>
+                <div class="focus-bar-bg"><div class="focus-bar-fill" id="focus-bar"></div></div>
+                
+                <div id="ds-q2-msg" style="font-weight: bold; margin-top: 15px; height: 20px;"></div>
+                <button class="btn-back-mg" onclick="tutupMG('ds', 2)">Batal Fokus</button>
+            </div>
+        </div>
+
+        <div id="scene-ds-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="width: 450px; border-color: var(--dies-color); box-shadow: 0 0 40px rgba(245, 158, 11, 0.2);">
+                <div class="mg-title" style="color: var(--dies-color);">Jaga Pola Tetap Stabil</div>
+                <p style="font-size: 13px; color: #cbd5e1;">Node akan berubah merah (Tidak Stabil). Klik secepatnya sebelum matriks rusak! Bertahanlah.</p>
+                
+                <div class="pattern-grid" id="ds-mg3-grid"></div>
+                
+                <div id="ds-q3-msg" style="font-weight: bold; margin-top: 10px; height: 20px;"></div>
+                <p style="font-size: 12px; color: #94a3b8;" id="ds-q3-score">Integritas Sistem: 100%</p>
+                <button class="btn-back-mg" onclick="tutupMG('ds', 3)">Batal Jaga</button>
+            </div>
+        </div>
+
+        <div id="loot-screen" class="scene scene-hidden">
+            <h1 style="color: var(--core-gold); letter-spacing: 4px; text-transform: uppercase;">Akses Akar Tertinggi</h1>
+            <p style="color: #cbd5e1; font-style: italic; font-size: 16px;">"Pohon Induk menerima filosofimu. Material murni ini adalah manifestasi takdir Khava."</p>
+            <div class="loot-grid" id="loot-container"></div>
+            <button class="btn-claim" style="width: 300px; margin-top: 20px;" onclick="kembaliKePemukiman()">Kembali ke Pemukiman</button>
+        </div>
+
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <script>
+        // --- 0. SETUP PLAYER DATA & SYNC GLOBAL ---
+        let userData = { name: "Komandan", level: 1 };
+        try {
+            const savedUser = localStorage.getItem("user");
+            if (savedUser) userData = JSON.parse(savedUser);
+        } catch (e) {}
+        document.getElementById("hud-player-name").innerText = userData.name;
+
+        let globalInventory = JSON.parse(localStorage.getItem('playerInventory')) || {};
+
+        // --- AMBIENT LINES ---
+        const ambContainer = document.getElementById('ambient-container');
+        for(let i=0; i<15; i++) {
+            let line = document.createElement('div'); line.className = 'neuron-line';
+            line.style.width = Math.random() * 200 + 50 + 'px';
+            line.style.height = '2px';
+            line.style.left = Math.random() * 100 + '%';
+            line.style.top = Math.random() * 100 + '%';
+            line.style.transform = `rotate(${Math.random() * 360}deg)`;
+            line.style.animationDelay = (Math.random() * 3) + 's';
+            ambContainer.appendChild(line);
+        }
+
+        // --- ENGINE NARASI (PERFAELIS) ---
+        const perfaelisLines = [
+            "Kau telah tiba di akar dari segalanya, Pengembara.",
+            "Ini adalah The Core, Pohon Kehidupan Induk yang menyuplai seluruh energi dan realitas benua Khava.",
+            "Pohon ini tidak butuh teka-teki, ia butuh filosofi dasar untuk menentukan arah evolusinya.",
+            "Tentukan esensimu: Deepnox untuk mengarungi lautan pikiran abstrak, atau Dieselion untuk mengokohkan struktur mesin absolut."
+        ];
+        let pIndex = 0; let pTimer;
+
+        function startPerfaelis() {
+            if (pIndex < perfaelisLines.length) {
+                let p = document.createElement('p'); p.innerHTML = perfaelisLines[pIndex];
+                document.getElementById('perfaelis-text').appendChild(p);
+                void p.offsetWidth; p.classList.add('visible');
+                pIndex++; pTimer = setTimeout(startPerfaelis, 3000);
+            } else { document.getElementById('btn-to-lobby').style.display = 'block'; }
+        }
+
+        function tutupPerfaelis() {
+            document.getElementById('dialog-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('dialog-overlay').style.display = 'none'; }, 800);
+        }
+
+        window.onload = () => {
+            if(sessionStorage.getItem('khavaCoreIntro')) {
+                document.getElementById('dialog-overlay').style.display = 'none';
+            } else {
+                sessionStorage.setItem('khavaCoreIntro', 'true');
+                startPerfaelis();
+            }
+        };
+
+        // --- SCENE ROUTING ---
+        let dpStatus = [false, false, false];
+        let dsStatus = [false, false, false];
+
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.add('scene-hidden');
+            setTimeout(() => { document.getElementById(showId).classList.remove('scene-hidden'); }, 500);
+        }
+
+        function pilihJalur(path) { switchScene('scene-lobby', `scene-${path}`); }
+        function bukaMG(npc, num) { switchScene(`scene-${npc === 'dp' ? 'deepnox' : 'dieselion'}`, `scene-${npc}-mg${num}`); initMG(npc, num); }
+        function tutupMG(npc, num) { switchScene(`scene-${npc}-mg${num}`, `scene-${npc === 'dp' ? 'deepnox' : 'dieselion'}`); clearMGIntervals(); }
+
+        function checkQuest(npc) {
+            let status = npc === 'dp' ? dpStatus : dsStatus;
+            if(status[0]) { document.getElementById(`btn-${npc}-q2`).classList.remove('locked'); }
+            if(status[1]) { document.getElementById(`btn-${npc}-q3`).classList.remove('locked'); }
+            
+            if(status[0] && status[1] && status[2]) {
+                document.getElementById(`btn-claim-${npc}`).disabled = false;
+                document.getElementById(`${npc}-chat`).innerText = "Sistem Inti telah menerima kalibrasi filosofismu. Tarik energinya sekarang.";
+                document.getElementById(`${npc}-chat`).style.borderColor = "var(--success)";
+            }
+        }
+
+        function clearMGIntervals() {
+            clearInterval(dsBalLoop); clearInterval(focusLoop); clearInterval(focusDistract);
+            clearInterval(dsPatternLoop); clearInterval(dsPatternCheck);
+        }
+
+        function initMG(npc, num) {
+            if(npc === 'dp' && num === 1) initDeepQ1();
+            if(npc === 'dp' && num === 2) initDeepQ2();
+            if(npc === 'dp' && num === 3) { document.getElementById('dp-q3-msg').innerText = ""; }
+            if(npc === 'ds' && num === 1) initDiesQ1();
+            if(npc === 'ds' && num === 2) initDiesQ2();
+            if(npc === 'ds' && num === 3) initDiesQ3();
+        }
+
+        // === DEEPNOX MG1 ===
+        let targetMind = -1;
+        function initDeepQ1() {
+            const grid = document.getElementById('dp-mg1-grid'); grid.innerHTML = '';
+            targetMind = Math.floor(Math.random() * 16);
+            for(let i=0; i<16; i++) {
+                let tile = document.createElement('div'); tile.className = 'deep-tile';
+                tile.innerHTML = `<span>${i === targetMind ? '👁️' : '🌫️'}</span>`;
+                tile.onclick = () => {
+                    if(dpStatus[0]) return;
+                    if(i === targetMind) {
+                        tile.classList.add('revealed');
+                        document.getElementById('dp-q1-msg').style.color = "var(--success)"; document.getElementById('dp-q1-msg').innerText = "Inti Pikiran Ditemukan!"; dpStatus[0] = true;
+                        document.getElementById('btn-dp-q1').classList.add('done'); document.getElementById('qm-dp-1').innerText = "✅";
+                        setTimeout(() => { tutupMG('dp', 1); checkQuest('dp'); }, 1500);
+                    } else {
+                        document.getElementById('dp-q1-msg').style.color = "var(--danger-red)"; document.getElementById('dp-q1-msg').innerText = "Hanya kehampaan...";
+                        setTimeout(() => { document.getElementById('dp-q1-msg').innerText = ""; }, 1000);
+                    }
+                };
+                grid.appendChild(tile);
+            }
+        }
+
+        // === DEEPNOX MG2 ===
+        let selectedPast = null, linkScore = 0;
+        function initDeepQ2() {
+            const colP = document.getElementById('col-past'); colP.innerHTML = '';
+            const colF = document.getElementById('col-future'); colF.innerHTML = '';
+            selectedPast = null; linkScore = 0;
+            
+            let symbols = ['A', 'B', 'C'];
+            let pastArr = [...symbols].sort(() => Math.random() - 0.5);
+            let futArr = [...symbols].sort(() => Math.random() - 0.5);
+
+            pastArr.forEach(sym => {
+                let btn = document.createElement('div'); btn.className = 'time-node past-node'; btn.innerText = `Masa Lalu: ${sym}`;
+                btn.onclick = () => { if(btn.classList.contains('matched')) return; document.querySelectorAll('.past-node').forEach(n=>n.classList.remove('selected')); btn.classList.add('selected'); selectedPast = sym; };
+                colP.appendChild(btn);
+            });
+
+            futArr.forEach(sym => {
+                let btn = document.createElement('div'); btn.className = 'time-node'; btn.innerText = `Masa Depan: ${sym}`;
+                btn.onclick = () => {
+                    if(!selectedPast || btn.classList.contains('matched')) return;
+                    if(selectedPast === sym) {
+                        btn.classList.add('matched');
+                        document.querySelector(`.past-node.selected`).classList.add('matched');
+                        document.querySelector(`.past-node.selected`).classList.remove('selected');
+                        selectedPast = null; linkScore++;
+                        if(linkScore === 3) {
+                            document.getElementById('dp-q2-msg').style.color = "var(--success)"; document.getElementById('dp-q2-msg').innerText = "Simpul Waktu Terhubung!"; dpStatus[1] = true;
+                            document.getElementById('btn-dp-q2').classList.add('done'); document.getElementById('qm-dp-2').innerText = "✅";
+                            setTimeout(() => { tutupMG('dp', 2); checkQuest('dp'); }, 1500);
+                        }
+                    } else {
+                        document.getElementById('dp-q2-msg').style.color = "var(--danger-red)"; document.getElementById('dp-q2-msg').innerText = "Paradoks waktu! Reset...";
+                        setTimeout(() => { document.getElementById('dp-q2-msg').innerText = ""; initDeepQ2(); }, 1000);
+                    }
+                };
+                colF.appendChild(btn);
+            });
+        }
+
+        // === DEEPNOX MG3 ===
+        function jawabIllogic(type) {
+            if(dpStatus[2]) return;
+            if(type === 'ABSTRACT') {
+                document.getElementById('dp-q3-msg').style.color = "var(--success)"; document.getElementById('dp-q3-msg').innerText = "Logika dipatahkan. Evolusi pikiran tercapai!"; dpStatus[2] = true;
+                document.getElementById('btn-dp-q3').classList.add('done'); document.getElementById('qm-dp-3').innerText = "✅";
+                setTimeout(() => { tutupMG('dp', 3); checkQuest('dp'); }, 2000);
+            } else {
+                document.getElementById('dp-q3-msg').style.color = "var(--danger-red)"; document.getElementById('dp-q3-msg').innerText = "Sistem menolak jawaban linear. Coba berpikiri di luar batas.";
+                setTimeout(() => { document.getElementById('dp-q3-msg').innerText = ""; }, 1500);
+            }
+        }
+
+        // === DIESELION MG1 ===
+        let dsBalPos = 0, dsBalDir = 1, dsBalLoop, dsBalScore = 0;
+        function initDiesQ1() {
+            dsBalScore = 0; document.getElementById('ds-q1-score').innerText = `Kalibrasi: 0 / 3`;
+            mulaiSwing();
+        }
+        function mulaiSwing() {
+            clearInterval(dsBalLoop);
+            dsBalLoop = setInterval(() => {
+                dsBalPos += (6 * dsBalDir);
+                if(dsBalPos > 370 || dsBalPos < 0) dsBalDir *= -1;
+                document.getElementById('ds-pointer').style.left = dsBalPos + 'px';
+            }, 30);
+        }
+        function cekKeseimbangan() {
+            if(dsStatus[0]) return;
+            if(dsBalPos >= 160 && dsBalPos <= 230) {
+                dsBalScore++; document.getElementById('ds-q1-score').innerText = `Kalibrasi: ${dsBalScore} / 3`;
+                document.getElementById('ds-q1-msg').style.color = "var(--success)"; document.getElementById('ds-q1-msg').innerText = "Stabil!";
+                if(dsBalScore >= 3) {
+                    clearInterval(dsBalLoop);
+                    document.getElementById('ds-q1-msg').innerText = "Keseimbangan Absolut Tercapai!"; dsStatus[0] = true;
+                    document.getElementById('btn-ds-q1').classList.add('done'); document.getElementById('qm-ds-1').innerText = "✅";
+                    setTimeout(() => { tutupMG('ds', 1); checkQuest('ds'); }, 1500);
+                } else {
+                    clearInterval(dsBalLoop); setTimeout(() => { document.getElementById('ds-q1-msg').innerText = ""; mulaiSwing(); }, 1000);
+                }
+            } else {
+                dsBalScore = 0; document.getElementById('ds-q1-score').innerText = `Kalibrasi: 0 / 3`;
+                document.getElementById('ds-q1-msg').style.color = "var(--danger-red)"; document.getElementById('ds-q1-msg').innerText = "Melenceng! Poros goyah.";
+            }
+        }
+
+        // === DIESELION MG2 ===
+        let focusTime = 0, focusLoop, focusDistract, isFocusing = false;
+        function initDiesQ2() {
+            focusTime = 0; isFocusing = false;
+            document.getElementById('focus-bar').style.width = '0%';
+            document.getElementById('focus-board').classList.remove('shake-board');
+            document.querySelectorAll('.glitch-distraction').forEach(g => g.style.display = 'none');
+        }
+        function mulaiFokus() {
+            if(dsStatus[1]) return;
+            isFocusing = true; document.getElementById('focus-board').classList.add('shake-board');
+            
+            focusDistract = setInterval(() => {
+                let g1 = document.getElementById('g-dist-1'), g2 = document.getElementById('g-dist-2');
+                g1.style.display = 'block'; g1.style.left = Math.random()*250+'px'; g1.style.top = Math.random()*150+'px';
+                g2.style.display = 'block'; g2.style.left = Math.random()*250+'px'; g2.style.top = Math.random()*150+'px';
+            }, 300);
+
+            focusLoop = setInterval(() => {
+                focusTime += 5;
+                document.getElementById('focus-bar').style.width = Math.min(100, focusTime) + '%';
+                if(focusTime >= 100) {
+                    lepasFokus();
+                    document.getElementById('ds-q2-msg').style.color = "var(--success)"; document.getElementById('ds-q2-msg').innerText = "Fokus Tak Tertembus!"; dsStatus[1] = true;
+                    document.getElementById('btn-ds-q2').classList.add('done'); document.getElementById('qm-ds-2').innerText = "✅";
+                    setTimeout(() => { tutupMG('ds', 2); checkQuest('ds'); }, 1500);
+                }
+            }, 100);
+        }
+        function lepasFokus() {
+            if(!isFocusing) return;
+            isFocusing = false; clearInterval(focusLoop); clearInterval(focusDistract);
+            document.getElementById('focus-board').classList.remove('shake-board');
+            document.querySelectorAll('.glitch-distraction').forEach(g => g.style.display = 'none');
+            if(focusTime < 100 && focusTime > 0) {
+                focusTime = 0; document.getElementById('focus-bar').style.width = '0%';
+                document.getElementById('ds-q2-msg').style.color = "var(--danger-red)"; document.getElementById('ds-q2-msg').innerText = "Fokus terputus! Ulangi.";
+                setTimeout(() => { document.getElementById('ds-q2-msg').innerText = ""; }, 1000);
+            }
+        }
+
+        // === DIESELION MG3 ===
+        let dsPatternLoop, dsPatternCheck, integrity = 100, patternTicks = 0;
+        function initDiesQ3() {
+            const grid = document.getElementById('ds-mg3-grid'); grid.innerHTML = '';
+            integrity = 100; patternTicks = 0; document.getElementById('ds-q3-score').innerText = `Integritas Sistem: 100%`;
+            for(let i=0; i<9; i++) {
+                let tile = document.createElement('div'); tile.className = 'pattern-tile stable'; tile.id = `pt-${i}`;
+                tile.onclick = () => { if(tile.classList.contains('unstable')) tile.className = 'pattern-tile stable'; };
+                grid.appendChild(tile);
+            }
+            mulaiPattern();
+        }
+        function mulaiPattern() {
+            dsPatternLoop = setInterval(() => {
+                patternTicks++;
+                if(patternTicks > 15) { menangPattern(); return; }
+                let target = Math.floor(Math.random() * 9);
+                document.getElementById(`pt-${target}`).className = 'pattern-tile unstable';
+            }, 800);
+
+            dsPatternCheck = setInterval(() => {
+                let unstableCount = document.querySelectorAll('.pattern-tile.unstable').length;
+                if(unstableCount > 0) {
+                    integrity -= (unstableCount * 2);
+                    document.getElementById('ds-q3-score').innerText = `Integritas Sistem: ${Math.max(0, integrity)}%`;
+                    if(integrity <= 0) { gagalPattern(); }
+                }
+            }, 500);
+        }
+        function gagalPattern() {
+            clearInterval(dsPatternLoop); clearInterval(dsPatternCheck);
+            document.getElementById('ds-q3-msg').style.color = "var(--danger-red)"; document.getElementById('ds-q3-msg').innerText = "Matriks Rusak! Ulangi.";
+            setTimeout(() => { document.getElementById('ds-q3-msg').innerText = ""; initDiesQ3(); }, 2000);
+        }
+        function menangPattern() {
+            clearInterval(dsPatternLoop); clearInterval(dsPatternCheck);
+            document.getElementById('ds-q3-msg').style.color = "var(--success)"; document.getElementById('ds-q3-msg').innerText = "Pola Stabil Dipertahankan!"; dsStatus[2] = true;
+            document.querySelectorAll('.pattern-tile').forEach(t => t.className = 'pattern-tile stable');
+            document.getElementById('btn-ds-q3').classList.add('done'); document.getElementById('qm-ds-3').innerText = "✅";
+            setTimeout(() => { tutupMG('ds', 3); checkQuest('ds'); }, 1500);
+        }
+
+        // === LOOT SYSTEM ===
+        function klaimReward(npc) {
+            switchScene(`scene-${npc}`, 'loot-screen');
+            const container = document.getElementById('loot-container'); container.innerHTML = '';
+            
+            let akar = Math.floor(Math.random() * 2) + 1;
+            let loots = [ { id: 'getahInduk', name: 'Getah Pohon Induk', qty: 3, icon: '🍯', rare: false }, { id: 'akarEmas', name: 'Akar Emas', qty: akar, icon: '🎋', rare: false } ];
+            
+            let rareRoll = Math.random();
+            if (rareRoll < 0.5) loots.push({ id: 'intiPerfaelis', name: 'Inti Perfaelis', qty: 1, icon: '🌌', rare: true });
+
+            loots.forEach((l, index) => {
+                let box = document.createElement('div'); box.className = `loot-box ${l.rare ? 'rare' : ''}`; box.style.animationDelay = `${index * 0.2}s`;
+                box.innerHTML = `<div class="loot-icon">${l.icon}</div><div class="loot-qty">x${l.qty}</div><div class="loot-name">${l.name}</div>`;
+                container.appendChild(box);
+            });
+
+            // Simpan ke global inventory
+            let khavaVillage = JSON.parse(localStorage.getItem('khavaVillageSave')) || {};
+            loots.forEach(l => { 
+                khavaVillage[l.id] = (khavaVillage[l.id] || 0) + l.qty;
+                globalInventory[l.id] = (globalInventory[l.id] || 0) + l.qty;
+            });
+            khavaVillage.coreCleared = true; 
+            khavaVillage.corePath = npc;
+            localStorage.setItem('khavaVillageSave', JSON.stringify(khavaVillage));
+            localStorage.setItem('playerInventory', JSON.stringify(globalInventory));
+        }
+
+        // --- NAVIGASI KELUAR ---
+        function kembaliKePemukiman() {
+            const fade = document.getElementById('fade-overlay');
+            fade.classList.add('active');
+            setTimeout(() => { window.location.href = 'pemukiman.html'; }, 800);
+        }
+    </script>
+</body>
+</html>
