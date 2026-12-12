@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pertempuran Vayurah - Golem Badai | SAMDHI</title>
+    <style>
+        :root {
+            --sky-dark: #020617; --sky-light: #0ea5e9;
+            --hp-green: #10b981; --hp-red: #ef4444; --mp-blue: #3b82f6;
+            --panel-bg: rgba(15, 23, 42, 0.9);
+            --border-glow: #38bdf8;
+            --text-light: #f8fafc; --text-gold: #fbbf24;
+            --damage-color: #fca5a5;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at top, var(--sky-light) 0%, var(--sky-dark) 100%);
+            color: var(--text-light); overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; flex-direction: column;
+            transition: transform 0.1s;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(56, 189, 248, 0.55);
+            border-left: 4px solid var(--border-glow);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #7dd3fc, #0369a1);
+            border: 2px solid var(--border-glow);
+            box-shadow: 0 0 12px rgba(56,189,248,0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #e0f2fe;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #22d3ee, #00ffff);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #bae6fd; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #7dd3fc; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid var(--border-glow);
+            color: var(--border-glow); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--border-glow); color: #fff; box-shadow: 0 0 20px var(--border-glow); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #00121f; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* AMBIENT */
+        .wind-lines { position: absolute; width: 100%; height: 100%; pointer-events: none; opacity: 0.2; background: repeating-linear-gradient(90deg, transparent, transparent 100px, rgba(255,255,255,0.4) 100px, rgba(255,255,255,0.4) 102px); animation: windMove 1s linear infinite;}
+        @keyframes windMove { from { background-position: 0 0; } to { background-position: -200px 0; } }
+
+        /* ARENA */
+        .arena { flex: 1; display: flex; justify-content: space-around; align-items: center; padding: 10px 30px; position: relative; z-index: 5;}
+
+        .entity { display: flex; flex-direction: column; align-items: center; width: 200px; }
+        .sprite-box { width: 120px; height: 120px; display: flex; justify-content: center; align-items: center; font-size: 80px; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5)); transition: 0.2s; position: relative;}
+
+        .entity-name { font-size: 16px; font-weight: 900; margin-bottom: 5px; text-transform: uppercase; text-shadow: 0 2px 4px rgba(0,0,0,0.8); letter-spacing: 1px;}
+        .entity-weapon { font-size: 10px; color: var(--text-gold); margin-bottom: 10px; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 10px; font-weight: bold;}
+
+        .bar-bg { width: 100%; height: 18px; background: rgba(0,0,0,0.7); border: 2px solid #475569; border-radius: 10px; overflow: hidden; position: relative; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);}
+        .hp-fill { height: 100%; background: var(--hp-green); transition: width 0.3s ease-out; width: 100%;}
+        .hp-text { position: absolute; width: 100%; text-align: center; font-size: 11px; font-weight: bold; line-height: 18px; top: 0; left: 0; text-shadow: 0 1px 2px #000, 0 0 5px #000;}
+
+        /* ANIMATIONS */
+        .anim-attack-right { animation: atkRight 0.3s ease-in-out; }
+        @keyframes atkRight { 0% {transform: translateX(0) rotate(0);} 50% {transform: translateX(60px) scale(1.1) rotate(15deg);} 100% {transform: translateX(0) rotate(0);} }
+
+        .anim-attack-left { animation: atkLeft 0.3s ease-in-out; }
+        @keyframes atkLeft { 0% {transform: translateX(0) rotate(0);} 50% {transform: translateX(-60px) scale(1.2) rotate(-15deg);} 100% {transform: translateX(0) rotate(0);} }
+
+        .anim-hit { animation: hitShake 0.3s ease-in-out; filter: hue-rotate(90deg) brightness(1.5) drop-shadow(0 0 30px red) !important; }
+        @keyframes hitShake { 0%,100% {transform: translateX(0);} 25% {transform: translateX(-15px);} 75% {transform: translateX(15px);} }
+
+        .anim-heal { animation: healGlow 0.5s ease-in-out; filter: drop-shadow(0 0 30px var(--hp-green)) !important; }
+        @keyframes healGlow { 0%,100% {transform: scale(1);} 50% {transform: scale(1.2);} }
+
+        .global-shake { animation: bigShake 0.4s ease-in-out; }
+        @keyframes bigShake { 0%,100% {transform: translate(0,0);} 20% {transform: translate(-10px, 5px);} 40% {transform: translate(10px, -5px);} 60% {transform: translate(-5px, -10px);} 80% {transform: translate(5px, 10px);} }
+
+        .dmg-popup { position: absolute; font-size: 28px; font-weight: 900; color: #fff; text-shadow: 0 0 15px red, 2px 2px 0 #000; pointer-events: none; animation: floatUp 1s forwards; opacity: 0; z-index: 10;}
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(0.5); } 20% {transform: translateY(-20px) scale(1.2);} 100% { opacity: 0; transform: translateY(-80px) scale(1); } }
+
+        /* BOTTOM PANEL */
+        .bottom-panel { height: 140px; background: var(--panel-bg); border-top: 4px solid var(--border-glow); display: flex; z-index: 10; box-shadow: 0 -10px 30px rgba(0,0,0,0.8); backdrop-filter: blur(10px);}
+
+        .log-box { flex: 2; padding: 15px; border-right: 2px solid #334155; overflow-y: hidden; display: flex; flex-direction: column; justify-content: flex-end;}
+        .log-text { font-size: 13px; margin: 3px 0; color: #cbd5e1; font-style: italic;}
+        .log-text.player-log { color: #38bdf8; }
+        .log-text.enemy-log { color: #fca5a5; }
+        .log-text.system-log { color: var(--text-gold); font-weight: bold;}
+
+        .action-menu { flex: 1.5; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center;}
+        .btn-action { background: rgba(0,0,0,0.6); color: #fff; border: 2px solid #475569; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.2s; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); font-family: inherit;}
+        .btn-action:hover:not(:disabled) { background: rgba(14, 165, 233, 0.2); border-color: var(--border-glow); color: #fff; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(14, 165, 233, 0.4);}
+        .btn-action:active:not(:disabled) { transform: scale(0.95); }
+        .btn-action:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(1);}
+
+        .action-icon { font-size: 22px; margin-bottom: 2px;}
+
+        /* END SCREEN */
+        #end-screen { position: absolute; top:0; left:0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.3s; backdrop-filter: blur(10px);}
+        .end-title { font-size: 40px; font-weight: 900; margin-bottom: 15px; letter-spacing: 5px; text-transform: uppercase;}
+        .loot-box { background: rgba(255,255,255,0.1); border: 2px dashed var(--text-gold); padding: 15px 30px; border-radius: 15px; margin-bottom: 20px;}
+        .btn-return { background: var(--text-gold); color: #000; border: none; padding: 12px 30px; font-size: 16px; font-weight: bold; border-radius: 50px; cursor: pointer; margin-top: 10px; text-transform: uppercase; box-shadow: 0 5px 20px rgba(245, 158, 11, 0.4); transition: 0.2s; font-family: inherit;}
+        .btn-return:hover { transform: scale(1.05); background: #fff; }
+
+        @media (max-width: 700px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .entity { width: 140px; }
+            .sprite-box { width: 90px; height: 90px; font-size: 60px; }
+            .bottom-panel { height: 160px; flex-direction: column; }
+            .log-box { border-right: none; border-bottom: 2px solid #334155; padding: 8px; }
+            .log-text { font-size: 11px; }
+            .action-menu { padding: 8px; }
+            .btn-action { font-size: 10px; padding: 8px; }
+            .action-icon { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div class="wind-lines"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">💨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Vayurah</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">☁️ 0 · 🪶 0 · 🌪️ 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeMap()">← Kembali</button>
+
+        <!-- ARENA -->
+        <div class="arena">
+            <div class="entity">
+                <div class="entity-name">PENGEMBARA</div>
+                <div class="entity-weapon" id="ui-weapon">Senjata: Tangan Kosong</div>
+                <div class="sprite-box" id="player-sprite">🥷</div>
+                <div class="bar-bg">
+                    <div class="hp-fill" id="player-hp-fill"></div>
+                    <div class="hp-text" id="player-hp-text">100 / 100</div>
+                </div>
+            </div>
+
+            <div style="font-size: 35px; font-weight: 900; color: #cbd5e1; text-shadow: 0 0 15px rgba(255,255,255,0.5);">VS</div>
+
+            <div class="entity">
+                <div class="entity-name" style="color: #fca5a5;">GOLEM BADAI</div>
+                <div class="entity-weapon" style="color: #cbd5e1; border: 1px solid #64748b;">Elemen: Angin & Batu</div>
+                <div class="sprite-box" id="enemy-sprite" style="animation: float 3s infinite ease-in-out alternate;">🌪️</div>
+                <style>@keyframes float { from {transform: translateY(0);} to {transform: translateY(-15px);} }</style>
+                <div class="bar-bg" style="border-color: #7f1d1d;">
+                    <div class="hp-fill" id="enemy-hp-fill" style="background: var(--hp-red);"></div>
+                    <div class="hp-text" id="enemy-hp-text">250 / 250</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM PANEL -->
+        <div class="bottom-panel">
+            <div class="log-box" id="combat-log">
+                <div class="log-text system-log">Anomali Terdeteksi! Golem Badai mengadang jalanmu.</div>
+            </div>
+
+            <div class="action-menu">
+                <button class="btn-action" id="btn-atk" onclick="playerAttack()">
+                    <span class="action-icon">⚔️</span> SERANG
+                </button>
+                <button class="btn-action" id="btn-heal" onclick="playerHeal()">
+                    <span class="action-icon">🧪</span> ELIXIR (<span id="ui-elixir-count">0</span>)
+                </button>
+                <button class="btn-action" id="btn-def" onclick="playerDefend()">
+                    <span class="action-icon">🛡️</span> BERTAHAN
+                </button>
+                <button class="btn-action" id="btn-flee" onclick="fleeCombat()">
+                    <span class="action-icon">🏃</span> MUNDUR
+                </button>
+            </div>
+        </div>
+
+        <!-- END SCREEN -->
+        <div id="end-screen">
+            <div class="end-title" id="end-title">VICTORY</div>
+            <div class="loot-box" id="end-desc" style="font-size: 14px; color: #f8fafc; text-align: center; line-height: 1.6; font-weight: bold;"></div>
+            <button class="btn-return" onclick="kembaliKeMap()">KEMBALI KE PEMUKIMAN</button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - VAYURAH COMBAT
+           Elemen: Udara | Fungsi: Intuiting Extrovert (Ne)
+           Logika turn-based 100% dipertahankan dari file mentah.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== DATA & STATS =====
+        let player = {
+            hp: 100, maxHp: 100, level: 1, day: 1,
+            weapon: 'Tangan Kosong', skyElixir: 0,
+            isDefending: false,
+            cloudBerry: 0, garudaFeather: 0, windBamboo: 0,
+            vayurahQuestStep: 1, kuil: false, kincir: false, badai: false
+        };
+
+        let enemy = { name: "Golem Badai", hp: 250, maxHp: 250 };
+        let isPlayerTurn = true;
+        let isCombatActive = true;
+
+        // ===== SAVE / LOAD =====
+        function loadPlayerData() {
+            let raw = localStorage.getItem('vayurahVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+
+            if (raw) {
+                try {
+                    const saved = JSON.parse(raw);
+                    player.hp = saved.hp || 100;
+                    player.maxHp = saved.maxHp || 100;
+                    player.level = saved.level || 1;
+                    player.day = saved.day || 1;
+                    player.weapon = saved.weapon || 'Tangan Kosong';
+                    player.skyElixir = saved.skyElixir || 0;
+                    player.cloudBerry = saved.cloudBerry ?? saved.pecahanAwan ?? 0;
+                    player.garudaFeather = saved.garudaFeather ?? saved.buluAngin ?? 0;
+                    player.windBamboo = saved.windBamboo ?? saved.kristalTopan ?? 0;
+                    player.vayurahQuestStep = saved.vayurahQuestStep ?? 1;
+                    player.kuil = saved.kuil || saved.vayurahKuil || false;
+                    player.kincir = saved.kincir || saved.vayurahKincir || false;
+                    player.badai = saved.badai || saved.vayurahBadai || false;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+
+            if (player.weapon === 'Busur Bayu Garuda') document.getElementById('player-sprite').innerText = '🏹';
+            document.getElementById('ui-weapon').innerText = `Senjata: ${player.weapon}`;
+            refreshHUD();
+        }
+
+        function savePlayerData() {
+            // Global playerInventory
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = player.hp;
+                globalInv.maxHp = player.maxHp;
+                globalInv.level = player.level;
+                globalInv.day = player.day;
+                globalInv.weapon = player.weapon;
+                globalInv.skyElixir = player.skyElixir;
+                globalInv.buluAngin = player.garudaFeather;
+                globalInv.kristalTopan = player.windBamboo;
+                globalInv.pecahanAwan = player.cloudBerry;
+                globalInv.vayurahQuestStep = player.vayurahQuestStep;
+                globalInv.vayurahKuil = player.kuil;
+                globalInv.vayurahKincir = player.kincir;
+                globalInv.vayurahBadai = player.badai;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+            // Lokal
+            try {
+                const localSave = JSON.parse(localStorage.getItem('vayurahVillageSave') || '{}');
+                localSave.hp = player.hp;
+                localSave.maxHp = player.maxHp;
+                localSave.level = player.level;
+                localSave.day = player.day;
+                localSave.weapon = player.weapon;
+                localSave.skyElixir = player.skyElixir;
+                localSave.cloudBerry = player.cloudBerry;
+                localSave.garudaFeather = player.garudaFeather;
+                localSave.windBamboo = player.windBamboo;
+                localSave.vayurahQuestStep = player.vayurahQuestStep;
+                localSave.kuil = player.kuil;
+                localSave.kincir = player.kincir;
+                localSave.badai = player.badai;
+                localStorage.setItem('vayurahVillageSave', JSON.stringify(localSave));
+            } catch (e) {}
+            // Backward-compat
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(player)); } catch (e) {}
+        }
+
+        // ===== HUD =====
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${Math.max(0, player.hp)}/${player.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + player.level;
+            document.getElementById('hud-res').innerText =
+                `☁️ ${player.cloudBerry || 0} · 🪶 ${player.garudaFeather || 0} · 🌪️ ${player.windBamboo || 0}`;
+        }
+
+        // ===== UI UPDATER =====
+        function updateUI() {
+            const pPercent = (player.hp / player.maxHp) * 100;
+            document.getElementById('player-hp-fill').style.width = `${Math.max(0, pPercent)}%`;
+            document.getElementById('player-hp-text').innerText = `${Math.max(0, player.hp)} / ${player.maxHp}`;
+
+            const ePercent = (enemy.hp / enemy.maxHp) * 100;
+            document.getElementById('enemy-hp-fill').style.width = `${Math.max(0, ePercent)}%`;
+            document.getElementById('enemy-hp-text').innerText = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+
+            document.getElementById('ui-elixir-count').innerText = player.skyElixir;
+
+            const btns = document.querySelectorAll('.action-menu .btn-action');
+            btns.forEach(btn => btn.disabled = !isPlayerTurn || !isCombatActive);
+
+            if (player.skyElixir <= 0) document.getElementById('btn-heal').disabled = true;
+
+            refreshHUD();
+        }
+
+        function addLog(text, typeClass) {
+            const logBox = document.getElementById('combat-log');
+            const p = document.createElement('div');
+            p.className = `log-text ${typeClass}`;
+            p.innerText = text;
+            logBox.appendChild(p);
+
+            while (logBox.children.length > 4) { logBox.removeChild(logBox.firstChild); }
+        }
+
+        function showDamage(elementId, amount, color) {
+            const el = document.getElementById(elementId);
+            const popup = document.createElement('div');
+            popup.className = 'dmg-popup';
+            popup.innerText = amount > 0 ? `-${amount}` : `+${Math.abs(amount)}`;
+            popup.style.color = color;
+            popup.style.top = '0';
+            popup.style.left = '50%';
+            popup.style.transform = 'translateX(-50%)';
+            el.appendChild(popup);
+            trackTimeout(() => popup.remove(), 1000);
+        }
+
+        // ===== PLAYER ACTIONS =====
+        function playerAttack() {
+            if (!isPlayerTurn || !isCombatActive) return;
+            isPlayerTurn = false; player.isDefending = false; updateUI();
+
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.classList.add('anim-attack-right');
+            trackTimeout(() => pSprite.classList.remove('anim-attack-right'), 300);
+
+            let damage = 0;
+            if (player.weapon === 'Busur Bayu Garuda') {
+                damage = Math.floor(Math.random() * 20) + 40;
+                addLog(`Kau melepaskan panah mematikan! Golem terkena ${damage} damage.`, 'player-log');
+            } else {
+                damage = Math.floor(Math.random() * 8) + 5;
+                addLog(`Kau memukul dengan nekat! Golem terkena ${damage} damage.`, 'player-log');
+            }
+
+            trackTimeout(() => {
+                enemy.hp -= damage;
+                const eSprite = document.getElementById('enemy-sprite');
+                eSprite.classList.add('anim-hit');
+                showDamage('enemy-sprite', damage, '#fff');
+
+                if (damage > 30) {
+                    document.getElementById('game-wrapper').classList.add('global-shake');
+                    trackTimeout(() => document.getElementById('game-wrapper').classList.remove('global-shake'), 400);
+                }
+
+                trackTimeout(() => eSprite.classList.remove('anim-hit'), 300);
+                updateUI(); checkCombatState();
+            }, 300);
+        }
+
+        function playerHeal() {
+            if (!isPlayerTurn || !isCombatActive || player.skyElixir <= 0) return;
+            isPlayerTurn = false; player.isDefending = false;
+
+            player.skyElixir -= 1;
+            const healAmount = 50;
+            player.hp = Math.min(player.maxHp, player.hp + healAmount);
+            savePlayerData(); updateUI();
+
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.classList.add('anim-heal');
+            showDamage('player-sprite', -healAmount, 'var(--hp-green)');
+            trackTimeout(() => pSprite.classList.remove('anim-heal'), 500);
+
+            addLog(`Kau menenggak Elixir Langit! Memulihkan ${healAmount} HP.`, 'player-log');
+            trackTimeout(() => { checkCombatState(); }, 800);
+        }
+
+        function playerDefend() {
+            if (!isPlayerTurn || !isCombatActive) return;
+            isPlayerTurn = false; player.isDefending = true; updateUI();
+
+            addLog(`Kau memasang kuda-kuda bertahan!`, 'player-log');
+            trackTimeout(() => { enemyTurn(); }, 800);
+        }
+
+        // ===== ENEMY TURN =====
+        function enemyTurn() {
+            if (!isCombatActive) return;
+
+            addLog(`Golem Badai mengamuk dan memicu pusaran!`, 'enemy-log');
+
+            const eSprite = document.getElementById('enemy-sprite');
+            eSprite.classList.add('anim-attack-left');
+            trackTimeout(() => eSprite.classList.remove('anim-attack-left'), 300);
+
+            trackTimeout(() => {
+                if (!isCombatActive) return;
+
+                let baseDamage = Math.floor(Math.random() * 15) + 20;
+
+                if (player.isDefending) {
+                    baseDamage = Math.floor(baseDamage * 0.3);
+                    addLog(`Kau menahan hempasan! Terkena ${baseDamage} damage.`, 'enemy-log');
+                } else {
+                    addLog(`Pusaran angin menghantam! Terkena ${baseDamage} damage.`, 'enemy-log');
+                }
+
+                player.hp -= baseDamage; savePlayerData();
+
+                const pSprite = document.getElementById('player-sprite');
+                pSprite.classList.add('anim-hit');
+                showDamage('player-sprite', baseDamage, '#fff');
+                document.getElementById('game-wrapper').classList.add('global-shake');
+
+                trackTimeout(() => {
+                    pSprite.classList.remove('anim-hit');
+                    document.getElementById('game-wrapper').classList.remove('global-shake');
+                }, 400);
+
+                updateUI();
+
+                if (player.hp <= 0) { endCombat(false); }
+                else { isPlayerTurn = true; updateUI(); }
+            }, 400);
+        }
+
+        // ===== COMBAT LOGIC =====
+        function checkCombatState() {
+            if (!isCombatActive) return;
+            if (enemy.hp <= 0) { endCombat(true); }
+            else { trackTimeout(enemyTurn, 1000); }
+        }
+
+        function fleeCombat() {
+            if (!isCombatActive) return;
+            addLog(`Kau mundur perlahan dari area badai...`, 'system-log');
+            isCombatActive = false;
+            isPlayerTurn = false;
+            updateUI();
+            savePlayerData();
+            trackTimeout(() => { fadeAndGo('pemukiman.html'); }, 1500);
+        }
+
+        function endCombat(isWin) {
+            if (!isCombatActive) return;
+            isCombatActive = false; isPlayerTurn = false; updateUI();
+            clearAllTimers();
+
+            const screen = document.getElementById('end-screen');
+            const title = document.getElementById('end-title');
+            const desc = document.getElementById('end-desc');
+
+            if (isWin) {
+                const lootKapas = Math.floor(Math.random() * 5) + 3;  // 3-7
+                const lootBulu = Math.floor(Math.random() * 4) + 2;   // 2-5
+                const lootBambu = Math.floor(Math.random() * 3) + 1;  // 1-3
+
+                player.cloudBerry += lootKapas;
+                player.garudaFeather += lootBulu;
+                player.windBamboo += lootBambu;
+                savePlayerData();
+
+                title.innerText = 'KEMENANGAN!';
+                title.style.color = 'var(--text-gold)';
+                title.style.textShadow = '0 0 20px var(--text-gold)';
+                desc.innerHTML = `Golem Badai hancur menjadi debu elemen!<br><br><span style="color:var(--text-gold);">🎁 LOOT DIAMANKAN:</span><br>☁️ +${lootKapas} Buah Kapas<br>🪶 +${lootBulu} Bulu Garuda<br>🎋 +${lootBambu} Bambu Bayu<br><br><span style="font-size:10px; font-weight:normal;">(Loot telah dimasukkan ke Tas Pemukiman)</span>`;
+            } else {
+                title.innerText = 'GUGUR';
+                title.style.color = 'var(--hp-red)';
+                title.style.textShadow = '0 0 20px var(--hp-red)';
+                desc.innerHTML = 'Kau tidak kuat menahan amukan badai...<br>Sebagian energi hilang, kau dievakuasi kembali ke Balai.';
+                player.hp = Math.max(10, Math.floor(player.maxHp * 0.2));
+                savePlayerData();
+                refreshHUD();
+            }
+
+            trackTimeout(() => {
+                screen.style.opacity = 1;
+                screen.style.pointerEvents = 'all';
+            }, 1200);
+        }
+
+        // ===== NAVIGASI =====
+        function fadeAndGo(url) {
+            savePlayerData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function kembaliKeMap() {
+            if (isCombatActive) {
+                // Kalau masih combat, anggap mundur
+                fleeCombat();
+                return;
+            }
+            fadeAndGo('pemukiman.html');
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', () => {
+            loadPlayerData();
+            updateUI();
+        });
+    </script>
+</body>
+</html>

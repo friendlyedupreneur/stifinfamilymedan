@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bengkel Samdhi - Crafting | SAMDHI</title>
+    <style>
+        :root {
+            --forge-dark: #1e1b4b;
+            --forge-glow: #ea580c;
+            --forge-light: #78350f;
+            --glass-bg: rgba(0, 0, 0, 0.65);
+            --glass-border: rgba(234, 88, 12, 0.5);
+            --text-light: #f8fafc;
+            --danger: #ef4444; --success: #10b981; --accent-gold: #fbbf24;
+            --wind-cyan: #0ea5e9;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at bottom, var(--forge-light) 0%, var(--forge-dark) 100%);
+            color: var(--text-light); overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* PARTICLES */
+        .sparks { position: absolute; bottom: 0; left: 50%; width: 100%; height: 100%; pointer-events: none; z-index: 1; background-image: radial-gradient(var(--forge-glow) 1px, transparent 1px); background-size: 80px 80px; opacity: 0.2; animation: rise 10s linear infinite; }
+        @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(234, 88, 12, 0.55);
+            border-left: 4px solid var(--forge-glow);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #b45309);
+            border: 2px solid var(--forge-glow);
+            box-shadow: 0 0 12px rgba(234, 88, 12, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f97316, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid var(--accent-gold);
+            color: var(--accent-gold); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--accent-gold); color: #000; box-shadow: 0 0 20px var(--accent-gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #00121f; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* HEADER BAR (judul & inventory) */
+        .header-bar { width: 100%; padding: 10px 20px; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.7); border-bottom: 2px solid var(--forge-glow); box-sizing: border-box; position: absolute; top: 0; z-index: 10; padding-top: 58px;}
+        .title { font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 0 15px var(--forge-glow); letter-spacing: 2px; margin: 0 0 8px; text-align: center;}
+
+        .inv-panel { display: flex; flex-wrap: wrap; gap: 10px; background: rgba(0,0,0,0.6); padding: 8px 15px; border-radius: 10px; border: 1px solid #475569; justify-content: center;}
+        .inv-item { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 5px;}
+        .inv-icon { font-size: 14px; }
+
+        /* MAIN CONTENT */
+        .content-area { display: flex; width: 95%; max-width: 1000px; height: 75%; margin-top: 100px; gap: 15px; z-index: 10; }
+
+        .npc-panel { flex: 1; background: var(--glass-bg); border: 2px solid var(--glass-border); border-radius: 15px; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center;}
+        .npc-avatar { font-size: 70px; margin-bottom: 10px; filter: drop-shadow(0 0 20px var(--forge-glow)); }
+        .npc-chat { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; font-style: italic; border-left: 4px solid var(--forge-glow); font-size: 13px; line-height: 1.5; color: #cbd5e1;}
+
+        .craft-panel { flex: 2.2; background: var(--glass-bg); border: 2px solid var(--glass-border); border-radius: 15px; padding: 15px; overflow-y: auto; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.5);}
+        .craft-panel::-webkit-scrollbar { display: none; }
+
+        .craft-card { background: rgba(0,0,0,0.5); border: 1px solid #475569; padding: 15px; margin-bottom: 15px; border-radius: 10px; display: flex; align-items: center; gap: 15px; transition: 0.3s; }
+        .craft-card:hover { border-color: var(--forge-glow); background: rgba(234, 88, 12, 0.1); }
+        .craft-card.owned { border-color: var(--success); background: rgba(16, 185, 129, 0.1); }
+
+        .item-icon { font-size: 40px; min-width: 70px; height: 70px; background: rgba(255,255,255,0.1); border-radius: 10px; display: flex; justify-content: center; align-items: center; border: 2px solid #64748b;}
+        .item-info { flex: 1; }
+        .item-title { font-size: 16px; font-weight: bold; color: var(--accent-gold); margin: 0 0 5px; text-transform: uppercase;}
+        .item-desc { font-size: 11px; color: #cbd5e1; margin: 0 0 10px; line-height: 1.4;}
+
+        .req-box { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .req-item { font-size: 11px; background: rgba(0,0,0,0.7); padding: 4px 8px; border-radius: 5px; border: 1px solid #334155; font-weight: bold;}
+        .req-item.red { color: var(--danger); border-color: var(--danger); }
+        .req-item.green { color: var(--success); border-color: var(--success); }
+
+        .btn-craft { background: var(--forge-glow); color: #fff; border: none; padding: 12px 20px; font-weight: bold; border-radius: 8px; cursor: pointer; text-transform: uppercase; transition: 0.2s; white-space: nowrap; font-size: 12px; font-family: inherit;}
+        .btn-craft:hover { background: #f97316; transform: scale(1.05); }
+        .btn-craft:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; transform: none;}
+
+        @media (max-width: 700px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .content-area { flex-direction: column; margin-top: 120px; height: 80%; }
+            .npc-panel { padding: 10px; }
+            .npc-avatar { font-size: 44px; }
+            .npc-chat { font-size: 11px; }
+            .craft-card { flex-direction: column; align-items: flex-start; }
+            .btn-craft { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div class="sparks"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🔥</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Vayurah</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">☁️ 0 · 🪶 0 · 🌪️ 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeMap()">← Kembali</button>
+
+        <!-- HEADER BAR -->
+        <div class="header-bar" style="flex-direction: column;">
+            <h1 class="title">BENGKEL SAMDHI</h1>
+            <div class="inv-panel">
+                <div class="inv-item" title="Bambu Bayu"><span class="inv-icon">🎋</span> <span id="inv-bamboo">0</span></div>
+                <div class="inv-item" title="Bulu Garuda"><span class="inv-icon">🪶</span> <span id="inv-feather">0</span></div>
+                <div class="inv-item" title="Buah Kapas"><span class="inv-icon">☁️</span> <span id="inv-berry">0</span></div>
+                <div class="inv-item" title="Telur Langit"><span class="inv-icon">🥚</span> <span id="inv-egg">0</span></div>
+                <div class="inv-item" style="border-left: 1px solid #475569; padding-left: 10px;" title="Inticore Vayurah"><span class="inv-icon">🌀</span> <span id="inv-inticore" style="color: var(--wind-cyan);">0</span></div>
+                <div class="inv-item" title="Elixir Langit"><span class="inv-icon">🧪</span> <span id="inv-elixir" style="color: #c084fc;">0</span></div>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="npc-panel">
+                <div class="npc-avatar">🧔‍♂️</div>
+                <h3 style="color: var(--accent-gold); margin: 0 0 10px; font-size: 20px;">VULKAN</h3>
+                <div class="npc-chat" id="npc-dialog">
+                    "Hahaha! Badai abadi sudah reda? Kau pasti membawa material murni dari pusatnya. Berikan padaku! Kita padatkan energinya menjadi <b>Inticore</b>, lalu kita tempa Senjata Legenda yang pantas untukmu!"
+                </div>
+            </div>
+
+            <div class="craft-panel">
+                <h2 style="color: #fff; border-bottom: 2px solid #475569; padding-bottom: 10px; margin-top: 0; font-size: 16px;">DAFTAR BLUEPRINT</h2>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: var(--wind-cyan);">🌀</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: var(--wind-cyan);">Inticore Vayurah</h3>
+                        <p class="item-desc">Kristalisasi energi angin murni dari pusat badai. Material utama penempaan Senjata Legenda benua ini.</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-core-1">🎋 15 Bambu Bayu</div>
+                            <div class="req-item" id="req-core-2">🪶 15 Bulu Garuda</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-core" onclick="craftInticore()">PADATKAN</button>
+                </div>
+
+                <div class="craft-card" id="card-bow">
+                    <div class="item-icon" style="border-color: var(--accent-gold);">🏹</div>
+                    <div class="item-info">
+                        <h3 class="item-title">Busur Bayu Garuda</h3>
+                        <p class="item-desc">Senjata legendaris berelemen angin. Anak panahnya melesat membelah ruang hampa. (+50 Attack, Wind Element)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-bow-1">🌀 1 Inticore Vayurah</div>
+                            <div class="req-item" id="req-bow-2">☁️ 10 Buah Kapas</div>
+                            <div class="req-item" id="req-bow-3">🥚 10 Telur Langit</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-bow" onclick="craftBow()">TEMPA SENJATA</button>
+                </div>
+
+                <div class="craft-card">
+                    <div class="item-icon" style="border-color: #c084fc;">🧪</div>
+                    <div class="item-info">
+                        <h3 class="item-title" style="color: #c084fc;">Elixir Langit</h3>
+                        <p class="item-desc">Ramuan pemulih tingkat tinggi dari benua Vayurah. Mengembalikan tenaga seketika. (+50 HP)</p>
+                        <div class="req-box">
+                            <div class="req-item" id="req-elixir-1">☁️ 5 Buah Kapas</div>
+                            <div class="req-item" id="req-elixir-2">🥚 5 Telur Langit</div>
+                        </div>
+                    </div>
+                    <button class="btn-craft" id="btn-elixir" onclick="craftElixir()">RACIK</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - VAYURAH BENGKEL
+           Elemen: Udara | Fungsi: Intuiting Extrovert (Ne)
+           Logika crafting 100% dipertahankan dari file mentah.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== STATE =====
+        let playerStats = {
+            hp: 100, maxHp: 100, level: 1, day: 1,
+            cloudBerry: 0, skyEgg: 0, windBamboo: 0, garudaFeather: 0,
+            skyElixir: 0, inticoreVayurah: 0,
+            weapon: 'Tangan Kosong',
+            vayurahQuestStep: 1, kuil: false, kincir: false, badai: false
+        };
+
+        const COST_CORE = { bamboo: 15, feather: 15 };
+        const COST_BOW = { inticore: 1, berry: 10, egg: 10 };
+        const COST_ELIXIR = { berry: 5, egg: 5 };
+
+        // ===== LOAD / SAVE =====
+        function loadData() {
+            let raw = localStorage.getItem('vayurahVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const saved = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...saved };
+                    // Normalisasi key global ↔ lokal
+                    if (saved.pecahanAwan !== undefined && saved.cloudBerry === undefined) playerStats.cloudBerry = saved.pecahanAwan;
+                    if (saved.buluAngin !== undefined && saved.garudaFeather === undefined) playerStats.garudaFeather = saved.buluAngin;
+                    if (saved.kristalTopan !== undefined && saved.windBamboo === undefined) playerStats.windBamboo = saved.kristalTopan;
+                    if (saved.vayurahKuil !== undefined) playerStats.kuil = playerStats.kuil || saved.vayurahKuil;
+                    if (saved.vayurahKincir !== undefined) playerStats.kincir = playerStats.kincir || saved.vayurahKincir;
+                    if (saved.vayurahBadai !== undefined) playerStats.badai = playerStats.badai || saved.vayurahBadai;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            if (playerStats.inticoreVayurah === undefined) playerStats.inticoreVayurah = 0;
+            refreshHUD();
+        }
+
+        function saveData() {
+            // Global playerInventory
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = playerStats.hp;
+                globalInv.maxHp = playerStats.maxHp;
+                globalInv.level = playerStats.level;
+                globalInv.day = playerStats.day;
+                globalInv.weapon = playerStats.weapon;
+                globalInv.skyElixir = playerStats.skyElixir;
+                globalInv.inticoreVayurah = playerStats.inticoreVayurah;
+                globalInv.buluAngin = playerStats.garudaFeather;
+                globalInv.kristalTopan = playerStats.windBamboo;
+                globalInv.pecahanAwan = playerStats.cloudBerry;
+                globalInv.skyEgg = playerStats.skyEgg;
+                globalInv.vayurahQuestStep = playerStats.vayurahQuestStep;
+                globalInv.vayurahKuil = playerStats.kuil;
+                globalInv.vayurahKincir = playerStats.kincir;
+                globalInv.vayurahBadai = playerStats.badai;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+            // Lokal
+            try { localStorage.setItem('vayurahVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            // Backward-compat
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        // ===== HUD =====
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `☁️ ${playerStats.cloudBerry || 0} · 🪶 ${playerStats.garudaFeather || 0} · 🌪️ ${playerStats.windBamboo || 0}`;
+        }
+
+        // ===== UI UPDATER =====
+        function setReqStyle(elId, hasEnough) {
+            const el = document.getElementById(elId);
+            if (hasEnough) {
+                el.classList.remove('red'); el.classList.add('green');
+            } else {
+                el.classList.remove('green'); el.classList.add('red');
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('inv-bamboo').innerText = playerStats.windBamboo;
+            document.getElementById('inv-feather').innerText = playerStats.garudaFeather;
+            document.getElementById('inv-berry').innerText = playerStats.cloudBerry;
+            document.getElementById('inv-egg').innerText = playerStats.skyEgg;
+            document.getElementById('inv-inticore').innerText = playerStats.inticoreVayurah;
+            document.getElementById('inv-elixir').innerText = playerStats.skyElixir;
+
+            // Inticore req
+            const canCore1 = playerStats.windBamboo >= COST_CORE.bamboo;
+            const canCore2 = playerStats.garudaFeather >= COST_CORE.feather;
+            setReqStyle('req-core-1', canCore1);
+            setReqStyle('req-core-2', canCore2);
+            document.getElementById('btn-core').disabled = !(canCore1 && canCore2);
+
+            // Bow req
+            const canBow1 = playerStats.inticoreVayurah >= COST_BOW.inticore;
+            const canBow2 = playerStats.cloudBerry >= COST_BOW.berry;
+            const canBow3 = playerStats.skyEgg >= COST_BOW.egg;
+            setReqStyle('req-bow-1', canBow1);
+            setReqStyle('req-bow-2', canBow2);
+            setReqStyle('req-bow-3', canBow3);
+
+            const btnBow = document.getElementById('btn-bow');
+            if (playerStats.weapon === 'Busur Bayu Garuda') {
+                btnBow.innerText = 'DIMILIKI';
+                btnBow.disabled = true;
+                btnBow.style.background = 'var(--success)';
+                document.getElementById('card-bow').classList.add('owned');
+            } else {
+                btnBow.innerText = 'TEMPA SENJATA';
+                btnBow.style.background = '';
+                document.getElementById('card-bow').classList.remove('owned');
+                btnBow.disabled = !(canBow1 && canBow2 && canBow3);
+            }
+
+            // Elixir req
+            const canElix1 = playerStats.cloudBerry >= COST_ELIXIR.berry;
+            const canElix2 = playerStats.skyEgg >= COST_ELIXIR.egg;
+            setReqStyle('req-elixir-1', canElix1);
+            setReqStyle('req-elixir-2', canElix2);
+            document.getElementById('btn-elixir').disabled = !(canElix1 && canElix2);
+
+            refreshHUD();
+        }
+
+        // ===== CRAFT: INTICORE =====
+        function craftInticore() {
+            if (playerStats.windBamboo >= COST_CORE.bamboo && playerStats.garudaFeather >= COST_CORE.feather) {
+                playerStats.windBamboo -= COST_CORE.bamboo;
+                playerStats.garudaFeather -= COST_CORE.feather;
+                playerStats.inticoreVayurah += 1;
+
+                saveData(); updateUI();
+
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--wind-cyan); font-weight:bold;'>WUSSHH! ZZZAP!</span><br>Luar biasa! Energi anginnya sangat murni. Inticore Vayurah berhasil dipadatkan. Kini kau siap menempa senjata yang sesungguhnya!";
+                alert("🌀 BERHASIL DIPADATKAN!\n+1 Inticore Vayurah masuk ke tas.");
+            }
+        }
+
+        // ===== CRAFT: BOW =====
+        function craftBow() {
+            if (playerStats.inticoreVayurah >= COST_BOW.inticore && playerStats.cloudBerry >= COST_BOW.berry && playerStats.skyEgg >= COST_BOW.egg) {
+                playerStats.inticoreVayurah -= COST_BOW.inticore;
+                playerStats.cloudBerry -= COST_BOW.berry;
+                playerStats.skyEgg -= COST_BOW.egg;
+
+                playerStats.weapon = 'Busur Bayu Garuda';
+
+                saveData(); updateUI();
+
+                document.getElementById('npc-dialog').innerHTML = "<span style='color:var(--success); font-weight:bold;'>CLANG! CLANG! BOOM!</span><br>Selesai! Busur Legenda ini menahan kekuatan badai. Tarik pelan-pelan, atau kau akan menerbangkan seisi desa!";
+                alert("✨ SENJATA LEGENDA BERHASIL DITEMPA!\nWeapon Equip: Busur Bayu Garuda\nAttack +50");
+            }
+        }
+
+        // ===== CRAFT: ELIXIR =====
+        function craftElixir() {
+            if (playerStats.cloudBerry >= COST_ELIXIR.berry && playerStats.skyEgg >= COST_ELIXIR.egg) {
+                playerStats.cloudBerry -= COST_ELIXIR.berry;
+                playerStats.skyEgg -= COST_ELIXIR.egg;
+
+                playerStats.skyElixir += 1;
+
+                saveData(); updateUI();
+
+                document.getElementById('npc-dialog').innerHTML = "Ramuan selesai diracik! Awas, jangan kebanyakan minum, bisa-bisa kau melayang sampai ke langit ketujuh!";
+                alert("🧪 BERHASIL DIRACIK!\n+1 Elixir Langit masuk ke tas.");
+            }
+        }
+
+        // ===== NAVIGASI =====
+        function kembaliKeMap() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', () => {
+            loadData();
+            updateUI();
+        });
+    </script>
+</body>
+</html>

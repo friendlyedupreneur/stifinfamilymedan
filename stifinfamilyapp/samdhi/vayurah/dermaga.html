@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dermaga Zenith - Vayurah | SAMDHI</title>
+    <style>
+        :root {
+            --twilight-sky: linear-gradient(135deg, #2e1065 0%, #701a75 50%, #ea580c 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(251, 146, 60, 0.4);
+            --accent-gold: #f59e0b; --accent-purple: #c084fc;
+            --danger: #ef4444; --success: #10b981;
+            --accent-cyan: #22d3ee;
+            --text-light: #f8fafc;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--twilight-sky); color: var(--text-light);
+            overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(251, 146, 60, 0.55);
+            border-left: 4px solid var(--accent-gold);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #92400e);
+            border: 2px solid var(--accent-gold);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.55);
+            border: 2px solid var(--accent-gold);
+            color: var(--accent-gold); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--accent-gold); color: #000; box-shadow: 0 0 20px var(--accent-gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #00121f; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* Latar Bintang */
+        .stars { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 50px 50px; opacity: 0.3; }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* INTRO */
+        #scene-intro { background: var(--twilight-sky); }
+        .zeppelin-view { width: 90%; max-width: 500px; height: 250px; background: rgba(0,0,0,0.2); border-radius: 15px; margin-bottom: 20px; position: relative; overflow: hidden; border: 5px solid var(--accent-gold); box-shadow: 0 0 50px rgba(245, 158, 11, 0.4); display: flex; justify-content: center; align-items: center;}
+        .zeppelin { font-size: 120px; filter: drop-shadow(0 20px 10px rgba(0,0,0,0.5)); animation: float-zep 4s infinite alternate ease-in-out; }
+        @keyframes float-zep { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-15px) rotate(2deg); } }
+        .btn-start { background: var(--accent-gold); color: #000; border: none; padding: 12px 30px; font-size: 16px; font-weight: 900; border-radius: 50px; cursor: pointer; box-shadow: 0 10px 20px rgba(245, 158, 11, 0.4); transition: 0.3s; text-transform: uppercase; letter-spacing: 2px; font-family: inherit;}
+        .btn-start:hover { transform: scale(1.1); background: #fff; }
+
+        /* LOBBY */
+        .lobby-board { width: 90%; max-width: 650px; background: rgba(0, 0, 0, 0.6); border: 4px solid var(--accent-gold); border-radius: 20px; padding: 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); backdrop-filter: blur(10px); }
+        .npc-main { font-size: 60px; margin-bottom: 5px; filter: drop-shadow(0 5px 10px var(--accent-gold)); }
+        .dialog-box { background: rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; border-left: 4px solid var(--accent-gold); margin-bottom: 15px; font-style: italic; line-height: 1.4; font-size: 13px;}
+        .path-container { display: flex; gap: 10px; }
+        .path-card { flex: 1; background: rgba(0,0,0,0.4); padding: 15px; border: 2px solid #334155; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .path-card:hover { transform: translateY(-5px); background: rgba(245, 158, 11, 0.1); }
+        .path-icon { font-size: 30px; margin-bottom: 5px; }
+
+        /* QUEST BOARD */
+        .quest-container { width: 95%; max-width: 800px; height: 85%; max-height: 500px; background: var(--glass-bg); border: 2px solid var(--glass-border); border-radius: 20px; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.5); display: flex; overflow: hidden;}
+        .npc-panel { flex: 1; border-right: 2px solid var(--glass-border); padding: 20px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.3); }
+        .npc-avatar { font-size: 50px; margin-bottom: 10px; background: rgba(245, 158, 11, 0.2); width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 4px solid var(--accent-gold); box-shadow: 0 0 20px var(--accent-gold);}
+        .npc-chat { background: rgba(0,0,0,0.8); color: #fff; padding: 12px; border-radius: 10px; font-size: 12px; line-height: 1.4; border-left: 4px solid var(--accent-gold); margin-bottom: 10px; text-align: center; font-style: italic;}
+        .quest-panel { flex: 2; padding: 15px; overflow-y: auto; }
+        .quest-panel::-webkit-scrollbar { display: none; }
+
+        .quest-card { background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); border-left: 5px solid var(--glass-border); padding: 12px; margin-bottom: 10px; border-radius: 10px; transition: 0.3s;}
+        .quest-card.active { border-left-color: var(--accent-gold); background: rgba(245, 158, 11, 0.1); box-shadow: inset 0 0 20px rgba(245, 158, 11, 0.2); }
+        .quest-card.locked { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
+
+        .q-title { font-size: 14px; font-weight: bold; margin: 0 0 5px 0; color: var(--accent-gold); text-transform: uppercase;}
+        .q-desc { font-size: 11px; color: #cbd5e1; margin-bottom: 8px; line-height: 1.3;}
+
+        .btn-action { background: var(--accent-gold); color: #000; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; font-size: 12px; font-family: inherit;}
+        .btn-action:hover { background: #fff; }
+        .btn-action:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+
+        /* MINI GAME */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(10px); }
+        .mg-board { background: #1e293b; padding: 15px 20px; border-radius: 15px; border: 2px solid var(--accent-gold); box-shadow: 0 0 50px rgba(245, 158, 11, 0.2); text-align: center; width: 90%; max-width: 450px; max-height: 95vh; overflow-y: auto; position: relative;}
+        .mg-board::-webkit-scrollbar { display: none; }
+        .mg-title { color: var(--accent-gold); font-size: 18px; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 1px; font-weight: bold;}
+
+        .timer-container { width: 100%; height: 10px; background: #334155; border-radius: 5px; overflow: hidden; margin: 10px 0; border: 1px solid #475569;}
+        .timer-fill { width: 100%; height: 100%; background: var(--success); transition: width 0.05s linear; }
+        .progress-bar { width: 100%; height: 15px; background: #0f172a; border-radius: 10px; margin-top: 15px; overflow: hidden; border: 1px solid #475569;}
+        .progress-fill { width: 0%; height: 100%; background: var(--accent-gold); transition: width 0.1s linear; }
+
+        .switch-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 15px 0; }
+        .eng-switch { padding: 15px; border-radius: 10px; border: 2px solid #475569; font-size: 20px; cursor: pointer; transition: 0.1s; background: #0f172a; color: white; font-weight: bold; font-family: inherit;}
+        .eng-switch.on { background: var(--success); border-color: #fff; box-shadow: 0 0 15px var(--success);}
+        .eng-switch.off { background: var(--danger); border-color: #fff; box-shadow: 0 0 15px var(--danger); animation: shake 0.3s;}
+
+        .kompas-container { margin: 15px 0; }
+        .kompas-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; background: #0f172a; padding: 10px; border-radius: 10px; font-size: 12px;}
+        .kompas-row input[type=range] { flex: 1; margin: 0 10px; accent-color: var(--accent-purple); }
+        .signal-meter { font-size: 16px; font-weight: bold; color: var(--accent-purple); width: 40px; text-align: right;}
+
+        .cargo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 15px 0; }
+        .cargo-box { aspect-ratio: 1/1; border-radius: 10px; background: #854d0e; border: 3px solid #422006; display: flex; justify-content: center; align-items: center; font-size: 30px; cursor: pointer; transition: 0.1s; position: relative;}
+        .cargo-box.loose { animation: shake 0.2s infinite; border-color: var(--danger); }
+        .cargo-box.secure { opacity: 0.5; filter: grayscale(1); border-color: var(--success); }
+        .cargo-box::after { content: "🔒"; position: absolute; font-size: 16px; opacity: 0; transition: 0.2s; }
+        .cargo-box.secure::after { opacity: 1; }
+
+        .chase-area { width: 100%; height: 180px; background: rgba(255,255,255,0.05); border: 2px dashed #475569; border-radius: 10px; position: relative; margin: 15px 0; overflow: hidden; cursor: crosshair;}
+        .flying-crate { position: absolute; width: 45px; height: 45px; background: #b45309; border: 2px solid #fff; border-radius: 8px; display: flex; justify-content: center; align-items: center; font-size: 24px; cursor: pointer; transition: top 0.2s, left 0.2s;}
+
+        .roll-container { width: 100%; height: 35px; background: #0f172a; border: 3px solid #475569; border-radius: 20px; margin: 15px 0; position: relative; overflow: hidden;}
+        .roll-safe { position: absolute; left: 35%; width: 30%; height: 100%; background: rgba(16, 185, 129, 0.3); border-left: 2px dashed var(--success); border-right: 2px dashed var(--success); }
+        .roll-bubble { position: absolute; left: 50%; top: 2px; width: 25px; height: 25px; background: var(--accent-gold); border-radius: 50%; box-shadow: 0 0 15px var(--accent-gold); transform: translateX(-50%); transition: left 0.1s linear;}
+
+        .split-screen { display: flex; width: 100%; height: 200px; gap: 10px; margin-top: 15px; }
+        .split-side { flex: 1; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; transition: 0.3s; position: relative; overflow: hidden; border: 2px solid transparent;}
+        .side-stay { background: linear-gradient(to bottom, #0284c7, #0ea5e9); }
+        .side-stay:hover { border-color: #fff; transform: scale(1.02); box-shadow: 0 0 20px #0ea5e9; }
+        .side-fly { background: linear-gradient(to bottom, #b45309, #f59e0b); }
+        .side-fly:hover { border-color: #fff; transform: scale(1.02); box-shadow: 0 0 20px #f59e0b; }
+        .split-title { font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.5); letter-spacing: 1px;}
+        .split-desc { font-size: 10px; color: rgba(255,255,255,0.9); margin-top: 5px; padding: 0 10px; text-align: center;}
+
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-5px);} 75% {transform: translateX(5px);} }
+
+        @media (max-width: 700px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .path-container { flex-direction: column; }
+            .quest-container { flex-direction: column; height: 90%; max-height: none; }
+            .npc-panel { border-right: none; border-bottom: 2px solid var(--glass-border); }
+            .split-screen { flex-direction: column; height: 260px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div class="stars"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🔥</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Vayurah</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">☁️ 0 · 🪶 0 · 🌪️ 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeBalai()">← Kembali</button>
+
+        <!-- ===== SCENE INTRO ===== -->
+        <div id="scene-intro" class="scene scene-active">
+            <h1 style="color: #fff; font-size: 24px; text-transform: uppercase; letter-spacing: 5px; text-shadow: 0 0 20px var(--accent-gold); z-index: 2; text-align: center;">Dermaga Zenith</h1>
+            <div class="zeppelin-view">
+                <div class="zeppelin">🛳️</div>
+                <div style="position: absolute; bottom: 15px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 5px; font-size: 11px; font-weight: bold; border-left: 3px solid var(--accent-gold);">
+                    "Kapal terakhir bersandar. Senja menjemput Vayurah."
+                </div>
+            </div>
+            <button class="btn-start" style="z-index: 2;" onclick="keLobby()">[ MASUKI DERMAGA ]</button>
+        </div>
+
+        <!-- ===== SCENE LOBBY ===== -->
+        <div id="scene-lobby" class="scene scene-hidden">
+            <div class="lobby-board">
+                <div class="npc-main">🧭</div>
+                <h2 style="color: var(--accent-gold); margin-top: 0; text-transform: uppercase; font-size: 18px;">GERBANG KEBERANGKATAN</h2>
+                <div class="dialog-box">
+                    "Zeppelin terakhir akan segera lepas landas. Kapten Lyra sibuk mempersiapkan navigasi, sementara Drax mengamankan kargo dari badai. Bantu mereka, dan tentukan takdirmu."
+                </div>
+                <div class="path-container">
+                    <div class="path-card" style="border-color: var(--accent-purple);" onclick="pilihLyra()">
+                        <div class="path-icon">👩‍✈️</div>
+                        <h3 style="color: var(--accent-purple); margin: 0 0 5px; font-size: 14px;">BANTU LYRA</h3>
+                        <p style="font-size: 10px; color: #94a3b8; margin: 0;">Siapkan mesin, arahkan kompas, dan buat keputusan akhir.</p>
+                    </div>
+                    <div class="path-card" style="border-color: #f97316;" onclick="pilihDrax()">
+                        <div class="path-icon">💪</div>
+                        <h3 style="color: #f97316; margin: 0 0 5px; font-size: 14px;">BANTU DRAX</h3>
+                        <p style="font-size: 10px; color: #94a3b8; margin: 0;">Amankan kargo, kejar peti terbang, dan jaga keseimbangan kapal.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE LYRA ===== -->
+        <div id="scene-lyra" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="border-color: var(--accent-purple);">👩‍✈️</div>
+                    <div class="npc-chat" style="border-color: var(--accent-purple);">"Waktu kita hampir habis! Mesin harus panas, kompas harus terkalibrasi, dan kau... harus memilih jalanmu."</div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: var(--accent-purple); border-bottom: 2px solid var(--glass-border); padding-bottom: 10px; font-size: 16px;">TUGAS LYRA</h2>
+
+                    <div class="quest-card active" style="border-left-color: var(--accent-purple);" id="lyra-q1">
+                        <div class="q-title" style="color: var(--accent-purple);">1. Siapkan Kapal (15 Detik)</div>
+                        <p class="q-desc">Nyalakan kembali saklar mesin yang mati (Merah) dengan cepat. Jaga semuanya tetap Hijau!</p>
+                        <button class="btn-action" style="background: var(--accent-purple); color: white;" id="btn-lyra-q1" onclick="bukaLyraMG1()">[ NYALAKAN MESIN ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="lyra-q2">
+                        <div class="q-title" style="color: var(--accent-purple);">2. Tentukan Arah (20 Detik)</div>
+                        <p class="q-desc">Geser tuas kalibrasi untuk mencari sinyal frekuensi terkuat (100%) sebelum badai menutupi rute.</p>
+                        <button class="btn-action" style="background: var(--accent-purple); color: white;" id="btn-lyra-q2" onclick="bukaLyraMG2()">[ KALIBRASI KOMPAS ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="lyra-q3">
+                        <div class="q-title" style="color: var(--success);">3. Keputusan Akhir (15 Detik)</div>
+                        <p class="q-desc">Zeppelin siap. Waktunya memilih: Menetap di Vayurah, atau Terbang ke dunia baru.</p>
+                        <button class="btn-action" style="background: var(--success);" id="btn-lyra-q3" onclick="bukaLyraMG3()">[ BUAT KEPUTUSAN ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE DRAX ===== -->
+        <div id="scene-drax" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="border-color: #f97316;">💪</div>
+                    <div class="npc-chat" style="border-color: #f97316;">"Hei! Jangan diam saja! Angin merobek tali pengaman kita. Bantu aku amankan kargo ini sebelum terbang ke langit!"</div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: #f97316; border-bottom: 2px solid var(--glass-border); padding-bottom: 10px; font-size: 16px;">TUGAS DRAX</h2>
+
+                    <div class="quest-card active" style="border-left-color: #f97316;" id="drax-q1">
+                        <div class="q-title" style="color: #f97316;">1. Amankan Kargo (15 Detik)</div>
+                        <p class="q-desc">Ketuk peti-peti yang bergetar untuk menguncinya kembali. Kunci 15 peti!</p>
+                        <button class="btn-action" style="background: #f97316;" id="btn-drax-q1" onclick="bukaDraxMG1()">[ AMANKAN PETI ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="drax-q2">
+                        <div class="q-title" style="color: #f97316;">2. Kejar Peti Terbang (15 Detik)</div>
+                        <p class="q-desc">Satu peti berharga terbang terbawa angin. Tangkap (ketuk) 10 kali untuk menariknya!</p>
+                        <button class="btn-action" style="background: #f97316;" id="btn-drax-q2" onclick="bukaDraxMG2()">[ KEJAR PETI ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="drax-q3">
+                        <div class="q-title" style="color: #f97316;">3. Jaga Keseimbangan (20 Detik)</div>
+                        <p class="q-desc">Kapal oleng ke kiri oleh badai! Tahan tombol untuk menarik ke kanan, lepas agar tidak over. Jaga di zona hijau.</p>
+                        <button class="btn-action" style="background: #f97316;" id="btn-drax-q3" onclick="bukaDraxMG3()">[ STABILKAN KAPAL ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== LYRA MG1: SIAPKAN MESIN ===== -->
+        <div id="scene-lyra-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--accent-purple);">
+                <div class="mg-title" style="color: var(--accent-purple);">PEMANASAN MESIN</div>
+                <p style="font-size: 11px; color: #94a3b8;">Ketuk saklar MERAH agar kembali HIJAU. Jaga semuanya HIJAU sampai bar penuh!</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-l1"></div></div>
+
+                <div class="switch-grid">
+                    <button class="eng-switch on" id="sw-0" onmousedown="clickLyra1(0, event)" ontouchstart="clickLyra1(0, event)">MESIN 1</button>
+                    <button class="eng-switch on" id="sw-1" onmousedown="clickLyra1(1, event)" ontouchstart="clickLyra1(1, event)">MESIN 2</button>
+                    <button class="eng-switch on" id="sw-2" onmousedown="clickLyra1(2, event)" ontouchstart="clickLyra1(2, event)">MESIN 3</button>
+                    <button class="eng-switch on" id="sw-3" onmousedown="clickLyra1(3, event)" ontouchstart="clickLyra1(3, event)">MESIN 4</button>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" style="background: var(--success);" id="l1-bar"></div></div>
+                <div id="l1-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Stabilitas: 0%</div>
+
+                <button class="btn-action" style="background: var(--accent-purple); color:white; margin-top: 10px;" id="btn-start-l1" onclick="startLyra1()">[ MULAI MESIN ]</button>
+            </div>
+        </div>
+
+        <!-- ===== LYRA MG2: KOMPAS ===== -->
+        <div id="scene-lyra-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: var(--accent-purple);">
+                <div class="mg-title" style="color: var(--accent-purple);">SINKRONISASI ARAH</div>
+                <p style="font-size: 11px; color: #94a3b8;">Geser tuas hingga kekuatan sinyal mencapai 100% sebelum waktu habis.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-l2"></div></div>
+
+                <div class="kompas-container">
+                    <div class="kompas-row">
+                        <span>X-Axis</span><input type="range" id="kx" min="0" max="100" value="0" oninput="cekKompas()">
+                        <span class="signal-meter" id="kx-val">0%</span>
+                    </div>
+                    <div class="kompas-row">
+                        <span>Y-Axis</span><input type="range" id="ky" min="0" max="100" value="0" oninput="cekKompas()">
+                        <span class="signal-meter" id="ky-val">0%</span>
+                    </div>
+                    <div class="kompas-row">
+                        <span>Z-Axis</span><input type="range" id="kz" min="0" max="100" value="0" oninput="cekKompas()">
+                        <span class="signal-meter" id="kz-val">0%</span>
+                    </div>
+                </div>
+
+                <div id="l2-msg" style="color: var(--danger); font-weight: bold; margin-top: 10px; font-size: 14px;"></div>
+                <button class="btn-action" style="background: var(--accent-purple); color:white; margin-top: 10px;" id="btn-start-l2" onclick="startLyra2()">[ MULAI KALIBRASI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== LYRA MG3: KEPUTUSAN AKHIR ===== -->
+        <div id="scene-lyra-mg3" class="scene scene-hidden minigame-scene" style="background: rgba(0,0,0,0.95);">
+            <div class="mg-board" style="width: 95%; max-width: 600px; background: transparent; border: none; box-shadow: none; padding: 10px;">
+                <h1 style="color: #fff; font-size: 28px; text-shadow: 0 0 20px #fff; margin-bottom: 5px;">PILIHAN TERAKHIR</h1>
+                <p style="color: #cbd5e1; font-size: 12px; margin-bottom: 10px;">Suara mesin bergemuruh. Tentukan pilihanmu sebelum kapal berangkat!</p>
+
+                <div class="timer-container" style="max-width: 300px; margin: 0 auto 20px auto;"><div class="timer-fill" id="timer-l3"></div></div>
+
+                <div class="split-screen" id="split-box">
+                    <div class="split-side side-stay" onclick="pilihTakdir('MENETAP')">
+                        <div class="split-title">MENETAP</div>
+                        <div class="split-desc">Tinggalkan pengembaraan. Jadilah Penjaga Awan. Temukan kedamaian abadi.</div>
+                    </div>
+                    <div class="split-side side-fly" onclick="pilihTakdir('TERBANG')">
+                        <div class="split-title">TERBANG</div>
+                        <div class="split-desc">Naiki Zeppelin. Hadapi kerasnya realita di benua baru.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== DRAX MG1: KARGO ===== -->
+        <div id="scene-drax-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: #f97316;">
+                <div class="mg-title" style="color: #f97316;">IKAT KARGO</div>
+                <p style="font-size: 11px; color: #94a3b8;">Ketuk peti yang bergetar (longgar). Target: 15 Peti.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-d1"></div></div>
+
+                <div class="cargo-grid">
+                    <div class="cargo-box secure" id="cbox-0" onmousedown="clickDrax1(0, event)" ontouchstart="clickDrax1(0, event)">📦</div>
+                    <div class="cargo-box secure" id="cbox-1" onmousedown="clickDrax1(1, event)" ontouchstart="clickDrax1(1, event)">📦</div>
+                    <div class="cargo-box secure" id="cbox-2" onmousedown="clickDrax1(2, event)" ontouchstart="clickDrax1(2, event)">📦</div>
+                    <div class="cargo-box secure" id="cbox-3" onmousedown="clickDrax1(3, event)" ontouchstart="clickDrax1(3, event)">📦</div>
+                    <div class="cargo-box secure" id="cbox-4" onmousedown="clickDrax1(4, event)" ontouchstart="clickDrax1(4, event)">📦</div>
+                    <div class="cargo-box secure" id="cbox-5" onmousedown="clickDrax1(5, event)" ontouchstart="clickDrax1(5, event)">📦</div>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" style="background: #f97316;" id="d1-bar"></div></div>
+                <div id="d1-msg" style="color: var(--success); font-weight: bold; margin-top: 10px; font-size: 14px;">Terkunci: 0/15</div>
+
+                <button class="btn-action" style="background: #f97316; margin-top: 10px;" id="btn-start-d1" onclick="startDrax1()">[ MULAI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== DRAX MG2: KEJAR PETI ===== -->
+        <div id="scene-drax-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: #f97316;">
+                <div class="mg-title" style="color: #f97316;">TANGKAP PETI</div>
+                <p style="font-size: 11px; color: #94a3b8;">Ketuk peti yang terbang liar untuk menariknya. Target: 10 Tarikan.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-d2"></div></div>
+
+                <div class="chase-area" id="d2-area">
+                    <div class="flying-crate" id="d2-crate" style="display:none;" onmousedown="clickDrax2(event)" ontouchstart="clickDrax2(event)">📦</div>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" style="background: #f97316;" id="d2-bar"></div></div>
+                <div id="d2-msg" style="color: var(--success); font-weight: bold; margin-top: 10px; font-size: 14px;">Tarikan: 0/10</div>
+
+                <button class="btn-action" style="background: #f97316; margin-top: 10px;" id="btn-start-d2" onclick="startDrax2()">[ MULAI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== DRAX MG3: KESEIMBANGAN ===== -->
+        <div id="scene-drax-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board" style="border-color: #f97316;">
+                <div class="mg-title" style="color: #f97316;">KESEIMBANGAN KAPAL</div>
+                <p style="font-size: 11px; color: #94a3b8;">Angin mendorong ke kiri! TAHAN tombol untuk menarik ke kanan. Jaga bola di tengah hingga 100%.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-d3"></div></div>
+
+                <div class="roll-container">
+                    <div class="roll-safe" id="d3-safe"></div>
+                    <div class="roll-bubble" id="d3-bubble"></div>
+                </div>
+
+                <button class="btn-action" id="btn-hold-d3" style="font-size: 14px; padding: 15px; background: #334155; margin-top: 10px;"
+                    onmousedown="holdAction(event, 'd3', true)" onmouseup="holdAction(event, 'd3', false)" onmouseleave="holdAction(event, 'd3', false)"
+                    ontouchstart="holdAction(event, 'd3', true)" ontouchend="holdAction(event, 'd3', false)">💪 [ TAHAN (TARIK KANAN) ]</button>
+
+                <div class="progress-bar" style="margin-top: 15px;">
+                    <div class="progress-fill" id="d3-bar"></div>
+                </div>
+                <div id="d3-msg" style="color: var(--success); font-weight: bold; margin-top: 10px; font-size: 14px;">Kestabilan: 0%</div>
+
+                <button class="btn-action" style="background: #f97316; margin-top: 10px;" id="btn-start-d3" onclick="startDrax3()">[ MULAI UJIAN ]</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - VAYURAH DERMAGA ZENITH (FINAL ENDING)
+           Elemen: Udara | Fungsi: Intuiting Extrovert (Ne)
+           Logika 6 mini-game + ending 100% dipertahankan.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) {
+            const id = setInterval(fn, ms);
+            trackedIntervals.add(id);
+            return id;
+        }
+        function clearTrackedInterval(id) {
+            if (id) { clearInterval(id); trackedIntervals.delete(id); }
+        }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id));
+            trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== STATE =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            cloudBerry: 0, windBamboo: 0, garudaFeather: 0, skyEgg: 0,
+            weapon: 'Tangan Kosong', skyElixir: 0, inticoreVayurah: 0,
+            vayurahQuestStep: 1, kuil: false, kincir: false, badai: false, dermaga: false
+        };
+
+        let endingChosen = false;
+
+        // ===== LOAD / SAVE =====
+        function loadPlayerStats() {
+            let raw = localStorage.getItem('vayurahVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.buluAngin !== undefined && parsed.garudaFeather === undefined) playerStats.garudaFeather = parsed.buluAngin;
+                    if (parsed.kristalTopan !== undefined && parsed.windBamboo === undefined) playerStats.windBamboo = parsed.kristalTopan;
+                    if (parsed.pecahanAwan !== undefined && parsed.cloudBerry === undefined) playerStats.cloudBerry = parsed.pecahanAwan;
+                    if (parsed.vayurahKuil !== undefined) playerStats.kuil = playerStats.kuil || parsed.vayurahKuil;
+                    if (parsed.vayurahKincir !== undefined) playerStats.kincir = playerStats.kincir || parsed.vayurahKincir;
+                    if (parsed.vayurahBadai !== undefined) playerStats.badai = playerStats.badai || parsed.vayurahBadai;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            refreshHUD();
+        }
+
+        function savePlayerStats() {
+            // Global
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = playerStats.hp;
+                globalInv.maxHp = playerStats.maxHp;
+                globalInv.level = playerStats.level;
+                globalInv.day = playerStats.day;
+                globalInv.weapon = playerStats.weapon;
+                globalInv.skyElixir = playerStats.skyElixir;
+                globalInv.inticoreVayurah = playerStats.inticoreVayurah;
+                globalInv.buluAngin = playerStats.garudaFeather;
+                globalInv.kristalTopan = playerStats.windBamboo;
+                globalInv.pecahanAwan = playerStats.cloudBerry;
+                globalInv.skyEgg = playerStats.skyEgg;
+                globalInv.vayurahQuestStep = playerStats.vayurahQuestStep;
+                globalInv.vayurahKuil = playerStats.kuil;
+                globalInv.vayurahKincir = playerStats.kincir;
+                globalInv.vayurahBadai = playerStats.badai;
+                globalInv.vayurahDermaga = playerStats.dermaga;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+            // Lokal
+            try { localStorage.setItem('vayurahVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            // Backward-compat
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `☁️ ${playerStats.cloudBerry || 0} · 🪶 ${playerStats.garudaFeather || 0} · 🌪️ ${playerStats.windBamboo || 0}`;
+        }
+
+        // ===== SCENE ROUTING =====
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            trackTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function fadeAndGo(url) {
+            savePlayerStats();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function kembaliKeBalai() { fadeAndGo('pemukiman.html'); }
+        function keLobby() { switchScene('scene-intro', 'scene-lobby'); }
+        function pilihLyra() { switchScene('scene-lobby', 'scene-lyra'); }
+        function pilihDrax() { switchScene('scene-lobby', 'scene-drax'); }
+
+        function holdAction(e, gameType, isDown) {
+            if (e && e.cancelable) e.preventDefault();
+            if (gameType === 'd3' && d3Active) {
+                isHoldingD3 = isDown;
+                document.getElementById('btn-hold-d3').style.background = isDown ? '#f97316' : '#334155';
+            }
+        }
+
+        // ===== MENANG DERMAGA =====
+        function tandaiSelesaiDermaga(jalur) {
+            playerStats.dermaga = true;
+            playerStats.cloudBerry = (playerStats.cloudBerry || 0) + 10;
+            playerStats.skyEgg = (playerStats.skyEgg || 0) + 10;
+            playerStats.windBamboo = (playerStats.windBamboo || 0) + 5;
+            playerStats.garudaFeather = (playerStats.garudaFeather || 0) + 5;
+            savePlayerStats();
+            refreshHUD();
+
+            trackTimeout(() => {
+                alert(`✨ DERMAGA AMAN! (Jalur ${jalur} Selesai)\n\n🎁 BEKAL DITERIMA:\n+10 Buah Kapas\n+10 Telur Langit\n+5 Bambu Bayu\n+5 Bulu Garuda`);
+                if (jalur === 'Drax') {
+                    fadeAndGo('pemukiman.html');
+                }
+            }, 1000);
+        }
+
+        // ==========================================
+        // LYRA MINI GAMES
+        // ==========================================
+
+        // --- LYRA 1: SIAPKAN MESIN ---
+        let l1Score = 0, l1Active = false, l1Time = 15000, l1GameLoop = null, l1SabotageInterval = null;
+        let l1Switches = [true, true, true, true];
+
+        function bukaLyraMG1() {
+            resetLyra1();
+            document.getElementById('btn-start-l1').style.display = 'block';
+            document.getElementById('btn-start-l1').innerText = '[ MULAI MESIN ]';
+            document.getElementById('l1-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('l1-msg').innerText = 'Stabilitas: 0%';
+            document.getElementById('l1-bar').style.width = '0%';
+            document.getElementById('timer-l1').style.width = '100%';
+            document.getElementById('timer-l1').style.background = 'var(--success)';
+            l1Switches = [true, true, true, true];
+            renderL1Switches();
+            switchScene('scene-lyra', 'scene-lyra-mg1');
+        }
+
+        function resetLyra1() {
+            clearTrackedInterval(l1GameLoop); clearTrackedInterval(l1SabotageInterval);
+            l1GameLoop = null; l1SabotageInterval = null;
+            l1Active = false; l1Score = 0; l1Time = 15000;
+        }
+
+        function startLyra1() {
+            resetLyra1();
+            document.getElementById('btn-start-l1').style.display = 'none';
+            l1Score = 0; l1Active = true; l1Time = 15000;
+            l1Switches = [true, true, true, true];
+            updateL1UI();
+
+            l1SabotageInterval = trackInterval(() => {
+                if (!l1Active) return;
+                const idx = Math.floor(Math.random() * 4);
+                l1Switches[idx] = false;
+                renderL1Switches();
+            }, 600);
+
+            l1GameLoop = trackInterval(() => {
+                if (!l1Active) return;
+                l1Time -= 50;
+                const pct = (l1Time / 15000) * 100;
+                document.getElementById('timer-l1').style.width = `${pct}%`;
+                document.getElementById('timer-l1').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (l1Switches.every(s => s === true)) {
+                    l1Score += 1;
+                } else {
+                    l1Score -= 0.5;
+                }
+
+                if (l1Score < 0) l1Score = 0;
+                if (l1Score > 100) l1Score = 100;
+
+                document.getElementById('l1-bar').style.width = `${l1Score}%`;
+                document.getElementById('l1-msg').innerText = `Stabilitas: ${Math.floor(l1Score)}%`;
+
+                if (l1Score >= 100) {
+                    clearTrackedInterval(l1GameLoop); clearTrackedInterval(l1SabotageInterval);
+                    l1GameLoop = null; l1SabotageInterval = null; l1Active = false;
+                    document.getElementById('l1-msg').style.color = 'var(--success)';
+                    document.getElementById('l1-msg').innerText = '✅ MESIN MENYALA PENUH!';
+                    trackTimeout(() => {
+                        switchScene('scene-lyra-mg1', 'scene-lyra');
+                        document.getElementById('btn-lyra-q1').innerText = '✅ SELESAI';
+                        document.getElementById('btn-lyra-q1').disabled = true;
+                        document.getElementById('lyra-q1').classList.remove('active');
+                        document.getElementById('lyra-q2').classList.remove('locked');
+                        document.getElementById('lyra-q2').classList.add('active');
+                    }, 1500);
+                } else if (l1Time <= 0) {
+                    clearTrackedInterval(l1GameLoop); clearTrackedInterval(l1SabotageInterval);
+                    l1GameLoop = null; l1SabotageInterval = null; l1Active = false;
+                    document.getElementById('l1-msg').style.color = 'var(--danger)';
+                    document.getElementById('l1-msg').innerText = '❌ WAKTU HABIS! MESIN MATI.';
+                    document.getElementById('btn-start-l1').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-l1').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function renderL1Switches() {
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`sw-${i}`);
+                if (l1Switches[i]) { btn.className = 'eng-switch on'; }
+                else { btn.className = 'eng-switch off'; }
+            }
+        }
+
+        function clickLyra1(index, e) {
+            if (e && e.cancelable) e.preventDefault();
+            if (!l1Active) return;
+            l1Switches[index] = true;
+            renderL1Switches();
+        }
+        function updateL1UI() { renderL1Switches(); }
+
+        // --- LYRA 2: KALIBRASI KOMPAS ---
+        let tX = 0, tY = 0, tZ = 0, l2Active = false, l2Time = 20000, l2GameLoop = null;
+
+        function bukaLyraMG2() {
+            resetLyra2();
+            document.getElementById('btn-start-l2').style.display = 'block';
+            document.getElementById('btn-start-l2').innerText = '[ MULAI KALIBRASI ]';
+            document.getElementById('l2-msg').innerText = '';
+            document.getElementById('timer-l2').style.width = '100%';
+            document.getElementById('timer-l2').style.background = 'var(--success)';
+            document.getElementById('kx').value = 0;
+            document.getElementById('ky').value = 0;
+            document.getElementById('kz').value = 0;
+            document.getElementById('kx-val').innerText = '0%';
+            document.getElementById('ky-val').innerText = '0%';
+            document.getElementById('kz-val').innerText = '0%';
+            switchScene('scene-lyra', 'scene-lyra-mg2');
+        }
+
+        function resetLyra2() {
+            clearTrackedInterval(l2GameLoop); l2GameLoop = null;
+            l2Active = false; l2Time = 20000;
+        }
+
+        function startLyra2() {
+            resetLyra2();
+            document.getElementById('btn-start-l2').style.display = 'none';
+            l2Active = true; l2Time = 20000;
+            tX = Math.floor(Math.random() * 80) + 10;
+            tY = Math.floor(Math.random() * 80) + 10;
+            tZ = Math.floor(Math.random() * 80) + 10;
+            document.getElementById('kx').value = 0;
+            document.getElementById('ky').value = 0;
+            document.getElementById('kz').value = 0;
+            document.getElementById('l2-msg').innerText = '';
+            cekKompas();
+
+            l2GameLoop = trackInterval(() => {
+                if (!l2Active) return;
+                l2Time -= 50;
+                const pct = (l2Time / 20000) * 100;
+                document.getElementById('timer-l2').style.width = `${pct}%`;
+                document.getElementById('timer-l2').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (l2Time <= 0) {
+                    clearTrackedInterval(l2GameLoop); l2GameLoop = null; l2Active = false;
+                    document.getElementById('l2-msg').style.color = 'var(--danger)';
+                    document.getElementById('l2-msg').innerText = '❌ WAKTU HABIS!';
+                    document.getElementById('btn-start-l2').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-l2').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function hitungSinyal(val, target) {
+            const diff = Math.abs(val - target);
+            let percent = 100 - (diff * 2);
+            if (percent < 0) percent = 0;
+            if (percent > 100) percent = 100;
+            return percent;
+        }
+
+        function cekKompas() {
+            if (!l2Active) return;
+            const vx = document.getElementById('kx').value;
+            const vy = document.getElementById('ky').value;
+            const vz = document.getElementById('kz').value;
+
+            const px = hitungSinyal(vx, tX);
+            const py = hitungSinyal(vy, tY);
+            const pz = hitungSinyal(vz, tZ);
+
+            document.getElementById('kx-val').innerText = `${Math.floor(px)}%`;
+            document.getElementById('ky-val').innerText = `${Math.floor(py)}%`;
+            document.getElementById('kz-val').innerText = `${Math.floor(pz)}%`;
+
+            document.getElementById('kx-val').style.color = px === 100 ? 'var(--success)' : 'var(--accent-purple)';
+            document.getElementById('ky-val').style.color = py === 100 ? 'var(--success)' : 'var(--accent-purple)';
+            document.getElementById('kz-val').style.color = pz === 100 ? 'var(--success)' : 'var(--accent-purple)';
+
+            if (px === 100 && py === 100 && pz === 100) {
+                clearTrackedInterval(l2GameLoop); l2GameLoop = null; l2Active = false;
+                document.getElementById('l2-msg').style.color = 'var(--success)';
+                document.getElementById('l2-msg').innerText = '🧭 FREKUENSI TERKUNCI!';
+
+                tandaiSelesaiDermaga('Lyra');
+
+                trackTimeout(() => {
+                    switchScene('scene-lyra-mg2', 'scene-lyra');
+                    document.getElementById('btn-lyra-q2').innerText = '✅ SELESAI';
+                    document.getElementById('btn-lyra-q2').disabled = true;
+                    document.getElementById('lyra-q2').classList.remove('active');
+                    document.getElementById('lyra-q3').classList.remove('locked');
+                    document.getElementById('lyra-q3').classList.add('active');
+                }, 1500);
+            }
+        }
+
+        // --- LYRA 3: KEPUTUSAN AKHIR ---
+        let l3Time = 15000, l3GameLoop = null;
+
+        function bukaLyraMG3() {
+            resetLyra3();
+            document.getElementById('split-box').innerHTML = `
+                <div class="split-side side-stay" onclick="pilihTakdir('MENETAP')">
+                    <div class="split-title">MENETAP</div>
+                    <div class="split-desc">Tinggalkan pengembaraan. Jadilah Penjaga Awan. Temukan kedamaian abadi.</div>
+                </div>
+                <div class="split-side side-fly" onclick="pilihTakdir('TERBANG')">
+                    <div class="split-title">TERBANG</div>
+                    <div class="split-desc">Naiki Zeppelin. Hadapi kerasnya realita di benua baru.</div>
+                </div>
+            `;
+            switchScene('scene-lyra', 'scene-lyra-mg3');
+            l3Time = 15000;
+            document.getElementById('timer-l3').style.width = '100%';
+            document.getElementById('timer-l3').style.background = 'var(--accent-gold)';
+
+            l3GameLoop = trackInterval(() => {
+                if (endingChosen) return;
+                l3Time -= 50;
+                const pct = (l3Time / 15000) * 100;
+                document.getElementById('timer-l3').style.width = `${pct}%`;
+                document.getElementById('timer-l3').style.background = pct < 30 ? 'var(--danger)' : 'var(--accent-gold)';
+
+                if (l3Time <= 0) {
+                    clearTrackedInterval(l3GameLoop); l3GameLoop = null;
+                    pilihTakdir('MENETAP');
+                }
+            }, 50);
+        }
+
+        function resetLyra3() {
+            clearTrackedInterval(l3GameLoop); l3GameLoop = null;
+            l3Time = 15000; endingChosen = false;
+        }
+
+        function pilihTakdir(pilihan) {
+            if (endingChosen) return;
+            endingChosen = true;
+            clearTrackedInterval(l3GameLoop); l3GameLoop = null;
+
+            const splitBox = document.getElementById('split-box');
+
+            if (pilihan === 'MENETAP') {
+                splitBox.innerHTML = `
+                    <div style="text-align:center; width:100%;">
+                        <h1 style="color: #0ea5e9; font-size: 32px; text-shadow: 0 0 20px #0ea5e9; margin-bottom: 10px;">KEDAMAIAN ABADI</h1>
+                        <p style="color: #fff; font-size: 14px; max-width: 600px; margin: 0 auto; line-height: 1.5;">Kau menatap Zeppelin itu menjauh, menghilang ditelan senja. Udara Vayurah menyelimutimu. Di sini, kau menemukan rumah.</p>
+                        <button class="btn-action" style="width: 200px; margin-top: 30px; background: #0284c7; color:white;" onclick="location.reload()">[ MAIN ULANG ]</button>
+                    </div>
+                `;
+            } else {
+                try { localStorage.setItem('GlobalProgression_Vayurah', 'COMPLETED'); } catch (e) {}
+                splitBox.innerHTML = `
+                    <div style="text-align:center; width:100%;">
+                        <h1 style="color: #f59e0b; font-size: 32px; text-shadow: 0 0 20px #f59e0b; margin-bottom: 10px;">MEMBELAH SENJA</h1>
+                        <p style="color: #fff; font-size: 14px; max-width: 600px; margin: 0 auto; line-height: 1.5;">Mesin menderu. Awan-awan tersibak saat kau melesat menuju benua tak dikenal. Dunia baru menantimu.</p>
+                        <p style="color: var(--success); font-weight:bold; margin-top: 20px;">[ MEMUAT PETA UTAMA... ]</p>
+                    </div>
+                `;
+                trackTimeout(() => { window.location.href = '../index.html'; }, 4000);
+            }
+        }
+
+        // ==========================================
+        // DRAX MINI GAMES
+        // ==========================================
+
+        // --- DRAX 1: AMANKAN KARGO ---
+        let d1Score = 0, d1Active = false, d1Time = 15000, d1GameLoop = null, d1SabotageInterval = null;
+        let cargoState = [true, true, true, true, true, true];
+
+        function bukaDraxMG1() {
+            resetDrax1();
+            document.getElementById('btn-start-d1').style.display = 'block';
+            document.getElementById('btn-start-d1').innerText = '[ MULAI ]';
+            document.getElementById('d1-msg').style.color = 'var(--success)';
+            document.getElementById('d1-msg').innerText = 'Terkunci: 0/15';
+            document.getElementById('d1-bar').style.width = '0%';
+            document.getElementById('timer-d1').style.width = '100%';
+            document.getElementById('timer-d1').style.background = 'var(--success)';
+            cargoState = [true, true, true, true, true, true];
+            renderCargo();
+            switchScene('scene-drax', 'scene-drax-mg1');
+        }
+
+        function resetDrax1() {
+            clearTrackedInterval(d1GameLoop); clearTrackedInterval(d1SabotageInterval);
+            d1GameLoop = null; d1SabotageInterval = null;
+            d1Active = false; d1Score = 0; d1Time = 15000;
+        }
+
+        function startDrax1() {
+            resetDrax1();
+            document.getElementById('btn-start-d1').style.display = 'none';
+            d1Score = 0; d1Active = true; d1Time = 15000;
+            cargoState = [true, true, true, true, true, true];
+            updateD1UI();
+
+            d1SabotageInterval = trackInterval(() => {
+                if (!d1Active) return;
+                const idx = Math.floor(Math.random() * 6);
+                cargoState[idx] = false;
+                renderCargo();
+            }, 500);
+
+            d1GameLoop = trackInterval(() => {
+                if (!d1Active) return;
+                d1Time -= 50;
+                const pct = (d1Time / 15000) * 100;
+                document.getElementById('timer-d1').style.width = `${pct}%`;
+                document.getElementById('timer-d1').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (d1Time <= 0) {
+                    clearTrackedInterval(d1GameLoop); clearTrackedInterval(d1SabotageInterval);
+                    d1GameLoop = null; d1SabotageInterval = null; d1Active = false;
+                    document.getElementById('d1-msg').style.color = 'var(--danger)';
+                    document.getElementById('d1-msg').innerText = '❌ WAKTU HABIS! KARGO TERLEPAS.';
+                    document.getElementById('btn-start-d1').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-d1').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function renderCargo() {
+            for (let i = 0; i < 6; i++) {
+                const box = document.getElementById(`cbox-${i}`);
+                if (cargoState[i]) { box.className = 'cargo-box secure'; }
+                else { box.className = 'cargo-box loose'; }
+            }
+        }
+
+        function clickDrax1(index, e) {
+            if (e && e.cancelable) e.preventDefault();
+            if (!d1Active) return;
+            if (!cargoState[index]) {
+                cargoState[index] = true;
+                d1Score++;
+                updateD1UI();
+
+                if (d1Score >= 15) {
+                    clearTrackedInterval(d1GameLoop); clearTrackedInterval(d1SabotageInterval);
+                    d1GameLoop = null; d1SabotageInterval = null; d1Active = false;
+                    document.getElementById('d1-msg').style.color = 'var(--success)';
+                    document.getElementById('d1-msg').innerText = '✅ SEMUA KARGO AMAN!';
+                    trackTimeout(() => {
+                        switchScene('scene-drax-mg1', 'scene-drax');
+                        document.getElementById('btn-drax-q1').innerText = '✅ SELESAI';
+                        document.getElementById('btn-drax-q1').disabled = true;
+                        document.getElementById('drax-q1').classList.remove('active');
+                        document.getElementById('drax-q2').classList.remove('locked');
+                        document.getElementById('drax-q2').classList.add('active');
+                    }, 1500);
+                }
+            }
+        }
+        function updateD1UI() {
+            document.getElementById('d1-bar').style.width = `${(d1Score / 15) * 100}%`;
+            document.getElementById('d1-msg').innerText = `Terkunci: ${d1Score}/15`;
+            renderCargo();
+        }
+
+        // --- DRAX 2: KEJAR PETI ---
+        let d2Score = 0, d2Active = false, d2Time = 15000, d2Interval = null, d2GameLoop = null;
+
+        function bukaDraxMG2() {
+            resetDrax2();
+            document.getElementById('btn-start-d2').style.display = 'block';
+            document.getElementById('btn-start-d2').innerText = '[ MULAI ]';
+            document.getElementById('d2-msg').style.color = 'var(--success)';
+            document.getElementById('d2-msg').innerText = 'Tarikan: 0/10';
+            document.getElementById('d2-bar').style.width = '0%';
+            document.getElementById('timer-d2').style.width = '100%';
+            document.getElementById('timer-d2').style.background = 'var(--success)';
+            document.getElementById('d2-crate').style.display = 'none';
+            switchScene('scene-drax', 'scene-drax-mg2');
+        }
+
+        function resetDrax2() {
+            clearTrackedInterval(d2Interval); clearTrackedInterval(d2GameLoop);
+            d2Interval = null; d2GameLoop = null;
+            d2Active = false; d2Score = 0; d2Time = 15000;
+        }
+
+        function startDrax2() {
+            resetDrax2();
+            document.getElementById('btn-start-d2').style.display = 'none';
+            d2Score = 0; d2Active = true; d2Time = 15000;
+            document.getElementById('d2-crate').style.display = 'flex';
+            updateD2UI();
+
+            trackTimeout(() => { if (d2Active) moveCrateD2(); }, 60);
+
+            d2Interval = trackInterval(() => { if (d2Active) moveCrateD2(); }, 700);
+
+            d2GameLoop = trackInterval(() => {
+                if (!d2Active) return;
+                d2Time -= 50;
+                const pct = (d2Time / 15000) * 100;
+                document.getElementById('timer-d2').style.width = `${pct}%`;
+                document.getElementById('timer-d2').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (d2Time <= 0) {
+                    clearTrackedInterval(d2GameLoop); clearTrackedInterval(d2Interval);
+                    d2GameLoop = null; d2Interval = null; d2Active = false;
+                    document.getElementById('d2-crate').style.display = 'none';
+                    document.getElementById('d2-msg').style.color = 'var(--danger)';
+                    document.getElementById('d2-msg').innerText = '❌ PETI HILANG DITIUP ANGIN.';
+                    document.getElementById('btn-start-d2').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-d2').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function moveCrateD2() {
+            if (!d2Active) return;
+            const area = document.getElementById('d2-area');
+            const crate = document.getElementById('d2-crate');
+            const maxW = Math.max(0, area.clientWidth - 45);
+            const maxH = Math.max(0, area.clientHeight - 45);
+            if (maxW === 0 || maxH === 0) return;
+            crate.style.left = Math.floor(Math.random() * maxW) + 'px';
+            crate.style.top = Math.floor(Math.random() * maxH) + 'px';
+        }
+
+        function clickDrax2(e) {
+            if (e && e.cancelable) e.preventDefault();
+            if (!d2Active) return;
+            d2Score++; updateD2UI(); moveCrateD2();
+
+            if (d2Score >= 10) {
+                clearTrackedInterval(d2GameLoop); clearTrackedInterval(d2Interval);
+                d2GameLoop = null; d2Interval = null; d2Active = false;
+                document.getElementById('d2-crate').style.display = 'none';
+                document.getElementById('d2-msg').style.color = 'var(--success)';
+                document.getElementById('d2-msg').innerText = '✅ PETI BERHASIL DITARIK!';
+                trackTimeout(() => {
+                    switchScene('scene-drax-mg2', 'scene-drax');
+                    document.getElementById('btn-drax-q2').innerText = '✅ SELESAI';
+                    document.getElementById('btn-drax-q2').disabled = true;
+                    document.getElementById('drax-q2').classList.remove('active');
+                    document.getElementById('drax-q3').classList.remove('locked');
+                    document.getElementById('drax-q3').classList.add('active');
+                }, 1500);
+            }
+        }
+        function updateD2UI() {
+            document.getElementById('d2-bar').style.width = `${(d2Score / 10) * 100}%`;
+            document.getElementById('d2-msg').innerText = `Tarikan: ${d2Score}/10`;
+        }
+
+        // --- DRAX 3: KESEIMBANGAN KAPAL ---
+        let d3BubblePos = 50, d3Focus = 0, isHoldingD3 = false, d3Active = false;
+        let d3Interval = null, d3Time = 20000;
+
+        function bukaDraxMG3() {
+            resetDrax3();
+            document.getElementById('btn-start-d3').style.display = 'block';
+            document.getElementById('btn-start-d3').innerText = '[ MULAI UJIAN ]';
+            document.getElementById('btn-hold-d3').style.background = '#334155';
+            document.getElementById('d3-msg').style.color = 'var(--success)';
+            document.getElementById('d3-msg').innerText = 'Kestabilan: 0%';
+            document.getElementById('d3-bar').style.width = '0%';
+            document.getElementById('timer-d3').style.width = '100%';
+            document.getElementById('timer-d3').style.background = 'var(--success)';
+            document.getElementById('d3-bubble').style.left = '50%';
+            document.getElementById('d3-bubble').style.background = 'var(--accent-gold)';
+            document.getElementById('d3-bubble').style.boxShadow = '0 0 15px var(--accent-gold)';
+            switchScene('scene-drax', 'scene-drax-mg3');
+        }
+
+        function resetDrax3() {
+            clearTrackedInterval(d3Interval); d3Interval = null;
+            d3Active = false; isHoldingD3 = false; d3Focus = 0; d3Time = 20000; d3BubblePos = 50;
+        }
+
+        function startDrax3() {
+            resetDrax3();
+            document.getElementById('btn-start-d3').style.display = 'none';
+            d3BubblePos = 50; d3Focus = 0; d3Time = 20000; d3Active = true;
+
+            d3Interval = trackInterval(() => {
+                if (!d3Active) return;
+                d3Time -= 50;
+                const pctTime = (d3Time / 20000) * 100;
+                document.getElementById('timer-d3').style.width = `${pctTime}%`;
+                document.getElementById('timer-d3').style.background = pctTime < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (isHoldingD3) d3BubblePos += 2; else d3BubblePos -= 1.5;
+
+                if (d3BubblePos < 0) d3BubblePos = 0;
+                if (d3BubblePos > 92) d3BubblePos = 92;
+
+                document.getElementById('d3-bubble').style.left = `${d3BubblePos}%`;
+
+                if (d3BubblePos >= 35 && d3BubblePos <= 65) {
+                    d3Focus += 1;
+                    document.getElementById('d3-bubble').style.background = 'var(--success)';
+                    document.getElementById('d3-bubble').style.boxShadow = '0 0 15px var(--success)';
+                } else {
+                    d3Focus -= 0.5;
+                    document.getElementById('d3-bubble').style.background = 'var(--danger)';
+                    document.getElementById('d3-bubble').style.boxShadow = '0 0 15px var(--danger)';
+                }
+
+                if (d3Focus < 0) d3Focus = 0;
+                document.getElementById('d3-bar').style.width = `${d3Focus}%`;
+                document.getElementById('d3-msg').innerText = `Kestabilan: ${Math.floor(d3Focus)}%`;
+
+                if (d3Focus >= 100) {
+                    clearTrackedInterval(d3Interval); d3Interval = null; d3Active = false;
+                    document.getElementById('d3-msg').style.color = 'var(--success)';
+                    document.getElementById('d3-msg').innerText = '⚓ KAPAL STABIL!';
+                    tandaiSelesaiDermaga('Drax');
+                } else if (d3Time <= 0) {
+                    clearTrackedInterval(d3Interval); d3Interval = null; d3Active = false;
+                    document.getElementById('d3-msg').style.color = 'var(--danger)';
+                    document.getElementById('d3-msg').innerText = '❌ KAPAL TERGULING! WAKTU HABIS.';
+                    document.getElementById('btn-start-d3').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-d3').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', () => {
+            loadPlayerStats();
+        });
+    </script>
+</body>
+</html>

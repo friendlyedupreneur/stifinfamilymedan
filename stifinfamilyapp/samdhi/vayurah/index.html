@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vayurah - Gerbang Angin | SAMDHI</title>
+    <style>
+        :root {
+            --sky-bg: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --panel-glass: rgba(0, 40, 70, 0.3);
+            --accent-cyan: #00ffff;
+            --text-main: #f8fafc;
+            --danger: #ef4444;
+            --hud-bg: rgba(0, 20, 40, 0.72);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--sky-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; color: var(--text-main);
+            touch-action: none; user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(0, 255, 255, 0.45);
+            border-left: 4px solid var(--accent-cyan);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+            min-width: 210px;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #7dd3fc, #0369a1);
+            border: 2px solid var(--accent-cyan);
+            box-shadow: 0 0 12px rgba(0,255,255,0.5);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #e0f2fe;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #22d3ee, #00ffff);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #bae6fd; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #7dd3fc; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 40, 70, 0.75);
+            border: 2px solid rgba(0, 255, 255, 0.55);
+            color: #e0f2fe; padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+        #btn-back:hover { background: var(--accent-cyan); color: #000; box-shadow: 0 0 20px var(--accent-cyan); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #00121f; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* ===== LATAR AWAN ===== */
+        .ambient-layer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none; z-index: 1;
+        }
+        .cloud {
+            position: absolute; background: rgba(255, 255, 255, 0.4);
+            filter: blur(30px); border-radius: 50%;
+            animation: wind-drift infinite linear;
+        }
+        .wind-streak {
+            position: absolute; width: 150px; height: 2px;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.9), transparent);
+            animation: streak-fly infinite linear; opacity: 0; z-index: 3;
+            pointer-events: none;
+        }
+        @keyframes wind-drift {
+            from { transform: translateX(-30vw); }
+            to { transform: translateX(130vw); }
+        }
+        @keyframes streak-fly {
+            0% { transform: translateX(-10vw); opacity: 0; }
+            10% { opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: translateX(110vw); opacity: 0; }
+        }
+
+        /* ===== MAP 3D ===== */
+        .map-wrapper {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1500px; z-index: 2;
+        }
+        svg {
+            width: 1200px; height: 800px;
+            transform: rotateX(60deg) rotateZ(-30deg) scale(1.1);
+            transform-style: preserve-3d;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            filter: drop-shadow(-20px 40px 30px rgba(0, 100, 200, 0.6));
+        }
+        svg:hover { transform: rotateX(55deg) rotateZ(-25deg) scale(1.15); }
+
+        .float-fast { transform-origin: center; animation: levitate 3s ease-in-out infinite alternate; }
+        .float-slow { transform-origin: center; animation: levitate 5s ease-in-out infinite alternate 0.5s; }
+        .float-delay { transform-origin: center; animation: levitate 4s ease-in-out infinite alternate 1s; }
+        @keyframes levitate {
+            from { transform: translateY(0px); }
+            to { transform: translateY(-30px); filter: drop-shadow(-20px 60px 40px rgba(0, 100, 200, 0.4)); }
+        }
+        .spin { transform-origin: center; animation: spin-blade 2s linear infinite; }
+        .spin-fast { transform-origin: center; animation: spin-blade 0.8s linear infinite; }
+        @keyframes spin-blade { 100% { transform: rotate(360deg); } }
+
+        .land-top { fill: rgba(248, 250, 252, 0.95); stroke: #cbd5e1; stroke-width: 2; }
+        .land-base { fill: #94a3b8; }
+        .crystal { fill: var(--accent-cyan); filter: drop-shadow(0 0 15px var(--accent-cyan)); }
+        .bridge { fill: none; stroke: #e2e8f0; stroke-width: 4; stroke-dasharray: 8 4; opacity: 0.8; animation: dash-bridge 1s linear infinite reverse; }
+        @keyframes dash-bridge { to { stroke-dashoffset: 16; } }
+        .temple { fill: rgba(224, 242, 254, 0.9); stroke: #38bdf8; stroke-width: 2; }
+        .house { fill: #f1f5f9; stroke: #94a3b8; }
+        .roof { fill: #38bdf8; }
+
+        .region { cursor: pointer; transition: filter 0.1s, transform 0.2s; }
+        .region:hover { filter: brightness(1.4) drop-shadow(0 0 25px rgba(0, 255, 255, 0.9)); transform: scale(1.02); }
+        .region:hover .hover-outline { stroke: var(--accent-cyan); stroke-width: 5; stroke-dasharray: 15; animation: dash 0.5s linear infinite; }
+        @keyframes dash { to { stroke-dashoffset: 30; } }
+
+        /* ===== PANEL INFO ===== */
+        .info-panel {
+            position: absolute; right: -420px; top: 50%; transform: translateY(-50%);
+            width: 360px; background: var(--panel-glass);
+            backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            border-left: 5px solid var(--accent-cyan);
+            border-radius: 20px 0 0 20px;
+            box-shadow: -15px 0 40px rgba(0, 0, 0, 0.4), inset 0 0 30px rgba(0, 255, 255, 0.15);
+            padding: 35px; z-index: 10;
+            transition: right 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .info-panel.active { right: 0; }
+        .info-panel h1 {
+            color: var(--accent-cyan); font-size: 26px; font-weight: bold; letter-spacing: 2px;
+            margin-top: 0; border-bottom: 2px dashed rgba(0, 255, 255, 0.5); padding-bottom: 15px; text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+        }
+        .subtitle { font-size: 13px; color: #bae6fd; font-style: italic; margin-bottom: 20px; display: block; letter-spacing: 1px; }
+        .daily-life { background: rgba(0, 20, 40, 0.4); border-radius: 15px; padding: 20px; margin-top: 25px; border: 1px solid rgba(56, 189, 248, 0.4); }
+        .wind-btn {
+            margin-top: 30px; background: rgba(0, 255, 255, 0.1);
+            border: 2px solid var(--accent-cyan); color: #fff; padding: 12px;
+            border-radius: 30px; cursor: pointer; width: 100%; transition: 0.1s;
+            font-size: 14px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;
+            box-shadow: 0 0 10px rgba(0,255,255,0.2); font-family: inherit;
+        }
+        .wind-btn:hover { background: var(--accent-cyan); color: #000; box-shadow: 0 0 25px var(--accent-cyan); transform: scale(1.02); }
+        .wind-btn:active { transform: scale(0.95); }
+
+        /* ===== TOAST ===== */
+        .quest-toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 40, 70, 0.85); color: white; padding: 15px 30px;
+            border-radius: 30px; border: 2px solid #38bdf8; font-weight: bold; backdrop-filter: blur(10px);
+            z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 25px rgba(0, 100, 200, 0.5); letter-spacing: 1px; text-transform: uppercase;
+            text-align: center; max-width: 80vw;
+        }
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.error { border-color: var(--danger); background: rgba(80, 10, 10, 0.85); box-shadow: 0 5px 20px rgba(239, 68, 68, 0.6); }
+        .quest-toast.success { border-color: #22c55e; background: rgba(10, 60, 30, 0.85); box-shadow: 0 5px 20px rgba(34, 197, 94, 0.6); }
+
+        /* ===== DANGER FLASH ===== */
+        .danger-flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(239, 68, 68, 0.4); z-index: 9997;
+            pointer-events: none; opacity: 0; transition: opacity 0.1s;
+        }
+        .danger-flash.active { opacity: 1; animation: flash-warn 0.3s infinite alternate; }
+        @keyframes flash-warn { 0% { opacity: 0.1; } 100% { opacity: 0.9; } }
+
+        /* ===== NPC OVERLAY ===== */
+        #npc-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 20, 40, 0.7); display: none;
+            z-index: 9998; justify-content: center; align-items: flex-end;
+            padding-bottom: 40px; backdrop-filter: blur(10px); transition: opacity 0.3s ease;
+        }
+        .dialog-box {
+            width: 800px; max-width: 90%;
+            background: linear-gradient(135deg, rgba(0, 150, 255, 0.1), rgba(0, 50, 100, 0.8));
+            border: 2px solid #38bdf8; border-top: 4px solid var(--accent-cyan);
+            border-radius: 15px; padding: 25px 25px 25px 160px; backdrop-filter: blur(20px);
+            position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.8); min-height: 120px;
+        }
+        .npc-avatar {
+            position: absolute; left: -20px; bottom: 0; width: 150px; height: 180px;
+            background: rgba(10, 25, 45, 0.9); border-radius: 15px 15px 0 0; border: 2px solid #38bdf8; border-bottom: none;
+            display: flex; justify-content: center; align-items: center; font-size: 60px;
+            box-shadow: 5px 0 20px rgba(0,255,255,0.3); animation: float-avatar 3s ease-in-out infinite alternate;
+        }
+        @keyframes float-avatar { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+        .npc-name {
+            position: absolute; top: -20px; left: 160px; background: var(--accent-cyan); color: #000;
+            padding: 5px 20px; font-weight: bold; font-size: 18px; letter-spacing: 2px;
+            text-transform: uppercase; border-radius: 5px; box-shadow: 0 5px 15px rgba(0,255,255,0.4);
+        }
+        .dialog-text { color: #f8fafc; font-size: 18px; line-height: 1.6; margin-bottom: 20px; min-height: 60px; font-style: italic; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .dialog-choices { display: none; gap: 15px; justify-content: flex-end; }
+        .choice-btn {
+            background: rgba(0, 255, 255, 0.1); border: 2px solid #fff; color: #fff; padding: 10px 20px;
+            font-size: 14px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+            transition: 0.1s; border-radius: 8px; font-weight: bold; font-family: inherit;
+        }
+        .choice-btn:hover { background: #fff; color: #000; transform: scale(1.05); box-shadow: 0 0 15px #fff; }
+        .choice-btn:active { transform: scale(0.95); }
+        .choice-btn.danger { border-color: #f87171; color: #f87171; background: rgba(239, 68, 68, 0.1); }
+        .choice-btn.danger:hover { background: #ef4444; color: #fff; box-shadow: 0 0 15px #ef4444; }
+
+        @media (max-width: 600px) {
+            .info-panel { width: 85vw; padding: 20px; }
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .dialog-box { padding: 20px 20px 20px 120px; }
+            .npc-avatar { width: 110px; height: 140px; font-size: 44px; }
+            .npc-name { left: 120px; font-size: 14px; }
+            .dialog-text { font-size: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- FADE OVERLAY -->
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div id="danger-screen" class="danger-flash"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">💨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Vayurah</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">🌪️ 0 · 💎 0 · ☁️ 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="goBack()">← Kembali</button>
+
+        <!-- LATAR AWAN -->
+        <div class="ambient-layer">
+            <div class="cloud" style="width: 400px; height: 150px; top: 20%; animation-duration: 15s;"></div>
+            <div class="cloud" style="width: 600px; height: 200px; top: 60%; animation-duration: 10s; animation-delay: -5s;"></div>
+            <div class="cloud" style="width: 300px; height: 100px; top: 80%; animation-duration: 12s; animation-delay: -8s;"></div>
+            <div class="wind-streak" style="top: 15%; animation-duration: 1.5s; animation-delay: 0s;"></div>
+            <div class="wind-streak" style="top: 45%; animation-duration: 1.2s; animation-delay: 0.5s;"></div>
+            <div class="wind-streak" style="top: 75%; animation-duration: 1.8s; animation-delay: 1.2s;"></div>
+            <div class="wind-streak" style="top: 85%; animation-duration: 1.1s; animation-delay: 0.2s;"></div>
+        </div>
+
+        <div id="quest-toast" class="quest-toast">Membaca Arah Angin...</div>
+
+        <!-- MAP 3D -->
+        <div class="map-wrapper">
+            <svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">
+                <path class="bridge" d="M 250 350 Q 350 300 450 400" />
+                <path class="bridge" d="M 550 400 Q 650 350 750 300" />
+                <path class="bridge" d="M 480 350 Q 500 200 650 150" />
+                <path class="bridge" d="M 500 450 Q 600 550 650 500" />
+
+                <g class="region float-fast" onclick="showRegion('badai')">
+                    <rect x="100" y="200" width="200" height="200" fill="transparent" class="hover-outline" />
+                    <path class="land-base" d="M 150 350 Q 200 400 250 350 Q 220 300 150 350 Z" transform="translate(0, 15)" />
+                    <path class="land-top" d="M 150 350 Q 200 320 250 350 Q 200 380 150 350 Z" />
+                    <g style="transform-origin: 200px 300px;" class="spin-fast">
+                        <ellipse cx="200" cy="300" rx="30" ry="10" fill="none" stroke="#e0f2fe" stroke-width="3" />
+                        <ellipse cx="200" cy="280" rx="45" ry="15" fill="none" stroke="#bae6fd" stroke-width="4" />
+                        <ellipse cx="200" cy="260" rx="60" ry="20" fill="none" stroke="#7dd3fc" stroke-width="5" />
+                    </g>
+                    <circle class="crystal" cx="200" cy="330" r="8" />
+                </g>
+
+                <g class="region float-slow" onclick="showRegion('pemukiman')">
+                    <rect x="350" y="300" width="250" height="200" fill="transparent" class="hover-outline" />
+                    <path class="land-base" d="M 380 400 Q 480 480 580 400 Q 550 500 480 520 Q 400 500 380 400 Z" />
+                    <path class="land-top" d="M 380 400 C 420 350 540 350 580 400 C 540 450 420 450 380 400 Z" />
+                    <polygon class="roof" points="430,380 450,350 470,380" />
+                    <rect class="house" x="435" y="380" width="30" height="20" />
+                    <polygon class="roof" points="480,370 500,330 520,370" />
+                    <rect class="house" x="485" y="370" width="30" height="25" />
+                    <polygon class="roof" points="530,380 550,350 570,380" />
+                    <rect class="house" x="535" y="380" width="30" height="20" />
+                    <polygon class="crystal" points="480,410 500,390 520,410 500,440" />
+                </g>
+
+                <g class="region float-delay" onclick="showRegion('kuil')">
+                    <rect x="580" y="50" width="200" height="200" fill="transparent" class="hover-outline" />
+                    <path class="land-base" d="M 620 150 Q 680 200 740 150 Q 680 250 620 150 Z" />
+                    <path class="land-top" d="M 620 150 Q 680 120 740 150 Q 680 180 620 150 Z" />
+                    <rect class="temple" x="660" y="100" width="40" height="40" />
+                    <polygon class="roof" points="650,100 680,60 710,100" />
+                    <circle cx="680" cy="120" r="10" fill="#f8fafc" />
+                    <line x1="670" y1="140" x2="670" y2="100" stroke="#bae6fd" stroke-width="2" />
+                    <line x1="690" y1="140" x2="690" y2="100" stroke="#bae6fd" stroke-width="2" />
+                </g>
+
+                <g class="region float-fast" onclick="showRegion('kincir')">
+                    <rect x="650" y="250" width="200" height="200" fill="transparent" class="hover-outline" />
+                    <path class="land-base" d="M 680 320 Q 750 360 820 320 Q 750 420 680 320 Z" />
+                    <path class="land-top" d="M 680 320 Q 750 280 820 320 Q 750 350 680 320 Z" />
+                    <polygon fill="#64748b" points="740,310 745,250 755,250 760,310" />
+                    <g style="transform-origin: 750px 250px;" class="spin">
+                        <line x1="750" y1="250" x2="750" y2="190" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" />
+                        <line x1="750" y1="250" x2="750" y2="310" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" />
+                        <line x1="750" y1="250" x2="690" y2="250" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" />
+                        <line x1="750" y1="250" x2="810" y2="250" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" />
+                    </g>
+                </g>
+
+                <g class="region float-delay" onclick="showRegion('dermaga')">
+                    <rect x="550" y="450" width="200" height="200" fill="transparent" class="hover-outline" />
+                    <path class="land-base" d="M 580 520 Q 640 560 700 520 Q 640 600 580 520 Z" />
+                    <path class="land-top" d="M 580 520 Q 640 490 700 520 Q 640 540 580 520 Z" />
+                    <rect x="620" y="525" width="60" height="10" fill="#94a3b8" />
+                    <ellipse cx="580" cy="480" rx="40" ry="15" fill="rgba(248, 250, 252, 0.8)" stroke="#94a3b8" stroke-width="2" />
+                    <rect x="570" y="495" width="20" height="10" fill="#64748b" />
+                    <line x1="575" y1="495" x2="560" y2="485" stroke="#94a3b8" />
+                    <line x1="585" y1="495" x2="600" y2="485" stroke="#94a3b8" />
+                </g>
+            </svg>
+        </div>
+
+        <!-- PANEL INFO -->
+        <div class="info-panel" id="sidePanel">
+            <h1 id="r-title">NAMA WILAYAH</h1>
+            <span class="subtitle" id="r-subtitle">Data Penerbangan Vayurah</span>
+            <p id="r-desc" style="line-height: 1.7; font-size: 14px; color: #e2e8f0;">
+                Merasakan arah hembusan angin...
+            </p>
+            <div class="daily-life">
+                <strong style="color: var(--accent-cyan); font-size: 14px; display: flex; align-items: center; letter-spacing: 1px;">
+                    <span style="font-size: 18px; margin-right: 8px;">🌬️</span> Intuitif Ekstrovert (Ne)
+                </strong>
+                <p id="r-daily" style="font-size: 13px; color: #bae6fd; margin-bottom: 0; margin-top: 10px; line-height: 1.6;">_</p>
+            </div>
+            <button class="wind-btn" id="btn-action-panel" onclick="closePanel()">Lipat Peta</button>
+        </div>
+
+        <!-- NPC OVERLAY -->
+        <div id="npc-overlay">
+            <div class="dialog-box">
+                <div class="npc-avatar" id="npc-icon">🌪️</div>
+                <div class="npc-name" id="npc-name-tag">PENJAGA AWAN</div>
+                <div class="dialog-text" id="dialog-content"></div>
+                <div class="dialog-choices" id="dialog-actions">
+                    <button class="choice-btn danger" onclick="leaveIsland()">[ KELUAR / KEMBALI ]</button>
+                    <button class="choice-btn" id="btn-enter" onclick="enterIsland()">[ RENTANGKAN SAYAP ]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - VAYURAH INDEX (GERBANG)
+           Elemen: Udara | Fungsi: Intuiting Extrovert (Ne)
+           ========================================================= */
+
+        // ===== DATABASE WILAYAH (LORE Ne) =====
+        const db = {
+            'badai': {
+                t: 'Badai Abadi', s: 'Pusat Ujian Adrenalin',
+                d: 'Pusat angin puyuh yang tak terkendali. Tempat para penerbang Vayurah menguji batas nyali dan keterampilan bermanuver mereka di tengah kekacauan alam.',
+                l: 'Peluang Tak Terduga (Ne). Badai tak pernah sama dua kali. Penduduk Vayurah melatih intuisi dengan membaca pola angin yang selalu berubah—bukan menghafal rumus, melainkan merasakan kemungkinan yang terbuka.'
+            },
+            'pemukiman': {
+                t: 'Pemukiman Awan', s: 'Pusat Perayaan',
+                d: 'Tenda dan rumah yang bergelantungan bebas di atas awan tebal. Suasananya tidak pernah sepi—selalu bising, meriah, dan penuh dengan pesta pora.',
+                l: 'Ide Spontan (Ne). Penduduk berkumpul untuk bertukar gagasan, cerita, dan kemungkinan baru. Hidup adalah tentang melompat dari satu ide ke ide lain, menikmati koneksi yang tak terduga.'
+            },
+            'kuil': {
+                t: 'Kuil Zenith', s: 'Titik Keseimbangan Mutlak',
+                d: 'Bangunan tertinggi yang menyentuh batas stratosfer. Angin bertiup sangat kencang dan tidak beraturan, memaksa tubuh untuk merespons dengan kewaspadaan penuh.',
+                l: 'Pola Tersembunyi (Ne). Di tengah kekacauan, Ne melihat benang merah yang menghubungkan segala hal. Kuil ini melatih intuisi untuk menemukan keteraturan di balik keacakan.'
+            },
+            'kincir': {
+                t: 'Kincir Raksasa', s: 'Area Mekanik Terbuka',
+                d: 'Mesin angin kuno yang bilahnya terus berputar dengan kecepatan tinggi. Untuk memperbaikinya, mekanik harus melompat langsung ke baling-baling yang bergerak.',
+                l: 'Eksperimen Kreatif (Ne). Ne adalah tentang mencoba hal baru. Pembelajaran terbaik warga Vayurah bukan dari buku, melainkan dari eksperimen berani yang membuka kemungkinan tak terduga.'
+            },
+            'dermaga': {
+                t: 'Dermaga Zeppelin', s: 'Platform Kebebasan',
+                d: 'Platform peluncuran armada kapal terbang dan alat layang. Angin di sini selalu mengarah keluar, mendorong siapa saja untuk segera berangkat berpetualang.',
+                l: 'Eksplorasi Kemungkinan (Ne). Mereka tidak suka dikekang rutinitas. Saat angin memanggil, mereka akan langsung melompat untuk mencari pengalaman dan ide baru di cakrawala.'
+            }
+        };
+
+        // ===== STATE MANAGEMENT =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            // Resource Ardhaqal
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            // Resource Vayurah (Angin)
+            buluAngin: 0, kristalTopan: 0, pecahanAwan: 0,
+            // Akses Region
+            portUnlocked: false, vayurahQuestStep: 0
+        };
+
+        let isRouting = false;
+        let currentSelectedRegion = '';
+        let pendingTimeouts = [];
+        let isUnloading = false;
+
+        // Helper setTimeout yang bisa di-clear
+        function safeTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                pendingTimeouts = pendingTimeouts.filter(t => t !== id);
+                if (!isUnloading) fn();
+            }, ms);
+            pendingTimeouts.push(id);
+            return id;
+        }
+        function clearAllTimeouts() {
+            pendingTimeouts.forEach(id => clearTimeout(id));
+            pendingTimeouts = [];
+        }
+
+        // ===== SAVE / LOAD =====
+        function syncGlobalInventory(stats) {
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = stats.hp;
+                globalInv.maxHp = stats.maxHp;
+                globalInv.level = stats.level;
+                globalInv.day = stats.day;
+                globalInv.buluAngin = stats.buluAngin;
+                globalInv.kristalTopan = stats.kristalTopan;
+                globalInv.pecahanAwan = stats.pecahanAwan;
+                globalInv.vayurahQuestStep = stats.vayurahQuestStep;
+                globalInv.portUnlocked = stats.portUnlocked;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function syncLocalVillageSave(stats) {
+            try {
+                localStorage.setItem('vayurahVillageSave', JSON.stringify(stats));
+            } catch (e) { console.warn('vayurahVillageSave sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            syncLocalVillageSave(playerStats);
+            // Backward-compat dengan save lama
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadSaveData() {
+            // Prioritas: save lokal Vayurah → global playerInventory → save lama
+            let raw = localStorage.getItem('vayurahVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+
+            if (raw) {
+                try {
+                    let parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                } catch (e) { console.warn('Save corrupt, mulai baru.', e); }
+            }
+
+            // Default resource angin
+            if (playerStats.buluAngin === undefined) playerStats.buluAngin = 0;
+            if (playerStats.kristalTopan === undefined) playerStats.kristalTopan = 0;
+            if (playerStats.pecahanAwan === undefined) playerStats.pecahanAwan = 0;
+            if (playerStats.vayurahQuestStep === undefined) playerStats.vayurahQuestStep = 0;
+
+            refreshHUD();
+
+            // Validasi progres pulau sebelumnya (Khava)
+            const khavaDone = localStorage.getItem('khavaVillageSave')
+                ? (JSON.parse(localStorage.getItem('khavaVillageSave')).khavaQuestStep >= 2)
+                : true; // fallback: jangan blokir kalau tidak ada data
+
+            if (!khavaDone) {
+                showToast("Pulau Khava belum kau tuntaskan. Angin menolak mereka yang belum siap.", "error");
+                safeTimeout(() => { goBack(); }, 1800);
+                return;
+            }
+
+            if (playerStats.vayurahQuestStep >= 2) {
+                showToast(`Melayang di Vayurah: Hari ke-${playerStats.day}.`);
+                document.getElementById('npc-overlay').style.display = 'none';
+            } else {
+                safeTimeout(initGateDialog, 500);
+            }
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `🌪️ ${playerStats.buluAngin} · 💎 ${playerStats.kristalTopan} · ☁️ ${playerStats.pecahanAwan}`;
+        }
+
+        window.addEventListener('load', loadSaveData);
+
+        // ===== TOAST =====
+        let toastTimeout = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = message;
+            toast.className = 'quest-toast';
+            if (type === 'success') toast.classList.add('success');
+            if (type === 'error') toast.classList.add('error');
+            toast.classList.add('show');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = safeTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        // ===== PANEL INFO =====
+        function showRegion(id) {
+            if (isRouting) return;
+            currentSelectedRegion = id;
+
+            const panel = document.getElementById('sidePanel');
+            document.getElementById('r-title').innerText = db[id].t;
+            document.getElementById('r-subtitle').innerText = db[id].s;
+            document.getElementById('r-desc').innerText = db[id].d;
+            document.getElementById('r-daily').innerText = db[id].l;
+
+            const btn = document.getElementById('btn-action-panel');
+            if (id === 'dermaga') {
+                btn.innerText = "[ TERBANG KELUAR VAYURAH ]";
+                btn.onclick = () => { leaveIsland(); };
+            } else {
+                btn.innerText = "[ MELOMPAT KE SANA ]";
+                btn.onclick = () => { enterRegion(id); };
+            }
+            panel.classList.add('active');
+        }
+
+        function closePanel() {
+            document.getElementById('sidePanel').classList.remove('active');
+        }
+
+        // ===== ROUTING =====
+        function fadeAndGo(url) {
+            if (isRouting) return;
+            isRouting = true;
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            safeTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function triggerRandomEncounter() {
+            isRouting = true;
+            document.getElementById('danger-screen').classList.add('active');
+            showToast("🚨 AWAS! Terseret arus angin liar!", "error");
+            try { localStorage.setItem('vayurah_boss_fight', 'false'); } catch (e) {}
+            safeTimeout(() => { fadeAndGo('combat.html'); }, 800);
+        }
+
+        function enterRegion(id) {
+            if (isRouting) return;
+            closePanel();
+
+            if (playerStats.vayurahQuestStep < 2) {
+                if (id !== 'pemukiman') {
+                    showToast("AKSES DITOLAK: Temui Sesepuh di Pemukiman Awan terlebih dahulu!", "error");
+                    return;
+                } else {
+                    bukaDialogTetua();
+                    return;
+                }
+            }
+
+            if (id === 'pemukiman') {
+                showToast("Terbang menuju Pemukiman Awan...");
+                fadeAndGo('pemukiman.html');
+            }
+            else if (id === 'badai') {
+                if (Math.random() < 0.4) {
+                    triggerRandomEncounter();
+                } else {
+                    showToast("Menerjang Badai Abadi...", "success");
+                    fadeAndGo('badai.html');
+                }
+            }
+            else if (id === 'dermaga') {
+                leaveIsland();
+            }
+            else {
+                if (Math.random() < 0.2) {
+                    triggerRandomEncounter();
+                } else {
+                    showToast(`Meluncur ke ${db[id].t}...`, "success");
+                    fadeAndGo(`${id}.html`);
+                }
+            }
+        }
+
+        // ===== GATEKEEPER TYPEWRITER =====
+        let i = 0; const speed = 20; let textTarget = ""; let isTyping = false;
+        let typeTimeout = null;
+
+        function initGateDialog() {
+            textTarget = '"Wah, angin timur membawa wajah baru! Terlalu banyak beban pikiran yang kau bawa di bahumu, Pengembara.\nDi sini, gravitasi tidak berpihak pada mereka yang kaku dan terlalu banyak berteori.\nMau mencoba melompat langsung ke awan kami, atau kau terlalu takut jatuh?"';
+
+            document.getElementById('npc-name-tag').innerText = 'PENJAGA AWAN';
+            document.getElementById('npc-name-tag').style.color = '#00ffff';
+            document.querySelector('.dialog-box').style.borderTopColor = '#00ffff';
+            document.getElementById('dialog-actions').style.display = 'none';
+
+            isTyping = true;
+            document.getElementById('npc-overlay').style.display = 'flex';
+            safeTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+            typeWriter();
+        }
+
+        function typeWriter() {
+            if (isUnloading) return;
+            if (i < textTarget.length) {
+                let char = textTarget.charAt(i);
+                if (char === '\n') {
+                    document.getElementById("dialog-content").innerHTML += '<br><br>';
+                } else {
+                    document.getElementById("dialog-content").innerHTML += char;
+                }
+                i++;
+                typeTimeout = safeTimeout(typeWriter, speed);
+            } else {
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function resetTyping(newText) {
+            if (typeTimeout) clearTimeout(typeTimeout);
+            i = 0; textTarget = newText; isTyping = true;
+            document.getElementById("dialog-content").innerHTML = "";
+            document.getElementById("dialog-actions").style.display = "none";
+            typeWriter();
+        }
+
+        function enterIsland() {
+            if (isTyping) return;
+            playerStats.vayurahQuestStep = 1;
+            saveData();
+            document.getElementById('npc-overlay').style.opacity = '0';
+            safeTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 300);
+            showToast("QUEST: Ikuti arus angin menuju [Pemukiman Awan]!");
+        }
+
+        function bukaDialogTetua() {
+            if (isTyping) return;
+            document.getElementById('npc-overlay').style.display = 'flex';
+            safeTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+
+            document.getElementById('npc-name-tag').innerText = 'SESEPUH VAYURAH';
+            document.getElementById('npc-name-tag').style.color = '#38bdf8';
+            document.getElementById('npc-icon').innerText = '🪶';
+            document.querySelector('.dialog-box').style.borderTopColor = '#38bdf8';
+
+            const dialogTetua = '"Selamat datang di udara bebas," ujar Sang Sesepuh. "Di sini, kebebasan berekspresi fisik adalah kunci. Namun kebebasan tanpa respons yang tangkas akan menjadi bencana.\nBantulah mekanik kami beraksi di Kincir Raksasa atau latih refleksmu di Kuil Zenith sebelum kau melangkah menantang Badai Abadi."';
+            resetTyping(dialogTetua);
+
+            document.getElementById("dialog-actions").innerHTML = `
+                <button class="choice-btn" style="border-color: #38bdf8; color: #38bdf8;" onclick="selesaiIntro()">[ TERIMA TANTANGAN ANGIN ]</button>
+            `;
+            document.getElementById("dialog-actions").style.display = "flex";
+        }
+
+        function selesaiIntro() {
+            if (isTyping) return;
+            playerStats.vayurahQuestStep = 2;
+            document.getElementById('npc-overlay').style.opacity = '0';
+            safeTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 300);
+            saveData();
+            showToast("Sayap Peluncur didapatkan. Semua titik aksi dibuka!", "success");
+        }
+
+        // ===== KEMBALI =====
+        function goBack() {
+            saveData();
+            // Belum masuk pemukiman → kembali ke dashboard utama
+            fadeAndGo('../index.html');
+        }
+
+        function leaveIsland() {
+            saveData();
+            fadeAndGo('../index.html');
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => {
+            isUnloading = true;
+            clearAllTimeouts();
+        });
+        window.addEventListener('pagehide', () => {
+            isUnloading = true;
+            clearAllTimeouts();
+        });
+    </script>
+</body>
+</html>

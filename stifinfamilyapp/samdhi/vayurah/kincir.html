@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lembah Kincir Raksasa - Vayurah | SAMDHI</title>
+    <style>
+        :root {
+            --sky-bg: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --accent-cyan: #22d3ee; --accent-gold: #fbbf24;
+            --danger: #ef4444; --success: #10b981;
+            --text-light: #f8fafc;
+            --hud-bg: rgba(15, 23, 42, 0.72);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--sky-bg); color: var(--text-light);
+            overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(0, 255, 255, 0.45);
+            border-left: 4px solid #00ffff;
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #7dd3fc, #0369a1);
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 12px rgba(0,255,255,0.5);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #e0f2fe;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #22d3ee, #00ffff);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #bae6fd; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #7dd3fc; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 40, 70, 0.75);
+            border: 2px solid rgba(0, 255, 255, 0.55);
+            color: #e0f2fe; padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+        #btn-back:hover { background: #00ffff; color: #000; box-shadow: 0 0 20px #00ffff; }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #00121f; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; z-index: 10; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* INTRO */
+        #scene-intro { background: var(--sky-bg); }
+        .intro-view { width: 90%; max-width: 500px; height: 250px; background: rgba(0,0,0,0.2); border-radius: 15px; margin-bottom: 20px; position: relative; overflow: hidden; border: 5px solid var(--accent-cyan); box-shadow: 0 0 30px rgba(34, 211, 238, 0.4); display: flex; justify-content: center; align-items: center;}
+        .broken-blade { font-size: 120px; color: #cbd5e1; transform: rotate(15deg); filter: grayscale(1); }
+        .btn-start { background: var(--accent-cyan); color: #0f172a; border: none; padding: 12px 30px; font-size: 16px; font-weight: 900; border-radius: 50px; cursor: pointer; box-shadow: 0 10px 20px rgba(34, 211, 238, 0.4); transition: 0.3s; text-transform: uppercase; letter-spacing: 2px; font-family: inherit;}
+        .btn-start:hover { transform: scale(1.1); background: #fff; }
+
+        /* LOBBY */
+        .lobby-board { width: 90%; max-width: 650px; background: rgba(15, 23, 42, 0.85); border: 4px solid var(--glass-border); border-radius: 20px; padding: 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .npc-torvak { font-size: 60px; margin-bottom: 5px; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5)); }
+        .dialog-box { background: rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; border-left: 4px solid var(--accent-cyan); margin-bottom: 15px; font-style: italic; line-height: 1.4; font-size: 13px;}
+        .path-container { display: flex; gap: 10px; }
+        .path-card { flex: 1; background: rgba(0,0,0,0.4); padding: 15px; border: 2px solid #334155; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .path-card:hover { border-color: var(--accent-cyan); transform: translateY(-5px); background: rgba(34, 211, 238, 0.1); }
+        .path-icon { font-size: 30px; margin-bottom: 5px; }
+
+        /* QUEST BOARD */
+        .quest-container { width: 95%; max-width: 800px; height: 85%; max-height: 500px; background: var(--glass-bg); border: 2px solid var(--glass-border); border-radius: 20px; backdrop-filter: blur(20px); box-shadow: 0 20px 50px rgba(0,0,0,0.3); display: flex; overflow: hidden;}
+        .npc-panel { flex: 1; border-right: 2px solid var(--glass-border); padding: 20px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.1); }
+        .npc-avatar { font-size: 50px; margin-bottom: 10px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3)); background: rgba(255,255,255,0.2); width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 4px solid var(--accent-cyan);}
+        .npc-chat { background: rgba(255,255,255,0.9); color: #0f172a; padding: 12px; border-radius: 10px; font-size: 12px; line-height: 1.4; border-left: 4px solid var(--accent-cyan); margin-bottom: 10px; text-align: center; font-style: italic; font-weight: bold;}
+        .quest-panel { flex: 2; padding: 15px; overflow-y: auto; }
+        .quest-panel::-webkit-scrollbar { display: none; }
+
+        .quest-card { background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-left: 5px solid var(--glass-border); padding: 12px; margin-bottom: 10px; border-radius: 10px; transition: 0.3s;}
+        .quest-card.active { border-left-color: var(--accent-cyan); background: rgba(0,0,0,0.6); box-shadow: 0 0 20px rgba(34, 211, 238, 0.2); }
+        .quest-card.locked { opacity: 0.4; filter: grayscale(1); pointer-events: none; }
+
+        .q-title { font-size: 14px; font-weight: bold; margin: 0 0 5px 0; color: var(--accent-gold); text-transform: uppercase;}
+        .q-desc { font-size: 11px; color: #cbd5e1; margin-bottom: 8px; line-height: 1.3;}
+
+        .btn-action { background: var(--accent-cyan); color: #000; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.2s; font-size: 12px; font-family: inherit;}
+        .btn-action:hover { background: #fff; }
+        .btn-action:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+
+        /* MINI GAME */
+        .minigame-scene { position: absolute; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.9); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(10px); }
+        .mg-board { background: #0f172a; padding: 15px 20px; border-radius: 15px; border: 2px solid var(--accent-cyan); box-shadow: 0 0 50px rgba(34, 211, 238, 0.2); text-align: center; width: 90%; max-width: 450px; max-height: 95vh; overflow-y: auto; position: relative;}
+        .mg-board::-webkit-scrollbar { display: none; }
+        .mg-title { color: var(--accent-gold); font-size: 18px; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 1px; font-weight: bold;}
+
+        .timer-container { width: 100%; height: 10px; background: #334155; border-radius: 5px; overflow: hidden; margin: 10px 0; border: 1px solid #475569;}
+        .timer-fill { width: 100%; height: 100%; background: var(--success); transition: width 0.05s linear; }
+
+        .progress-bar { width: 100%; height: 15px; background: #1e293b; border-radius: 10px; margin-top: 15px; overflow: hidden; border: 1px solid #475569; }
+        .progress-fill { width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.1s linear; }
+
+        .vortex-container { width: 160px; height: 160px; margin: 15px auto; position: relative; display: flex; justify-content: center; align-items: center; }
+        .vortex-ring { position: absolute; width: 140px; height: 140px; border: 15px solid var(--accent-cyan); border-top-color: transparent; border-radius: 50%; box-sizing: border-box; }
+        .vortex-needle { position: absolute; top: -10px; width: 4px; height: 40px; background: var(--success); border-radius: 2px;}
+
+        .compass-ring { width: 150px; height: 150px; border: 4px dashed #475569; border-radius: 50%; margin: 15px auto; position: relative; }
+        .wind-target { position: absolute; top: 0; left: 50%; width: 6px; height: 75px; background: var(--success); transform-origin: bottom center; transition: transform 0.3s; transform: translateX(-50%);}
+        .player-blade { position: absolute; top: 0; left: 50%; width: 6px; height: 75px; background: var(--accent-cyan); transform-origin: bottom center; transform: translateX(-50%);}
+        input[type=range] { width: 90%; margin-top: 15px; accent-color: var(--accent-cyan); }
+
+        .gear-container { width: 180px; height: 180px; margin: 15px auto; position: relative; display: flex; justify-content: center; align-items: center; }
+        .gear { position: absolute; border-radius: 50%; border: 10px solid transparent; border-top-color: var(--accent-cyan); box-sizing: border-box; }
+        .g1 { width: 180px; height: 180px; border-width: 12px; border-color: #334155; border-top-color: var(--accent-cyan); }
+        .g2 { width: 130px; height: 130px; border-width: 12px; border-color: #475569; border-top-color: var(--accent-cyan); }
+        .g3 { width: 80px; height: 80px; border-width: 12px; border-color: #64748b; border-top-color: var(--accent-cyan); }
+        .sync-marker { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 4px; height: 100px; background: rgba(255,255,255,0.2); z-index: 5; pointer-events: none;}
+
+        .frag-area { width: 100%; height: 180px; background: rgba(255,255,255,0.05); border: 2px dashed #475569; border-radius: 10px; position: relative; margin: 15px 0; overflow: hidden; cursor: crosshair;}
+        .frag-item { position: absolute; width: 35px; height: 35px; background: var(--success); border-radius: 50%; box-shadow: 0 0 15px var(--success); cursor: pointer; transition: 0.1s;}
+
+        .dodge-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 80%; max-width: 200px; margin: 15px auto; }
+        .dodge-btn { aspect-ratio: 1/1; border-radius: 10px; border: none; font-size: 24px; cursor: pointer; transition: 0.1s; background: #334155;}
+        .dodge-btn.safe { background: var(--accent-cyan); box-shadow: 0 0 15px var(--accent-cyan); }
+        .dodge-btn.danger { background: var(--danger); box-shadow: 0 0 15px var(--danger); }
+
+        .storm-indicator { font-size: 18px; font-weight: bold; padding: 12px; border-radius: 10px; margin: 15px 0; transition: 0.2s; border: 2px solid transparent;}
+        .state-calm { color: var(--success); background: rgba(16,185,129,0.1); border-color: var(--success); }
+        .state-storm { color: var(--danger); background: rgba(239,68,68,0.1); border-color: var(--danger); animation: shake 0.5s infinite;}
+
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-5px);} 75% {transform: translateX(5px);} }
+
+        @media (max-width: 700px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .path-container { flex-direction: column; }
+            .quest-container { flex-direction: column; height: 90%; max-height: none; }
+            .npc-panel { border-right: none; border-bottom: 2px solid var(--glass-border); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">💨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Vayurah</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">☁️ 0 · 🪶 0 · 🌪️ 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeBalai()">← Kembali</button>
+
+        <!-- ===== SCENE INTRO ===== -->
+        <div id="scene-intro" class="scene scene-active">
+            <h1 style="color: #fff; font-size: 24px; text-transform: uppercase; letter-spacing: 5px; text-shadow: 0 0 20px var(--accent-cyan); text-align: center;">Lembah Kincir Raksasa</h1>
+            <div class="intro-view">
+                <div class="broken-blade">⚙️</div>
+                <div style="position: absolute; bottom: 15px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 5px; font-weight: bold; font-size: 11px; border-left: 3px solid var(--danger);">
+                    "Suplai energi udara terputus. Rotasi kincir macet."
+                </div>
+            </div>
+            <button class="btn-start" onclick="keLobby()">[ TURUN KE RUANG MESIN ]</button>
+        </div>
+
+        <!-- ===== SCENE LOBBY ===== -->
+        <div id="scene-lobby" class="scene scene-hidden">
+            <div class="lobby-board">
+                <div class="npc-torvak">🧔‍♂️</div>
+                <h2 style="color: var(--accent-cyan); margin-top: 0; text-transform: uppercase; font-size: 18px;">TORVAK - Kepala Teknisi</h2>
+                <div class="dialog-box">
+                    "Kincir utama macet! Dua murid terbaikku, Raze dan Nyx, sedang berjuang di pusat badai. Raze butuh bantuan untuk menembus dan menstabilkan inti, sedangkan Nyx bertaruh nyawa mengumpulkan fragmen di tengah sambaran. Siapa yang mau kau bantu lebih dulu?"
+                </div>
+                <div class="path-container">
+                    <div class="path-card" onclick="pilihRaze()">
+                        <div class="path-icon">⚙️</div>
+                        <h3 style="color: var(--accent-gold); margin: 0 0 5px; font-size: 14px;">BANTU RAZE</h3>
+                        <p style="font-size: 10px; color: #cbd5e1; margin: 0;">Fokus pada penetrasi badai, presisi arah, dan stabilisasi inti.</p>
+                    </div>
+                    <div class="path-card" onclick="pilihNyx()">
+                        <div class="path-icon">🌀</div>
+                        <h3 style="color: var(--success); margin: 0 0 5px; font-size: 14px;">BANTU NYX</h3>
+                        <p style="font-size: 10px; color: #cbd5e1; margin: 0;">Fokus pada kecepatan mengumpulkan fragmen, menghindar, dan bertahan.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE RAZE ===== -->
+        <div id="scene-raze" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="border-color: var(--accent-gold);">🥽</div>
+                    <div class="npc-chat">"Waktu kita sedikit! Pusaran ini bisa menghancurkan segalanya jika tidak kita tembus dan stabilkan inti mesinnya sekarang juga!"</div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: #fff; border-bottom: 2px solid var(--glass-border); padding-bottom: 10px; font-size: 16px;">TUGAS RAZE</h2>
+
+                    <div class="quest-card active" id="raze-q1">
+                        <div class="q-title">1. Menembus Pusaran (15 Detik)</div>
+                        <p class="q-desc">Tunggu hingga celah badai sejajar di atas (Arah Jam 12), lalu tekan TEMBUS! Lakukan 3 kali.</p>
+                        <button class="btn-action" id="btn-raze-q1" onclick="bukaRazeMG1()">[ MULAI PENETRASI ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="raze-q2">
+                        <div class="q-title">2. Arah Dalam Kekacauan (20 Detik)</div>
+                        <p class="q-desc">Geser tuas dengan cepat untuk mencocokkan arah jarum dengan arah angin yang selalu berubah.</p>
+                        <button class="btn-action" id="btn-raze-q2" onclick="bukaRazeMG2()">[ TENTUKAN ARAH ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="raze-q3">
+                        <div class="q-title">3. Stabilkan Inti Badai (15 Detik)</div>
+                        <p class="q-desc">Amankan ketiga cincin pelindung saat celahnya sejajar tepat di atas.</p>
+                        <button class="btn-action" style="background: var(--accent-gold);" id="btn-raze-q3" onclick="bukaRazeMG3()">[ UJIAN AKHIR RAZE ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE NYX ===== -->
+        <div id="scene-nyx" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="border-color: var(--success);">🥷</div>
+                    <div class="npc-chat">"Badai ini tidak akan mereda dengan sendirinya! Bergerak cepat, jangan sampai tersambar, dan kumpulkan fragmen untuk memulihkan kincir."</div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: #fff; border-bottom: 2px solid var(--glass-border); padding-bottom: 10px; font-size: 16px;">TUGAS NYX</h2>
+
+                    <div class="quest-card active" id="nyx-q1">
+                        <div class="q-title">1. Kumpulkan Fragmen (15 Detik)</div>
+                        <p class="q-desc">Tangkap fragmen energi hijau yang melayang liar. Capai target 15 fragmen.</p>
+                        <button class="btn-action" id="btn-nyx-q1" onclick="bukaNyxMG1()">[ MULAI PENCARIAN ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="nyx-q2">
+                        <div class="q-title">2. Hindari Sambaran (15 Detik)</div>
+                        <p class="q-desc">Tekan area yang aman (Biru/Hijau) dengan cepat sebelum sambaran merah mengenaimu!</p>
+                        <button class="btn-action" id="btn-nyx-q2" onclick="bukaNyxMG2()">[ UJI REFLEKS ]</button>
+                    </div>
+
+                    <div class="quest-card locked" id="nyx-q3">
+                        <div class="q-title">3. Bertahan Dari Badai (25 Detik)</div>
+                        <p class="q-desc">Tahan sentuhan saat badai sedang berkumpul (Tenang), Lepas saat sambaran puncak terjadi (Badai).</p>
+                        <button class="btn-action" style="background: var(--accent-gold);" id="btn-nyx-q3" onclick="bukaNyxMG3()">[ UJIAN AKHIR NYX ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== RAZE MG1: TEMBUS PUSARAN ===== -->
+        <div id="scene-raze-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">TEMBUS PUSARAN</div>
+                <p style="font-size: 11px; color: #cbd5e1;">Tekan TEMBUS saat celah cincin berada di atas (Jarum Hijau). Target: 3.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-r1"></div></div>
+
+                <div class="vortex-container">
+                    <div class="vortex-needle"></div>
+                    <div class="vortex-ring" id="r1-ring"></div>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" id="r1-bar"></div></div>
+                <div id="r1-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Sukses: 0/3</div>
+
+                <button class="btn-action" id="btn-r1-action" style="margin-top: 10px; padding: 15px; font-size: 14px;" onclick="tembusRaze1()">⚡ TEMBUS!</button>
+                <button class="btn-action" id="btn-start-r1" style="margin-top: 10px;" onclick="startRaze1()">[ MULAI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== RAZE MG2: ARAH KEKACAUAN ===== -->
+        <div id="scene-raze-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">ARAH KEKACAUAN</div>
+                <p style="font-size: 11px; color: #cbd5e1;">Samakan jarum penyedot (Biru) dengan arah angin (Hijau) hingga 100%.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-r2"></div></div>
+
+                <div class="compass-ring">
+                    <div class="wind-target" id="r2-wind"></div>
+                    <div class="player-blade" id="r2-player"></div>
+                </div>
+                <input type="range" id="r2-slider" min="0" max="360" value="0" oninput="updateRaze2Slider()">
+
+                <div class="progress-bar"><div class="progress-fill" id="r2-bar"></div></div>
+                <div id="r2-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Sinkronisasi: 0%</div>
+
+                <button class="btn-action" id="btn-start-r2" style="margin-top: 10px;" onclick="startRaze2()">[ MULAI SINKRONISASI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== RAZE MG3: STABILKAN INTI ===== -->
+        <div id="scene-raze-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">STABILKAN INTI</div>
+                <p style="font-size: 11px; color: #cbd5e1;">Tekan KUNCI saat KETIGA cincin celahnya sejajar tepat di atas.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-r3"></div></div>
+
+                <div class="gear-container">
+                    <div class="sync-marker"></div>
+                    <div class="gear g1" id="r3-gear1"></div>
+                    <div class="gear g2" id="r3-gear2"></div>
+                    <div class="gear g3" id="r3-gear3"></div>
+                </div>
+
+                <button class="btn-action" id="btn-r3-action" style="background: var(--accent-gold); padding: 15px; font-size: 14px;" onclick="kunciRaze3()">🔒 KUNCI PELINDUNG</button>
+                <div id="r3-msg" style="color: var(--danger); font-weight: bold; margin-top: 10px; font-size: 14px;"></div>
+
+                <button class="btn-action" id="btn-start-r3" style="margin-top: 10px;" onclick="startRaze3()">[ MULAI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== NYX MG1: FRAGMEN ===== -->
+        <div id="scene-nyx-mg1" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">FRAGMEN ANGIN</div>
+                <p style="font-size: 11px; color: #cbd5e1;">Ketuk orb hijau yang muncul untuk mengumpulkannya. Target: 15.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-n1"></div></div>
+
+                <div class="frag-area" id="n1-area">
+                    <div class="frag-item" id="n1-frag" style="display:none;" onmousedown="catchNyx1(event)" ontouchstart="catchNyx1(event)"></div>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" id="n1-bar"></div></div>
+                <div id="n1-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Fragmen: 0/15</div>
+
+                <button class="btn-action" id="btn-start-n1" style="margin-top: 10px;" onclick="startNyx1()">[ MULAI ]</button>
+            </div>
+        </div>
+
+        <!-- ===== NYX MG2: HINDARI SAMBARAN ===== -->
+        <div id="scene-nyx-mg2" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">HINDARI SAMBARAN</div>
+                <p style="font-size: 11px; color: #cbd5e1;">Ketuk tombol Biru secepatnya! Hindari Merah. Target: 12 Sukses.</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-n2"></div></div>
+
+                <div class="dodge-grid">
+                    <button class="dodge-btn" id="n2-btn-0" onmousedown="clickNyx2(0, event)" ontouchstart="clickNyx2(0, event)"></button>
+                    <button class="dodge-btn" id="n2-btn-1" onmousedown="clickNyx2(1, event)" ontouchstart="clickNyx2(1, event)"></button>
+                    <button class="dodge-btn" id="n2-btn-2" onmousedown="clickNyx2(2, event)" ontouchstart="clickNyx2(2, event)"></button>
+                    <button class="dodge-btn" id="n2-btn-3" onmousedown="clickNyx2(3, event)" ontouchstart="clickNyx2(3, event)"></button>
+                </div>
+
+                <div class="progress-bar"><div class="progress-fill" id="n2-bar"></div></div>
+                <div id="n2-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Hindar: 0/12</div>
+                <button class="btn-action" id="btn-start-n2" style="margin-top: 10px;" onclick="startNyx2()">[ MULAI UJIAN ]</button>
+            </div>
+        </div>
+
+        <!-- ===== NYX MG3: BERTAHAN ===== -->
+        <div id="scene-nyx-mg3" class="scene scene-hidden minigame-scene">
+            <div class="mg-board">
+                <div class="mg-title">BERTAHAN BADAI</div>
+                <p style="font-size: 11px; color: #cbd5e1;">TAHAN saat Tenang. LEPAS saat Badai. Capai 100%!</p>
+
+                <div class="timer-container"><div class="timer-fill" id="timer-n3"></div></div>
+
+                <div class="storm-indicator state-calm" id="n3-indicator">SIAP-SIAP...</div>
+
+                <button class="btn-action" id="btn-hold-n3" style="font-size: 14px; padding: 20px; background: #334155; display: none;"
+                    onmousedown="holdAction(event, 'n3', true)" onmouseup="holdAction(event, 'n3', false)" onmouseleave="holdAction(event, 'n3', false)"
+                    ontouchstart="holdAction(event, 'n3', true)" ontouchend="holdAction(event, 'n3', false)">🛡️ [ TAHAN POSISI ]</button>
+
+                <div class="progress-bar" style="margin-top: 15px;">
+                    <div class="progress-fill" id="n3-bar"></div>
+                </div>
+                <div id="n3-msg" style="color: var(--accent-cyan); font-weight: bold; margin-top: 10px; font-size: 14px;">Ketahanan: 0%</div>
+
+                <button class="btn-action" id="btn-start-n3" style="margin-top: 10px;" onclick="startNyx3()">[ MULAI UJIAN ]</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - VAYURAH KINCIR RAKSASA
+           Elemen: Udara | Fungsi: Intuiting Extrovert (Ne)
+           Logika 6 mini-game 100% dipertahankan dari file mentah.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) {
+            const id = setInterval(fn, ms);
+            trackedIntervals.add(id);
+            return id;
+        }
+        function clearTrackedInterval(id) {
+            if (id) { clearInterval(id); trackedIntervals.delete(id); }
+        }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id));
+            trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== PLAYER STATS =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            cloudBerry: 0, windBamboo: 0, garudaFeather: 0, skyEgg: 0,
+            weapon: 'Tangan Kosong', skyElixir: 0,
+            vayurahQuestStep: 1, kuil: false, kincir: false, badai: false
+        };
+
+        function loadPlayerStats() {
+            let raw = localStorage.getItem('vayurahVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.buluAngin !== undefined) playerStats.garudaFeather = parsed.buluAngin;
+                    if (parsed.kristalTopan !== undefined) playerStats.windBamboo = parsed.kristalTopan;
+                    if (parsed.pecahanAwan !== undefined) playerStats.cloudBerry = parsed.pecahanAwan;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            refreshHUD();
+        }
+
+        function savePlayerStats() {
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = playerStats.hp;
+                globalInv.maxHp = playerStats.maxHp;
+                globalInv.level = playerStats.level;
+                globalInv.day = playerStats.day;
+                globalInv.buluAngin = playerStats.garudaFeather;
+                globalInv.kristalTopan = playerStats.windBamboo;
+                globalInv.pecahanAwan = playerStats.cloudBerry;
+                globalInv.skyEgg = playerStats.skyEgg;
+                globalInv.vayurahQuestStep = playerStats.vayurahQuestStep;
+                globalInv.vayurahKuil = playerStats.kuil;
+                globalInv.vayurahKincir = playerStats.kincir;
+                globalInv.vayurahBadai = playerStats.badai;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+            try { localStorage.setItem('vayurahVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `☁️ ${playerStats.cloudBerry || 0} · 🪶 ${playerStats.garudaFeather || 0} · 🌪️ ${playerStats.windBamboo || 0}`;
+        }
+
+        // ===== SCENE ROUTING =====
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            trackTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function fadeAndGo(url) {
+            savePlayerStats();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function kembaliKeBalai() { fadeAndGo('pemukiman.html'); }
+        function keLobby() { switchScene('scene-intro', 'scene-lobby'); }
+        function pilihRaze() { switchScene('scene-lobby', 'scene-raze'); }
+        function pilihNyx() { switchScene('scene-lobby', 'scene-nyx'); }
+
+        function holdAction(e, gameType, isDown) {
+            if (e && e.cancelable) e.preventDefault();
+            if (gameType === 'n3' && n3Active) {
+                isHoldingN3 = isDown;
+                document.getElementById('btn-hold-n3').style.background = isDown ? 'var(--accent-cyan)' : '#334155';
+            }
+        }
+
+        // ===== MENANG KINCIR =====
+        function tandaiSelesaiKincir(jalur) {
+            playerStats.kincir = true;
+            playerStats.garudaFeather = (playerStats.garudaFeather || 0) + 10;
+            playerStats.cloudBerry = (playerStats.cloudBerry || 0) + 5;
+            playerStats.skyEgg = (playerStats.skyEgg || 0) + 5;
+            playerStats.windBamboo = (playerStats.windBamboo || 0) + 5;
+            savePlayerStats();
+            refreshHUD();
+
+            trackTimeout(() => {
+                alert(`✨ KINCIR RAKSASA STABIL! (Jalur ${jalur} Selesai)\n\n🎁 LOOT DIDAPATKAN:\n+10 Bulu Garuda\n+5 Buah Kapas\n+5 Telur Langit\n+5 Bambu Bayu`);
+                fadeAndGo('pemukiman.html');
+            }, 1000);
+        }
+
+        // ==========================================
+        // RAZE MINI GAMES
+        // ==========================================
+
+        // --- RAZE 1: TEMBUS PUSARAN ---
+        let r1Score = 0, r1Active = false, r1Time = 15000, r1GameLoop = null;
+        let r1Angle = 0, r1Speed = 3;
+
+        function bukaRazeMG1() {
+            resetRaze1();
+            document.getElementById('btn-r1-action').style.display = 'none';
+            document.getElementById('btn-start-r1').style.display = 'block';
+            document.getElementById('btn-start-r1').innerText = '[ MULAI ]';
+            document.getElementById('r1-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('r1-msg').innerText = 'Sukses: 0/3';
+            document.getElementById('r1-bar').style.width = '0%';
+            document.getElementById('timer-r1').style.width = '100%';
+            document.getElementById('timer-r1').style.background = 'var(--success)';
+            document.getElementById('r1-ring').style.transform = 'rotate(0deg)';
+            switchScene('scene-raze', 'scene-raze-mg1');
+        }
+
+        function resetRaze1() {
+            clearTrackedInterval(r1GameLoop); r1GameLoop = null;
+            r1Active = false; r1Score = 0; r1Time = 15000; r1Angle = 0; r1Speed = 4;
+        }
+
+        function startRaze1() {
+            resetRaze1();
+            document.getElementById('btn-start-r1').style.display = 'none';
+            document.getElementById('btn-r1-action').style.display = 'block';
+            r1Score = 0; r1Active = true; r1Time = 15000; r1Angle = 0; r1Speed = 4;
+            updateR1UI();
+
+            r1GameLoop = trackInterval(() => {
+                if (!r1Active) return;
+                r1Time -= 50;
+                const pct = (r1Time / 15000) * 100;
+                document.getElementById('timer-r1').style.width = `${pct}%`;
+                document.getElementById('timer-r1').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                r1Angle = (r1Angle + r1Speed) % 360;
+                document.getElementById('r1-ring').style.transform = `rotate(${r1Angle}deg)`;
+
+                if (r1Time <= 0) {
+                    clearTrackedInterval(r1GameLoop); r1GameLoop = null; r1Active = false;
+                    document.getElementById('r1-msg').style.color = 'var(--danger)';
+                    document.getElementById('r1-msg').innerText = '❌ WAKTU HABIS!';
+                    document.getElementById('btn-start-r1').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-r1').style.display = 'block';
+                    document.getElementById('btn-r1-action').style.display = 'none';
+                }
+            }, 50);
+        }
+
+        function tembusRaze1() {
+            if (!r1Active) return;
+            const isHit = (r1Angle > 340 || r1Angle < 20);
+
+            if (isHit) {
+                r1Score++; r1Speed += 1.5;
+                document.getElementById('r1-ring').style.borderColor = 'var(--success)';
+                document.getElementById('r1-ring').style.borderTopColor = 'transparent';
+            } else {
+                r1Score = Math.max(0, r1Score - 1);
+                document.getElementById('r1-ring').style.borderColor = 'var(--danger)';
+                document.getElementById('r1-ring').style.borderTopColor = 'transparent';
+            }
+            trackTimeout(() => {
+                document.getElementById('r1-ring').style.borderColor = 'var(--accent-cyan)';
+                document.getElementById('r1-ring').style.borderTopColor = 'transparent';
+            }, 200);
+            updateR1UI();
+
+            if (r1Score >= 3) {
+                clearTrackedInterval(r1GameLoop); r1GameLoop = null; r1Active = false;
+                document.getElementById('r1-msg').style.color = 'var(--success)';
+                document.getElementById('r1-msg').innerText = '✅ PUSARAN DITEMBUS!';
+                document.getElementById('btn-r1-action').style.display = 'none';
+                trackTimeout(() => {
+                    switchScene('scene-raze-mg1', 'scene-raze');
+                    document.getElementById('btn-raze-q1').innerText = '✅ SELESAI';
+                    document.getElementById('btn-raze-q1').disabled = true;
+                    document.getElementById('raze-q2').classList.remove('locked');
+                    document.getElementById('raze-q2').classList.add('active');
+                }, 1500);
+            }
+        }
+        function updateR1UI() {
+            document.getElementById('r1-bar').style.width = `${(r1Score / 3) * 100}%`;
+            document.getElementById('r1-msg').innerText = `Sukses: ${r1Score}/3`;
+        }
+
+        // --- RAZE 2: ARAH KEKACAUAN ---
+        let r2WindAngle = 90, r2PlayerAngle = 0, r2Progress = 0;
+        let r2Active = false, r2Time = 20000, r2Interval = null, r2WindInterval = null;
+
+        function bukaRazeMG2() {
+            resetRaze2();
+            document.getElementById('btn-start-r2').style.display = 'block';
+            document.getElementById('btn-start-r2').innerText = '[ MULAI SINKRONISASI ]';
+            document.getElementById('r2-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('r2-msg').innerText = 'Sinkronisasi: 0%';
+            document.getElementById('r2-bar').style.width = '0%';
+            document.getElementById('timer-r2').style.width = '100%';
+            document.getElementById('timer-r2').style.background = 'var(--success)';
+            document.getElementById('r2-slider').value = 0;
+            document.getElementById('r2-player').style.transform = 'translateX(-50%) rotate(0deg)';
+            document.getElementById('r2-wind').style.transform = 'translateX(-50%) rotate(90deg)';
+            switchScene('scene-raze', 'scene-raze-mg2');
+        }
+
+        function resetRaze2() {
+            clearTrackedInterval(r2Interval); clearTrackedInterval(r2WindInterval);
+            r2Interval = null; r2WindInterval = null;
+            r2Active = false; r2Progress = 0; r2Time = 20000;
+            r2WindAngle = 90; r2PlayerAngle = 0;
+        }
+
+        function startRaze2() {
+            resetRaze2();
+            document.getElementById('btn-start-r2').style.display = 'none';
+            r2Progress = 0; r2Active = true; r2Time = 20000;
+
+            r2WindInterval = trackInterval(() => {
+                if (!r2Active) return;
+                r2WindAngle = Math.floor(Math.random() * 360);
+                document.getElementById('r2-wind').style.transform = `translateX(-50%) rotate(${r2WindAngle}deg)`;
+            }, 1200);
+
+            r2Interval = trackInterval(() => {
+                if (!r2Active) return;
+                r2Time -= 50;
+                const pctTime = (r2Time / 20000) * 100;
+                document.getElementById('timer-r2').style.width = `${pctTime}%`;
+                document.getElementById('timer-r2').style.background = pctTime < 30 ? 'var(--danger)' : 'var(--success)';
+
+                const diff = Math.abs(((r2WindAngle - r2PlayerAngle + 180) % 360) - 180);
+
+                if (diff <= 25) {
+                    r2Progress += 2;
+                    document.querySelector('#scene-raze-mg2 .mg-board').style.boxShadow = '0 0 30px rgba(16, 185, 129, 0.4)';
+                } else {
+                    r2Progress -= 0.5;
+                    document.querySelector('#scene-raze-mg2 .mg-board').style.boxShadow = 'none';
+                }
+
+                if (r2Progress < 0) r2Progress = 0;
+                document.getElementById('r2-bar').style.width = `${r2Progress}%`;
+                document.getElementById('r2-msg').innerText = `Sinkronisasi: ${Math.floor(r2Progress)}%`;
+
+                if (r2Progress >= 100) {
+                    clearTrackedInterval(r2Interval); clearTrackedInterval(r2WindInterval);
+                    r2Interval = null; r2WindInterval = null; r2Active = false;
+                    document.getElementById('r2-msg').style.color = 'var(--success)';
+                    document.getElementById('r2-msg').innerText = '✅ ARAH TERKUNCI!';
+                    trackTimeout(() => {
+                        switchScene('scene-raze-mg2', 'scene-raze');
+                        document.getElementById('btn-raze-q2').innerText = '✅ SELESAI';
+                        document.getElementById('btn-raze-q2').disabled = true;
+                        document.getElementById('raze-q3').classList.remove('locked');
+                        document.getElementById('raze-q3').classList.add('active');
+                    }, 1500);
+                } else if (r2Time <= 0) {
+                    clearTrackedInterval(r2Interval); clearTrackedInterval(r2WindInterval);
+                    r2Interval = null; r2WindInterval = null; r2Active = false;
+                    document.getElementById('r2-msg').style.color = 'var(--danger)';
+                    document.getElementById('r2-msg').innerText = '❌ WAKTU HABIS!';
+                    document.getElementById('btn-start-r2').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-r2').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function updateRaze2Slider() {
+            if (!r2Active) return;
+            r2PlayerAngle = Number(document.getElementById('r2-slider').value);
+            document.getElementById('r2-player').style.transform = `translateX(-50%) rotate(${r2PlayerAngle}deg)`;
+        }
+
+        // --- RAZE 3: STABILKAN INTI ---
+        let r3_g1 = 0, r3_g2 = 0, r3_g3 = 0;
+        let r3_s1 = 2, r3_s2 = 3.5, r3_s3 = 5;
+        let r3Active = false, r3Time = 15000, r3Interval = null;
+
+        function bukaRazeMG3() {
+            resetRaze3();
+            document.getElementById('btn-r3-action').style.display = 'none';
+            document.getElementById('btn-start-r3').style.display = 'block';
+            document.getElementById('btn-start-r3').innerText = '[ MULAI ]';
+            document.getElementById('r3-msg').innerText = '';
+            document.getElementById('timer-r3').style.width = '100%';
+            document.getElementById('timer-r3').style.background = 'var(--success)';
+            switchScene('scene-raze', 'scene-raze-mg3');
+        }
+
+        function resetRaze3() {
+            clearTrackedInterval(r3Interval); r3Interval = null;
+            r3Active = false; r3Time = 15000;
+            r3_s1 = 2; r3_s2 = 3.5; r3_s3 = 5;
+        }
+
+        function startRaze3() {
+            resetRaze3();
+            document.getElementById('btn-start-r3').style.display = 'none';
+            document.getElementById('btn-r3-action').style.display = 'block';
+            r3_g1 = Math.random() * 360; r3_g2 = Math.random() * 360; r3_g3 = Math.random() * 360;
+            r3_s1 = 2; r3_s2 = 3.5; r3_s3 = 5; r3Time = 15000; r3Active = true;
+            document.getElementById('r3-msg').innerText = '';
+
+            r3Interval = trackInterval(() => {
+                if (!r3Active) return;
+                r3Time -= 50;
+                const pctTime = (r3Time / 15000) * 100;
+                document.getElementById('timer-r3').style.width = `${pctTime}%`;
+                document.getElementById('timer-r3').style.background = pctTime < 30 ? 'var(--danger)' : 'var(--success)';
+
+                r3_g1 = (r3_g1 + r3_s1) % 360;
+                r3_g2 = (r3_g2 + r3_s2) % 360;
+                r3_g3 = (r3_g3 + r3_s3) % 360;
+                document.getElementById('r3-gear1').style.transform = `rotate(${r3_g1}deg)`;
+                document.getElementById('r3-gear2').style.transform = `rotate(${r3_g2}deg)`;
+                document.getElementById('r3-gear3').style.transform = `rotate(${r3_g3}deg)`;
+
+                if (r3Time <= 0) {
+                    clearTrackedInterval(r3Interval); r3Interval = null; r3Active = false;
+                    document.getElementById('r3-msg').style.color = 'var(--danger)';
+                    document.getElementById('r3-msg').innerText = '❌ WAKTU HABIS! INTI TIDAK STABIL.';
+                    document.getElementById('btn-start-r3').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-r3').style.display = 'block';
+                    document.getElementById('btn-r3-action').style.display = 'none';
+                }
+            }, 50);
+        }
+
+        function kunciRaze3() {
+            if (!r3Active) return;
+            function isTop(deg) { return deg < 20 || deg > 340; }
+
+            if (isTop(r3_g1) && isTop(r3_g2) && isTop(r3_g3)) {
+                r3Active = false; clearTrackedInterval(r3Interval); r3Interval = null;
+                document.getElementById('r3-gear1').style.transform = 'rotate(0deg)';
+                document.getElementById('r3-gear2').style.transform = 'rotate(0deg)';
+                document.getElementById('r3-gear3').style.transform = 'rotate(0deg)';
+
+                document.getElementById('r3-msg').style.color = 'var(--success)';
+                document.getElementById('r3-msg').innerText = '🛡️ INTI STABIL! GENERATOR AKTIF.';
+                document.getElementById('btn-r3-action').style.display = 'none';
+
+                tandaiSelesaiKincir('Raze');
+            } else {
+                document.getElementById('r3-msg').style.color = 'var(--danger)';
+                document.getElementById('r3-msg').innerText = '💥 GAGAL! Cincin tidak sejajar.';
+                r3_s1 += 0.5; r3_s2 += 0.5; r3_s3 += 0.5;
+                trackTimeout(() => { if (r3Active) document.getElementById('r3-msg').innerText = ''; }, 1000);
+            }
+        }
+
+        // ==========================================
+        // NYX MINI GAMES
+        // ==========================================
+
+        // --- NYX 1: KUMPULKAN FRAGMEN ---
+        let n1Score = 0, n1Active = false, n1Time = 15000, n1Interval = null, n1GameLoop = null;
+
+        function bukaNyxMG1() {
+            resetNyx1();
+            document.getElementById('btn-start-n1').style.display = 'block';
+            document.getElementById('btn-start-n1').innerText = '[ MULAI ]';
+            document.getElementById('n1-frag').style.display = 'none';
+            document.getElementById('n1-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('n1-msg').innerText = 'Fragmen: 0/15';
+            document.getElementById('n1-bar').style.width = '0%';
+            document.getElementById('timer-n1').style.width = '100%';
+            document.getElementById('timer-n1').style.background = 'var(--success)';
+            switchScene('scene-nyx', 'scene-nyx-mg1');
+        }
+
+        function resetNyx1() {
+            clearTrackedInterval(n1Interval); clearTrackedInterval(n1GameLoop);
+            n1Interval = null; n1GameLoop = null;
+            n1Active = false; n1Score = 0; n1Time = 15000;
+        }
+
+        function startNyx1() {
+            resetNyx1();
+            document.getElementById('btn-start-n1').style.display = 'none';
+            n1Score = 0; n1Active = true; n1Time = 15000;
+            document.getElementById('n1-frag').style.display = 'block';
+            updateN1UI();
+
+            // Delay pertama untuk memastikan area sudah render (clientWidth > 0)
+            trackTimeout(() => { if (n1Active) moveFragN1(); }, 60);
+
+            n1Interval = trackInterval(() => { if (n1Active) moveFragN1(); }, 800);
+
+            n1GameLoop = trackInterval(() => {
+                if (!n1Active) return;
+                n1Time -= 50;
+                const pct = (n1Time / 15000) * 100;
+                document.getElementById('timer-n1').style.width = `${pct}%`;
+                document.getElementById('timer-n1').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (n1Time <= 0) {
+                    clearTrackedInterval(n1GameLoop); clearTrackedInterval(n1Interval);
+                    n1GameLoop = null; n1Interval = null; n1Active = false;
+                    document.getElementById('n1-frag').style.display = 'none';
+                    document.getElementById('n1-msg').style.color = 'var(--danger)';
+                    document.getElementById('n1-msg').innerText = '❌ WAKTU HABIS!';
+                    document.getElementById('btn-start-n1').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-n1').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function moveFragN1() {
+            if (!n1Active) return;
+            const area = document.getElementById('n1-area');
+            const frag = document.getElementById('n1-frag');
+            const maxW = Math.max(0, area.clientWidth - 35);
+            const maxH = Math.max(0, area.clientHeight - 35);
+            if (maxW === 0 || maxH === 0) return; // guard saat hidden
+            frag.style.left = Math.floor(Math.random() * maxW) + 'px';
+            frag.style.top = Math.floor(Math.random() * maxH) + 'px';
+        }
+
+        function catchNyx1(e) {
+            if (e && e.cancelable) e.preventDefault();
+            if (!n1Active) return;
+            n1Score++; updateN1UI(); moveFragN1();
+
+            if (n1Score >= 15) {
+                clearTrackedInterval(n1GameLoop); clearTrackedInterval(n1Interval);
+                n1GameLoop = null; n1Interval = null; n1Active = false;
+                document.getElementById('n1-frag').style.display = 'none';
+                document.getElementById('n1-msg').style.color = 'var(--success)';
+                document.getElementById('n1-msg').innerText = '✅ FRAGMEN TERKUMPUL!';
+                trackTimeout(() => {
+                    switchScene('scene-nyx-mg1', 'scene-nyx');
+                    document.getElementById('btn-nyx-q1').innerText = '✅ SELESAI';
+                    document.getElementById('btn-nyx-q1').disabled = true;
+                    document.getElementById('nyx-q2').classList.remove('locked');
+                    document.getElementById('nyx-q2').classList.add('active');
+                }, 1500);
+            }
+        }
+        function updateN1UI() {
+            document.getElementById('n1-bar').style.width = `${(n1Score / 15) * 100}%`;
+            document.getElementById('n1-msg').innerText = `Fragmen: ${n1Score}/15`;
+        }
+
+        // --- NYX 2: HINDARI SAMBARAN ---
+        let n2Score = 0, n2Active = false, n2Time = 15000, n2Interval = null, n2GameLoop = null;
+        let safeIndex = 0;
+
+        function bukaNyxMG2() {
+            resetNyx2();
+            document.getElementById('btn-start-n2').style.display = 'block';
+            document.getElementById('btn-start-n2').innerText = '[ MULAI UJIAN ]';
+            document.getElementById('n2-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('n2-msg').innerText = 'Hindar: 0/12';
+            document.getElementById('n2-bar').style.width = '0%';
+            document.getElementById('timer-n2').style.width = '100%';
+            document.getElementById('timer-n2').style.background = 'var(--success)';
+            clearGridN2();
+            switchScene('scene-nyx', 'scene-nyx-mg2');
+        }
+
+        function resetNyx2() {
+            clearTrackedInterval(n2Interval); clearTrackedInterval(n2GameLoop);
+            n2Interval = null; n2GameLoop = null;
+            n2Active = false; n2Score = 0; n2Time = 15000; safeIndex = 0;
+        }
+
+        function startNyx2() {
+            resetNyx2();
+            document.getElementById('btn-start-n2').style.display = 'none';
+            n2Score = 0; n2Active = true; n2Time = 15000;
+            updateN2UI(); randomizeGridN2();
+
+            n2Interval = trackInterval(() => { if (n2Active) randomizeGridN2(); }, 1000);
+
+            n2GameLoop = trackInterval(() => {
+                if (!n2Active) return;
+                n2Time -= 50;
+                const pct = (n2Time / 15000) * 100;
+                document.getElementById('timer-n2').style.width = `${pct}%`;
+                document.getElementById('timer-n2').style.background = pct < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (n2Time <= 0) {
+                    clearTrackedInterval(n2GameLoop); clearTrackedInterval(n2Interval);
+                    n2GameLoop = null; n2Interval = null; n2Active = false;
+                    document.getElementById('n2-msg').style.color = 'var(--danger)';
+                    document.getElementById('n2-msg').innerText = '❌ TERSAMBAR! WAKTU HABIS.';
+                    document.getElementById('btn-start-n2').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-n2').style.display = 'block';
+                    clearGridN2();
+                }
+            }, 50);
+        }
+
+        function randomizeGridN2() {
+            safeIndex = Math.floor(Math.random() * 4);
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`n2-btn-${i}`);
+                if (i === safeIndex) {
+                    btn.className = 'dodge-btn safe';
+                    btn.innerText = '🛡️';
+                } else {
+                    btn.className = 'dodge-btn danger';
+                    btn.innerText = '⚡';
+                }
+            }
+        }
+        function clearGridN2() {
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`n2-btn-${i}`);
+                btn.className = 'dodge-btn';
+                btn.innerText = '';
+            }
+        }
+
+        function clickNyx2(index, e) {
+            if (e && e.cancelable) e.preventDefault();
+            if (!n2Active) return;
+
+            if (index === safeIndex) {
+                n2Score++; randomizeGridN2();
+            } else {
+                n2Score = Math.max(0, n2Score - 2);
+            }
+            updateN2UI();
+
+            if (n2Score >= 12) {
+                clearTrackedInterval(n2GameLoop); clearTrackedInterval(n2Interval);
+                n2GameLoop = null; n2Interval = null; n2Active = false; clearGridN2();
+                document.getElementById('n2-msg').style.color = 'var(--success)';
+                document.getElementById('n2-msg').innerText = '✅ SAMBARAN DIHINDARI!';
+                trackTimeout(() => {
+                    switchScene('scene-nyx-mg2', 'scene-nyx');
+                    document.getElementById('btn-nyx-q2').innerText = '✅ SELESAI';
+                    document.getElementById('btn-nyx-q2').disabled = true;
+                    document.getElementById('nyx-q3').classList.remove('locked');
+                    document.getElementById('nyx-q3').classList.add('active');
+                }, 1500);
+            }
+        }
+        function updateN2UI() {
+            document.getElementById('n2-bar').style.width = `${(n2Score / 12) * 100}%`;
+            document.getElementById('n2-msg').innerText = `Hindar: ${n2Score}/12`;
+        }
+
+        // --- NYX 3: BERTAHAN ---
+        let n3Focus = 0, isHoldingN3 = false, n3State = 'calm';
+        let n3Interval = null, n3Active = false, n3Time = 25000;
+
+        function bukaNyxMG3() {
+            resetNyx3();
+            document.getElementById('btn-start-n3').style.display = 'block';
+            document.getElementById('btn-start-n3').innerText = '[ MULAI UJIAN ]';
+            document.getElementById('btn-hold-n3').style.display = 'block';
+            document.getElementById('btn-hold-n3').style.background = '#334155';
+            document.getElementById('n3-indicator').innerText = 'SIAP-SIAP...';
+            document.getElementById('n3-indicator').className = 'storm-indicator state-calm';
+            document.getElementById('n3-msg').style.color = 'var(--accent-cyan)';
+            document.getElementById('n3-msg').innerText = 'Ketahanan: 0%';
+            document.getElementById('n3-bar').style.width = '0%';
+            document.getElementById('timer-n3').style.width = '100%';
+            document.getElementById('timer-n3').style.background = 'var(--success)';
+            switchScene('scene-nyx', 'scene-nyx-mg3');
+        }
+
+        function resetNyx3() {
+            clearTrackedInterval(n3Interval); n3Interval = null;
+            n3Active = false; isHoldingN3 = false; n3Focus = 0; n3Time = 25000; n3State = 'calm';
+        }
+
+        function startNyx3() {
+            resetNyx3();
+            document.getElementById('btn-start-n3').style.display = 'none';
+            document.getElementById('btn-hold-n3').style.display = 'block';
+            n3Active = true; n3Focus = 0; n3State = 'calm'; n3Time = 25000;
+            updateN3Indicator();
+
+            n3Interval = trackInterval(() => {
+                if (!n3Active) return;
+                n3Time -= 50;
+                const pctTime = (n3Time / 25000) * 100;
+                document.getElementById('timer-n3').style.width = `${pctTime}%`;
+                document.getElementById('timer-n3').style.background = pctTime < 30 ? 'var(--danger)' : 'var(--success)';
+
+                if (Math.random() < 0.04) {
+                    n3State = (n3State === 'calm') ? 'storm' : 'calm';
+                    updateN3Indicator();
+                }
+
+                if (n3State === 'calm' && isHoldingN3) n3Focus += 0.8;
+                else if (n3State === 'storm' && isHoldingN3) n3Focus -= 3;
+                else if (n3State === 'calm' && !isHoldingN3) n3Focus -= 1;
+                else if (n3State === 'storm' && !isHoldingN3) n3Focus += 0.5;
+
+                if (n3Focus < 0) n3Focus = 0;
+                document.getElementById('n3-bar').style.width = `${n3Focus}%`;
+                document.getElementById('n3-msg').innerText = `Ketahanan: ${Math.floor(n3Focus)}%`;
+
+                if (n3Focus >= 100) {
+                    clearTrackedInterval(n3Interval); n3Interval = null; n3Active = false;
+                    document.getElementById('btn-hold-n3').style.display = 'none';
+                    document.getElementById('n3-msg').style.color = 'var(--success)';
+                    document.getElementById('n3-msg').innerText = '✨ BADAI DITAKLUKKAN!';
+                    trackTimeout(() => {
+                        switchScene('scene-nyx-mg3', 'scene-nyx');
+                        tandaiSelesaiKincir('Nyx');
+                    }, 1500);
+                } else if (n3Time <= 0) {
+                    clearTrackedInterval(n3Interval); n3Interval = null; n3Active = false;
+                    document.getElementById('btn-hold-n3').style.display = 'none';
+                    document.getElementById('n3-msg').style.color = 'var(--danger)';
+                    document.getElementById('n3-msg').innerText = '❌ TERSAPU BADAI! WAKTU HABIS.';
+                    document.getElementById('btn-start-n3').innerText = '[ COBA LAGI ]';
+                    document.getElementById('btn-start-n3').style.display = 'block';
+                }
+            }, 50);
+        }
+
+        function updateN3Indicator() {
+            const ind = document.getElementById('n3-indicator');
+            if (n3State === 'calm') {
+                ind.innerText = '🍃 TENANG (TAHAN!)';
+                ind.className = 'storm-indicator state-calm';
+            } else {
+                ind.innerText = '🌪️ SAMBARAN! (LEPAS!)';
+                ind.className = 'storm-indicator state-storm';
+            }
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', () => {
+            loadPlayerStats();
+        });
+    </script>
+</body>
+</html>
