@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ardhaqal - Gerbang Bumi | SAMDHI</title>
+    <style>
+        :root {
+            --earth-bg: radial-gradient(circle at center, #292524, #1c1917, #0c0a09);
+            --panel-glass: rgba(15, 23, 42, 0.85);
+            --gold-accent: #f59e0b;
+            --stone-gray: #94a3b8;
+            --text-main: #e2e8f0;
+            --danger-red: #ef4444;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--earth-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; color: var(--text-main);
+            touch-action: none; user-select: none;
+        }
+
+        /* AUTO LANDSCAPE HACK */
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            border-left: 4px solid var(--gold-accent);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #78350f);
+            border: 2px solid var(--gold-accent);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid var(--gold-accent);
+            color: var(--gold-accent); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--gold-accent); color: #000; box-shadow: 0 0 20px var(--gold-accent); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #0c0a09; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* Ambient */
+        .ambient-layer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none; z-index: 1;
+        }
+        .cloud {
+            position: absolute; background: rgba(255, 255, 255, 0.08);
+            filter: blur(40px); border-radius: 50%;
+            animation: drift infinite linear;
+        }
+        @keyframes drift {
+            from { transform: translateX(-20vw); }
+            to { transform: translateX(120vw); }
+        }
+
+        /* Map */
+        .map-wrapper {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1500px; z-index: 2;
+        }
+        svg {
+            width: 1200px; height: 800px;
+            transform: rotateX(60deg) rotateZ(-30deg) scale(1.1);
+            transform-style: preserve-3d;
+            transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1);
+            filter: drop-shadow(-20px 40px 20px rgba(0,0,0,0.8));
+        }
+        svg:hover { transform: rotateX(55deg) rotateZ(-25deg) scale(1.15); }
+
+        .land { fill: #8b5a2b; stroke: #3e2723; stroke-width: 5; filter: url(#rock-texture); }
+        .land-base { fill: #4e342e; transform: translateY(15px); }
+        .mountain { fill: #718096; stroke: #2d3748; stroke-width: 3; }
+        .mountain-peak { fill: #cbd5e1; }
+        .forest { fill: #276749; stroke: #1c4532; stroke-width: 2; }
+        .farm { fill: #b7791f; stroke: #744210; stroke-width: 2; }
+        .house { fill: #9b2c2c; stroke: #63171b; stroke-width: 2; }
+        .glow-crystal { fill: #48bb78; animation: pulse 2s infinite alternate; }
+
+        @keyframes pulse {
+            from { filter: drop-shadow(0 0 5px #48bb78); }
+            to { filter: drop-shadow(0 0 20px #48bb78) brightness(1.5); }
+        }
+
+        .region { cursor: pointer; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.4s; }
+        .region:hover { transform: translateY(-30px); filter: brightness(1.3) drop-shadow(0 20px 10px rgba(0,0,0,0.6)); }
+        .region:hover .hover-outline {
+            stroke: var(--gold-accent); stroke-width: 4; stroke-dasharray: 10;
+            animation: march 1s linear infinite;
+        }
+        @keyframes march { to { stroke-dashoffset: 20; } }
+
+        /* INFO PANEL */
+        .info-panel {
+            position: absolute; right: -420px; top: 50%; transform: translateY(-50%);
+            width: 360px; background: var(--panel-glass);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-left: 4px solid var(--gold-accent);
+            border-radius: 20px 0 0 20px;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(245, 158, 11, 0.1);
+            padding: 35px; z-index: 10;
+            transition: right 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .info-panel.active { right: 0; }
+        .info-panel h1 {
+            color: var(--gold-accent); font-size: 26px; text-transform: uppercase; letter-spacing: 2px;
+            margin-top: 0; border-bottom: 1px dashed rgba(245, 158, 11, 0.4); padding-bottom: 15px; font-weight: bold;
+        }
+        .subtitle { font-size: 13px; color: var(--stone-gray); letter-spacing: 1px; margin-bottom: 20px; display: block; font-style: italic;}
+        .daily-life {
+            background: rgba(0,0,0,0.5); border-radius: 15px; padding: 20px; margin-top: 25px;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+        .stone-btn {
+            margin-top: 30px; background: transparent;
+            border: 1px solid var(--gold-accent); color: var(--text-main); padding: 12px;
+            border-radius: 30px; cursor: pointer; width: 100%; transition: 0.3s;
+            font-size: 14px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;
+            font-family: inherit;
+        }
+        .stone-btn:hover { background: var(--gold-accent); color: #000; box-shadow: 0 0 20px var(--gold-accent); }
+
+        /* INSTRUCTION TOAST */
+        .instruction-toast {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); padding: 12px 25px; border-radius: 30px;
+            border: 1px solid var(--gold-accent); color: var(--gold-accent);
+            z-index: 10; letter-spacing: 1px; font-size: 14px;
+            animation: float 2s infinite alternate; pointer-events: none; transition: opacity 0.5s;
+            text-align: center; max-width: 90vw;
+        }
+        @keyframes float { from { bottom: 30px; } to { bottom: 40px; } }
+
+        /* QUEST TOAST */
+        .quest-toast {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.95); color: white; padding: 15px 30px;
+            border-radius: 30px; border: 1px solid var(--gold-accent); font-weight: bold;
+            z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.4s ease;
+            box-shadow: 0 5px 20px rgba(245, 158, 11, 0.3); letter-spacing: 1px; text-transform: uppercase;
+            text-align: center; max-width: 85vw;
+        }
+        .quest-toast.show { opacity: 1; top: 40px; }
+        .quest-toast.error { border-color: var(--danger-red); color: #fca5a5; box-shadow: 0 5px 20px rgba(239, 68, 68, 0.5); background: rgba(69, 10, 10, 0.95);}
+        .quest-toast.success { border-color: #22c55e; color: #bbf7d0; box-shadow: 0 5px 20px rgba(34, 197, 94, 0.5); background: rgba(10, 40, 20, 0.95);}
+
+        /* DANGER FLASH */
+        .danger-flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(239, 68, 68, 0.4); z-index: 9997;
+            pointer-events: none; opacity: 0; transition: opacity 0.2s;
+        }
+        .danger-flash.active { opacity: 1; animation: flash-warn 0.5s infinite alternate; }
+        @keyframes flash-warn { 0% { opacity: 0.2; } 100% { opacity: 0.8; } }
+
+        /* NPC OVERLAY */
+        #npc-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); z-index: 9998;
+            justify-content: center; align-items: flex-end;
+            padding-bottom: 40px; backdrop-filter: blur(5px); transition: opacity 0.5s ease;
+        }
+        .dialog-box {
+            width: 800px; max-width: 90%; background: linear-gradient(135deg, rgba(30, 20, 15, 0.95), rgba(15, 10, 5, 0.95));
+            border: 1px solid #78350f; border-top: 4px solid var(--gold-accent);
+            border-radius: 20px; padding: 25px 25px 25px 160px;
+            position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.9); min-height: 120px;
+        }
+        .npc-avatar {
+            position: absolute; left: -20px; bottom: 0; width: 150px; height: 180px;
+            background: #1c1917; border-radius: 20px 20px 0 0; border: 1px solid #78350f; border-bottom: none;
+            display: flex; justify-content: center; align-items: center; font-size: 60px;
+            box-shadow: 5px 0 15px rgba(245, 158, 11, 0.2); animation: float-avatar 4s ease-in-out infinite alternate;
+        }
+        @keyframes float-avatar { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+        .npc-name {
+            position: absolute; top: -20px; left: 160px; background: var(--gold-accent); color: #000;
+            padding: 5px 20px; font-weight: bold; font-size: 16px; letter-spacing: 3px;
+            text-transform: uppercase; border-radius: 20px; box-shadow: 0 5px 15px rgba(245, 158, 11, 0.4);
+        }
+        .dialog-text { color: #e2e8f0; font-size: 18px; line-height: 1.6; margin-bottom: 20px; min-height: 60px; font-style: italic;}
+        .dialog-choices { display: none; gap: 15px; justify-content: flex-end; }
+        .choice-btn {
+            background: rgba(0,0,0,0.5); border: 1px solid var(--gold-accent); color: var(--gold-accent); padding: 10px 20px;
+            font-size: 14px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+            transition: all 0.3s; border-radius: 20px; font-weight: bold; font-family: inherit;
+        }
+        .choice-btn:hover { background: var(--gold-accent); color: #000; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(245, 158, 11, 0.4); }
+        .choice-btn.danger { border-color: #f87171; color: #f87171; }
+        .choice-btn.danger:hover { background: #ef4444; color: #fff; box-shadow: 0 5px 15px rgba(239, 68, 68, 0.4); }
+
+        @media (max-width: 700px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .info-panel { width: 85vw; padding: 20px; }
+            .dialog-box { padding: 20px 20px 20px 120px; }
+            .npc-avatar { width: 110px; height: 140px; font-size: 44px; }
+            .npc-name { left: 120px; font-size: 13px; }
+            .dialog-text { font-size: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div id="danger-screen" class="danger-flash"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🪨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🌾 0 · 🪵 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="leaveIsland()">← Kembali</button>
+
+        <div class="ambient-layer">
+            <div class="cloud" style="width: 300px; height: 150px; top: 10%; animation-duration: 40s;"></div>
+            <div class="cloud" style="width: 500px; height: 200px; top: 50%; animation-duration: 60s; animation-delay: -20s;"></div>
+            <div class="cloud" style="width: 250px; height: 100px; top: 80%; animation-duration: 35s; animation-delay: -10s;"></div>
+        </div>
+
+        <div id="quest-toast" class="quest-toast">Membaca Relief Kuno...</div>
+
+        <div class="instruction-toast" id="toast">
+            Arahkan pandangan (Hover) untuk efek 3D. Ketuk wilayah untuk membuka arsip.
+        </div>
+
+        <div class="map-wrapper">
+            <svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">
+
+                <defs>
+                    <filter id="rock-texture">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" result="noise" />
+                        <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.3 0" in="noise" result="coloredNoise" />
+                        <feBlend in="SourceGraphic" in2="coloredNoise" mode="multiply" />
+                    </filter>
+                </defs>
+
+                <path class="land-base" d="M 150 400 C 100 200, 300 50, 600 100 C 850 150, 950 350, 800 550 C 650 700, 300 650, 150 400 Z" />
+                <path class="land" d="M 150 400 C 100 200, 300 50, 600 100 C 850 150, 950 350, 800 550 C 650 700, 300 650, 150 400 Z" />
+                <path d="M 600 100 C 550 300, 400 400, 450 670" stroke="#0ea5e9" stroke-width="18" fill="none" stroke-linecap="round" filter="drop-shadow(0 2px 5px rgba(0,0,0,0.5))"/>
+
+                <g class="region" onclick="showRegion('tambang')">
+                    <rect x="540" y="70" width="220" height="150" fill="transparent" class="hover-outline" />
+                    <polygon class="mountain" points="550,150 600,30 650,150" />
+                    <polygon class="mountain-peak" points="600,30 585,65 615,65" />
+                    <polygon class="mountain" points="620,170 680,20 740,170" />
+                    <polygon class="mountain-peak" points="680,20 660,65 700,65" />
+                    <path d="M 650 170 Q 680 100 710 170 Z" fill="#1a202c" />
+                    <circle class="glow-crystal" cx="680" cy="150" r="8" />
+                    <circle class="glow-crystal" cx="670" cy="160" r="5" />
+                    <circle class="glow-crystal" cx="690" cy="155" r="6" />
+                </g>
+
+                <g class="region" onclick="showRegion('pertanian')">
+                    <rect x="180" y="220" width="200" height="180" fill="transparent" class="hover-outline" />
+                    <rect x="200" y="250" width="60" height="40" class="farm" rx="5" />
+                    <rect x="270" y="250" width="80" height="40" class="farm" rx="5" />
+                    <rect x="200" y="300" width="150" height="50" class="farm" rx="5" />
+                    <line x1="210" y1="250" x2="210" y2="290" stroke="#744210" stroke-width="2" />
+                    <line x1="230" y1="250" x2="230" y2="290" stroke="#744210" stroke-width="2" />
+                    <line x1="280" y1="250" x2="280" y2="290" stroke="#744210" stroke-width="2" />
+                    <rect x="305" y="280" width="10" height="40" fill="#4a5568" />
+                    <circle cx="310" cy="280" r="20" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-dasharray="10 5" />
+                </g>
+
+                <g class="region" onclick="showRegion('pemukiman')">
+                    <circle cx="480" cy="420" r="90" fill="transparent" class="hover-outline" />
+                    <polygon class="house" points="430,390 450,360 470,390" />
+                    <rect x="435" y="390" width="30" height="30" fill="#e2e8f0" />
+                    <rect x="445" y="405" width="10" height="15" fill="#4a5568" />
+                    <polygon class="house" points="480,380 500,340 520,380" />
+                    <rect x="485" y="380" width="30" height="40" fill="#e2e8f0" />
+                    <rect x="495" y="400" width="10" height="20" fill="#4a5568" />
+                    <circle cx="450" cy="350" r="5" fill="rgba(255,255,255,0.5)" filter="blur(2px)" />
+                    <circle cx="500" cy="330" r="8" fill="rgba(255,255,255,0.5)" filter="blur(3px)" />
+                    <circle cx="515" cy="425" r="15" fill="#4a5568" />
+                    <circle cx="515" cy="425" r="8" fill="#f6ad55" filter="drop-shadow(0 0 10px #f6ad55)" />
+                </g>
+
+                <g class="region" onclick="showRegion('hutan')">
+                    <circle cx="750" cy="380" r="100" fill="transparent" class="hover-outline" />
+                    <circle cx="700" cy="350" r="25" class="forest" filter="drop-shadow(5px 5px 2px rgba(0,0,0,0.5))" />
+                    <circle cx="730" cy="320" r="30" class="forest" filter="drop-shadow(5px 5px 2px rgba(0,0,0,0.5))" />
+                    <circle cx="760" cy="360" r="35" class="forest" filter="drop-shadow(5px 5px 2px rgba(0,0,0,0.5))" />
+                    <circle cx="720" cy="390" r="28" class="forest" filter="drop-shadow(5px 5px 2px rgba(0,0,0,0.5))" />
+                    <circle cx="770" cy="400" r="30" class="forest" filter="drop-shadow(5px 5px 2px rgba(0,0,0,0.5))" />
+                </g>
+
+                <g class="region" onclick="showRegion('pelabuhan')">
+                    <rect x="580" y="550" width="180" height="120" fill="transparent" class="hover-outline" />
+                    <rect x="620" y="580" width="25" height="70" fill="#744210" rx="2" />
+                    <rect x="680" y="560" width="25" height="90" fill="#744210" rx="2" />
+                    <path d="M 630 660 L 720 660 L 690 690 L 640 690 Z" fill="#4a5568" />
+                    <path d="M 680 600 Q 720 630 680 655 Z" fill="#f8fafc" />
+                    <path d="M 675 610 Q 640 630 675 655 Z" fill="#e2e8f0" />
+                    <line x1="678" y1="580" x2="678" y2="660" stroke="#f59e0b" stroke-width="3" />
+                </g>
+
+            </svg>
+        </div>
+
+        <div class="info-panel" id="sidePanel">
+            <h1 id="r-title">Judul Wilayah</h1>
+            <span class="subtitle" id="r-subtitle">TERRITORY DATA // ARCHIVED</span>
+
+            <p id="r-desc" style="line-height: 1.7; font-size: 14px; color: #cbd5e1;">
+                Menyibak debu sejarah...
+            </p>
+
+            <div class="daily-life">
+                <strong style="color: var(--gold-accent); font-size: 14px; display: flex; align-items: center; letter-spacing: 1px;">
+                    <span style="font-size: 18px; margin-right: 8px;">🪨</span> Sifat Memori (Si)
+                </strong>
+                <p id="r-daily" style="font-size: 13px; color: #e2e8f0; margin-bottom: 0; margin-top: 10px; line-height: 1.6;">_</p>
+            </div>
+
+            <button class="stone-btn" id="btn-action-panel" onclick="closePanel()">Tutup Arsip</button>
+        </div>
+
+        <div id="npc-overlay">
+            <div class="dialog-box">
+                <div class="npc-avatar" id="npc-icon">👤</div>
+                <div class="npc-name" id="npc-name-tag">PENJAGA GERBANG</div>
+                <div class="dialog-text" id="dialog-content"></div>
+
+                <div class="dialog-choices" id="dialog-actions">
+                    <button class="choice-btn danger" onclick="leaveIsland()">[ MUNDUR (KELUAR) ]</button>
+                    <button class="choice-btn" id="btn-enter" onclick="enterIsland()">[ SAYA MENGERTI ]</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL INDEX (GERBANG)
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== DATABASE WILAYAH (Si LORE) =====
+        const db = {
+            'tambang': {
+                t: 'Tambang Kristal', s: 'Area Ketekunan & Stamina',
+                d: 'Area pegunungan berlapis batu granit. Generasi demi generasi telah menggali di sini menggunakan metode tradisional yang tidak pernah berubah karena terbukti aman dan mutlak.',
+                l: 'Stamina dan Konsistensi (Endurance). Orang Si memiliki ketahanan fisik dan mental luar biasa untuk rutinitas repetitif. Mereka terus memukul batu yang sama hingga membuahkan hasil, tanpa mengeluh.'
+            },
+            'pertanian': {
+                t: 'Lembah Gandum Emas', s: 'Pusat Memori Musim',
+                d: 'Sistem agrikultur presisi yang diturunkan dari leluhur. Jadwal tanam dan panen dihitung berdasarkan arsip cuaca yang dicatat secara detail selama ratusan tahun.',
+                l: 'Memori Detail (Detail-Oriented). Pekerja di sini mengingat setiap detail pola tanah dan cuaca. Mereka bekerja sesuai prosedur (SOP) baku yang terbukti sukses di masa lalu, menolak eksperimen berisiko.'
+            },
+            'pemukiman': {
+                t: 'Benteng Kota Pusat', s: 'Pusat Tradisi, Hierarki & Inovasi Logam',
+                d: 'Pusat komando berbatu kokoh. Alun-alunnya berisi patung leluhur dan fasilitas perbengkelan untuk crafting. Segala keputusan diambil berdasarkan preseden historis.',
+                l: 'Tradisi dan Ketaatan (Rules & Conformity). Kehidupan diatur oleh hukum adat yang ketat. Menghormati yang lebih tua (senioritas) dan menjalankan kewajiban dengan setia adalah nilai tertinggi warga kota.'
+            },
+            'hutan': {
+                t: 'Hutan Kayu Batu', s: 'Area Konservasi Sejarah',
+                d: 'Hutan konservasi kuno yang tak boleh ditebang sembarangan. Pohon-pohonnya keras seperti batu, menyimpan ukiran sejarah dari awal mula berdirinya Ardhaqal.',
+                l: 'Pelestarian (Preservation). Introverted Sensing cenderung menyimpan dan merawat apa yang sudah ada. Mengubah tatanan hutan ini dianggap penghinaan terhadap masa lalu.'
+            },
+            'pelabuhan': {
+                t: 'Dermaga Perdagangan', s: 'Gerbang Bukti Fisik',
+                d: 'Tempat bertukarnya hasil bumi. Sistem barter dan pencatatan buku besar dijaga ketat tanpa satupun angka yang terlewat. Semua janji harus tertulis hitam di atas putih.',
+                l: 'Keandalan & Realitas (Reliability). Mereka hanya percaya pada bukti fisik, pengalaman masa lalu, dan rekam jejak. Jika kau pernah melanggar kontrak sekali, kau tak akan pernah dipercaya lagi.'
+            }
+        };
+
+        // ===== STATE =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            iron: 0, wheat: 0, wood: 0, meat: 0, crystal: 0,
+            forestUnlocked: false, portUnlocked: false,
+            questStep: 0
+        };
+
+        // ===== LOAD / SAVE =====
+        function syncGlobalInventory(stats) {
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = stats.hp;
+                globalInv.maxHp = stats.maxHp;
+                globalInv.level = stats.level;
+                globalInv.day = stats.day;
+                globalInv.ardhaqalIron = stats.iron;
+                globalInv.ardhaqalWheat = stats.wheat;
+                globalInv.ardhaqalWood = stats.wood;
+                globalInv.ardhaqalMeat = stats.meat;
+                globalInv.ardhaqalCrystal = stats.crystal;
+                globalInv.ardhaqalForestUnlocked = stats.forestUnlocked;
+                globalInv.ardhaqalPortUnlocked = stats.portUnlocked;
+                globalInv.ardhaqalQuestStep = stats.questStep;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadSaveData() {
+            // Validasi pulau sebelumnya (Vayurah harus COMPLETED)
+            const vayurahDone = (localStorage.getItem('GlobalProgression_Vayurah') === 'COMPLETED')
+                             || (localStorage.getItem('playerInventory')
+                                 && (JSON.parse(localStorage.getItem('playerInventory') || '{}').vayurahDermaga === true))
+                             || (localStorage.getItem('vayurahVillageSave')
+                                 && (JSON.parse(localStorage.getItem('vayurahVillageSave') || '{}').dermaga === true));
+
+            if (!vayurahDone) {
+                showToast("Vayurah belum kau tuntaskan. Tanah Ardhaqal menolak langkahmu yang belum teruji.", "error");
+                trackTimeout(() => { window.location.href = '../index.html'; }, 2200);
+                return;
+            }
+
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    // Normalisasi key global → lokal
+                    if (parsed.ardhaqalIron !== undefined) playerStats.iron = parsed.ardhaqalIron;
+                    if (parsed.ardhaqalWheat !== undefined) playerStats.wheat = parsed.ardhaqalWheat;
+                    if (parsed.ardhaqalWood !== undefined) playerStats.wood = parsed.ardhaqalWood;
+                    if (parsed.ardhaqalMeat !== undefined) playerStats.meat = parsed.ardhaqalMeat;
+                    if (parsed.ardhaqalCrystal !== undefined) playerStats.crystal = parsed.ardhaqalCrystal;
+                    if (parsed.ardhaqalForestUnlocked !== undefined) playerStats.forestUnlocked = parsed.ardhaqalForestUnlocked;
+                    if (parsed.ardhaqalPortUnlocked !== undefined) playerStats.portUnlocked = parsed.ardhaqalPortUnlocked;
+                    if (parsed.ardhaqalQuestStep !== undefined) playerStats.questStep = parsed.ardhaqalQuestStep;
+                } catch (e) {
+                    console.warn('Save corrupt, mulai baru.', e);
+                    try { localStorage.removeItem('ardhaqalVillageSave'); } catch (_) {}
+                }
+            }
+
+            refreshHUD();
+
+            if (playerStats.questStep >= 2) {
+                document.getElementById('npc-overlay').style.display = 'none';
+                showToast(`Batu pijakan solid. Hari ke-${playerStats.day}`, "info");
+            } else if (playerStats.questStep === 1) {
+                // Sudah lewat gatekeeper, tapi belum lapor ke Benteng
+                document.getElementById('npc-overlay').style.display = 'none';
+                showToast("Lapor ke Benteng Kota Pusat untuk memulai tugas.", "info");
+            } else {
+                trackTimeout(initGateDialog, 500);
+            }
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.iron || 0} · 🌾 ${playerStats.wheat || 0} · 🪵 ${playerStats.wood || 0}`;
+        }
+
+        // ===== TOAST =====
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('quest-toast');
+            toast.innerText = message;
+            toast.className = 'quest-toast';
+            if (type === 'success') toast.classList.add('success');
+            if (type === 'error') toast.classList.add('error');
+            toast.classList.add('show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = trackTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        // ===== ROUTING =====
+        let currentSelectedRegion = '';
+        let isRouting = false;
+
+        function showRegion(id) {
+            if (isRouting) return;
+            const toastInfo = document.getElementById('toast');
+            if (toastInfo) toastInfo.style.opacity = '0';
+
+            currentSelectedRegion = id;
+            const panel = document.getElementById('sidePanel');
+
+            document.getElementById('r-title').innerText = db[id].t;
+            document.getElementById('r-subtitle').innerText = db[id].s;
+            document.getElementById('r-desc').innerText = db[id].d;
+            document.getElementById('r-daily').innerText = db[id].l;
+
+            const btn = document.getElementById('btn-action-panel');
+            btn.innerText = `[ MASUK KE ${db[id].t.toUpperCase()} ]`;
+            btn.onclick = () => { enterRegion(id); };
+
+            panel.classList.add('active');
+        }
+
+        function closePanel() {
+            document.getElementById('sidePanel').classList.remove('active');
+        }
+
+        function fadeAndGo(url) {
+            if (isRouting) return;
+            isRouting = true;
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function triggerRandomEncounter() {
+            isRouting = true;
+            document.getElementById('danger-screen').classList.add('active');
+            showToast("🚨 BAHAYA! Ada monster menghadang di perjalanan!", "error");
+            try { localStorage.setItem('ardhaqal_boss_fight', 'false'); } catch (e) {}
+            trackTimeout(() => { fadeAndGo('combat.html'); }, 1500);
+        }
+
+        function enterRegion(id) {
+            if (isRouting) return;
+            closePanel();
+
+            if (playerStats.questStep < 2) {
+                if (id !== 'pemukiman') {
+                    showToast("⛔ AKSES DITOLAK: Laporkan dirimu ke Benteng Kota Pusat terlebih dahulu!", "error");
+                    return;
+                } else {
+                    bukaDialogTetua();
+                    return;
+                }
+            }
+
+            if (id === 'pemukiman') {
+                showToast("Berjalan menuju Benteng Kota Pusat...");
+                fadeAndGo('pemukiman.html');
+            }
+            else if (id === 'tambang' || id === 'pertanian') {
+                if (Math.random() < 0.3) {
+                    triggerRandomEncounter();
+                } else {
+                    showToast(`Memulai rutinitas di ${db[id].t}...`, "success");
+                    fadeAndGo(`${id}.html`);
+                }
+            }
+            else if (id === 'hutan') {
+                if (playerStats.forestUnlocked) {
+                    if (Math.random() < 0.4) {
+                        triggerRandomEncounter();
+                    } else {
+                        showToast("Memasuki Hutan Kayu Batu secara perlahan...", "success");
+                        fadeAndGo('hutan.html');
+                    }
+                } else {
+                    showToast("⛔ TERKUNCI: Tetua belum memberimu izin memasuki Hutan!", "error");
+                }
+            }
+            else if (id === 'pelabuhan') {
+                if (playerStats.portUnlocked) {
+                    showToast("Menelusuri bukti kontrak di Dermaga...", "success");
+                    fadeAndGo('pelabuhan.html');
+                } else {
+                    showToast("⛔ TERKUNCI: Area Dermaga ditutup. Selesaikan evaluasi Tetua!", "error");
+                }
+            }
+        }
+
+        // ===== TYPEWRITER =====
+        let i = 0; const speed = 30; let textTarget = ""; let isTyping = false;
+        let typeTimeout = null;
+
+        function initGateDialog() {
+            textTarget = '"Berhenti di situ! Pakaianmu aneh dan gerak-gerikmu tidak bisa diprediksi," gertak Penjaga Gerbang.\n"Selamat datang di Pulau Ardhaqal. Karena kamu adalah pendatang asing, prosedur kami mewajibkanmu melapor ke Balai Desa di Benteng Kota Pusat.\nJika kamu berkeliaran tanpa izin dan melanggar tradisi kami, kamu akan diusir."';
+
+            document.getElementById('npc-name-tag').innerText = 'PENJAGA GERBANG';
+            document.getElementById('npc-name-tag').style.color = '#e1b12c';
+            document.getElementById('btn-enter').style.borderColor = '#e1b12c';
+            document.getElementById('btn-enter').style.color = '#e1b12c';
+            document.getElementById('npc-icon').innerText = '🪨';
+            document.querySelector('.dialog-box').style.borderTopColor = '#e1b12c';
+            document.getElementById('dialog-actions').style.display = 'none';
+
+            isTyping = true;
+            document.getElementById('npc-overlay').style.display = 'flex';
+            trackTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+
+            typeWriter();
+        }
+
+        function typeWriter() {
+            if (isUnloading) return;
+            if (i < textTarget.length) {
+                let char = textTarget.charAt(i);
+                if (char === '\n') {
+                    document.getElementById("dialog-content").innerHTML += '<br><br>';
+                } else {
+                    document.getElementById("dialog-content").innerHTML += char;
+                }
+                i++;
+                typeTimeout = trackTimeout(typeWriter, speed);
+            } else {
+                isTyping = false;
+                document.getElementById("dialog-actions").style.display = "flex";
+            }
+        }
+
+        function resetTyping(newText) {
+            if (typeTimeout) clearTimeout(typeTimeout);
+            i = 0; textTarget = newText; isTyping = true;
+            document.getElementById("dialog-content").innerHTML = "";
+            document.getElementById("dialog-actions").style.display = "none";
+            typeWriter();
+        }
+
+        function enterIsland() {
+            if (isTyping) return;
+            playerStats.questStep = 1;
+            saveData();
+            document.getElementById('npc-overlay').style.opacity = '0';
+            trackTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+            showToast("QUEST BARU: Buka arsip dan klik [Benteng Kota Pusat] untuk melapor!");
+        }
+
+        function bukaDialogTetua() {
+            document.getElementById('npc-overlay').style.display = 'flex';
+            trackTimeout(() => { document.getElementById('npc-overlay').style.opacity = '1'; }, 10);
+
+            document.getElementById('npc-name-tag').innerText = 'MAJELIS TETUA ARDHAQAL';
+            document.getElementById('npc-name-tag').style.color = '#c23616';
+            document.getElementById('npc-icon').innerText = '🏛️';
+            document.querySelector('.dialog-box').style.borderTopColor = '#c23616';
+
+            const dialogTetua = '"Kamu berani masuk ke balai leluhur kami," ucap Tetua Tertinggi dengan suara berat.\n"Di Ardhaqal, nilai seseorang diukur dari kerja keras dan ketaatannya pada prosedur. Buktikan nilaimu. Mulailah bekerja di Tambang Kristal atau Lembah Gandum Emas secara rutin setiap hari.\nJika catatan kerjamu konsisten, temui aku lagi di Balai Kota!"';
+            resetTyping(dialogTetua);
+
+            document.getElementById("dialog-actions").innerHTML = `
+                <button class="choice-btn" style="border-color: #f59e0b; color: #f59e0b;" onclick="selesaiIntro()">[ TERIMA TUGAS RUTIN ]</button>
+            `;
+        }
+
+        function selesaiIntro() {
+            if (isTyping) return;
+            playerStats.questStep = 2;
+            saveData();
+            document.getElementById('npc-overlay').style.opacity = '0';
+            trackTimeout(() => { document.getElementById('npc-overlay').style.display = 'none'; }, 500);
+            showToast("Terdaftar sebagai pekerja. Area Tambang dan Pertanian dibuka!", "success");
+        }
+
+        function leaveIsland() {
+            saveData();
+            fadeAndGo('../index.html');
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', loadSaveData);
+    </script>
+</body>
+</html>

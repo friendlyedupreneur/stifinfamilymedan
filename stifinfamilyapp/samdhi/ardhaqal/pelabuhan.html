@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pelabuhan Ardhaqal - Keberangkatan | SAMDHI</title>
+    <style>
+        :root {
+            --ocean-blue: #0984e3; --deep-water: #0652dd; --wood-deck: #d35400;
+            --wood-dark: #834c24; --deck-light: #e67e22; --gold: #f1c40f;
+            --danger: #e74c3c; --text-light: #f5f6fa; --navy: #2c3e50;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, sans-serif; background: radial-gradient(circle at bottom, var(--ocean-blue) 0%, #000 100%); display: flex; justify-content: center; align-items: center; color: var(--text-light); overflow: hidden; touch-action: none; user-select: none; }
+        #game-wrapper { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        @media screen and (orientation: portrait) {
+            #game-wrapper { transform: rotate(90deg); transform-origin: left top; width: 100vh; height: 100vw; left: 100%; }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud { position: fixed; top: 12px; left: 12px; z-index: 9500; display: flex; align-items: center; gap: 10px; background: var(--hud-bg); border: 1px solid rgba(245, 158, 11, 0.55); border-left: 4px solid var(--gold); border-radius: 14px; padding: 8px 14px 8px 10px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6); min-width: 210px; color: #f8fafc; }
+        #player-hud .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; background: radial-gradient(circle at 30% 30%, #0984e3, #0652dd); border: 2px solid var(--gold); box-shadow: 0 0 12px rgba(245, 158, 11, 0.6); }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name { font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #fed7aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #player-hud .hud-hp-bar { height: 8px; width: 100%; background: rgba(255,255,255,0.15); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+        #player-hud .hud-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f59e0b, #fbbf24); border-radius: 4px; transition: width 0.3s ease; }
+        #player-hud .hud-hp-text { font-size: 10px; color: #fed7aa; margin-top: 2px; display: flex; justify-content: space-between; gap: 6px; }
+        #player-hud .hud-res { font-size: 10px; color: #fdba74; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back { position: fixed; top: 12px; right: 12px; z-index: 9500; background: rgba(0, 0, 0, 0.75); border: 2px solid var(--gold); color: var(--gold); padding: 9px 16px; border-radius: 30px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: 0.15s; font-family: inherit; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+        #btn-back:hover { background: var(--gold); color: #000; box-shadow: 0 0 20px var(--gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay { position: fixed; inset: 0; background: #0c0a09; z-index: 10000; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* GLOBAL BUTTON */
+        .btn-action { background: var(--ocean-blue); color: white; border: 2px solid #fff; padding: 12px; width: 100%; border-radius: 5px; font-weight: bold; cursor: pointer; margin-top: 15px; text-transform: uppercase; transition: 0.2s; font-family: inherit; }
+        .btn-action:hover { background: var(--deep-water); transform: scale(1.02); }
+        .btn-action:disabled { background: #bdc3c7; color: #7f8fa6; cursor: not-allowed; border-color: #bdc3c7; transform: none; }
+
+        /* SCENE */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* INTRO */
+        #scene-intro { background: linear-gradient(to bottom, #74b9ff 20%, var(--ocean-blue) 80%); }
+        .port-view { width: 600px; max-width: 90%; height: 300px; background: rgba(0,0,0,0.1); border-radius: 10px; margin-bottom: 30px; position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 10px solid var(--wood-dark); }
+        .water-wave { position: absolute; bottom: 0; width: 200%; height: 50%; background: var(--deep-water); border-radius: 40% 40% 0 0; animation: wave-move 4s infinite linear; opacity: 0.8; }
+        .water-wave:nth-child(2) { bottom: -20px; background: #0984e3; animation: wave-move 5s infinite linear reverse; }
+        .ship-silhouette { position: absolute; bottom: 20%; left: 50%; transform: translateX(-50%); font-size: 100px; animation: float-ship 3s infinite alternate ease-in-out; }
+        @keyframes wave-move { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+        @keyframes float-ship { from { transform: translateX(-50%) translateY(0) rotate(-2deg); } to { transform: translateX(-50%) translateY(-10px) rotate(2deg); } }
+        .btn-start { background: var(--wood-deck); color: white; border: 4px solid #fff; padding: 15px 40px; font-size: 24px; font-weight: bold; border-radius: 5px; cursor: pointer; box-shadow: 0 10px 20px rgba(211, 84, 0, 0.4); transition: 0.3s; text-transform: uppercase; font-family: inherit; }
+        .btn-start:hover { transform: scale(1.1); box-shadow: 0 15px 30px rgba(211, 84, 0, 0.6); }
+
+        /* LOBBY */
+        .lobby-board { width: 750px; max-width: 90%; background: rgba(255,255,255,0.95); border: 10px solid var(--wood-dark); border-radius: 10px; padding: 30px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); color: var(--navy); }
+        .npc-dargos { font-size: 100px; margin-bottom: 20px; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.3)); }
+        .dialog-box { background: #ecf0f1; padding: 20px; border-radius: 10px; border: 2px dashed var(--ocean-blue); margin-bottom: 30px; font-style: italic; font-weight: 500; }
+        .path-container { display: flex; gap: 20px; }
+        .path-card { flex: 1; background: #fff; padding: 20px; border: 2px solid #bdc3c7; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .path-card:hover { border-color: var(--ocean-blue); transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .path-icon { font-size: 40px; margin-bottom: 10px; }
+
+        /* QUEST */
+        .quest-container { width: 900px; max-width: 95%; background: #fff; border: 15px solid var(--wood-dark); border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); display: flex; color: var(--navy); }
+        .npc-panel { flex: 1; border-right: 4px dashed #bdc3c7; padding: 30px; display: flex; flex-direction: column; align-items: center; background: #ecf0f1; }
+        .npc-avatar { font-size: 80px; margin-bottom: 15px; background: var(--ocean-blue); width: 120px; height: 120px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 5px solid #fff; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .npc-chat { background: #fff; padding: 15px; border-radius: 10px; font-size: 14px; line-height: 1.6; border: 1px solid #bdc3c7; text-align: center; font-weight: bold; }
+        .quest-panel { flex: 2; padding: 30px; overflow-y: auto; }
+        .quest-card { background: #f8f9fa; border: 2px solid #bdc3c7; border-left: 8px solid var(--ocean-blue); padding: 20px; border-radius: 5px; margin-bottom: 15px; }
+        .q-title { font-size: 18px; font-weight: bold; margin: 0 0 10px 0; display: flex; justify-content: space-between; }
+
+        /* MG1 CONVEYOR */
+        .conveyor-area { width: 100%; height: 200px; background: #ecf0f1; border: 3px solid #7f8fa6; border-radius: 8px; position: relative; overflow: hidden; margin-top: 15px; border-bottom: 10px solid #95a5a6; transition: border-color 0.2s; }
+        .belt-item { position: absolute; font-size: 40px; top: 50%; transform: translateY(-50%); cursor: pointer; user-select: none; transition: 0.1s; }
+        .belt-item:active { transform: translateY(-50%) scale(0.8); }
+        .distraction-person { position: absolute; font-size: 80px; bottom: 0; z-index: 10; pointer-events: none; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); }
+        @keyframes slide-right { from { left: -50px; } to { left: 100%; } }
+        @keyframes slide-left { from { left: 100%; } to { left: -100px; } }
+
+        /* MG2 CARGO */
+        .cargo-board { background: var(--navy); padding: 20px; border-radius: 10px; border: 5px solid var(--ocean-blue); text-align: center; width: 100%; box-sizing: border-box; margin-top: 15px; }
+        .ship-balance-container { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; height: 140px; border-bottom: 5px solid #7f8fa6; position: relative; transition: transform 0.5s; }
+        .ship-side { width: 45%; background: rgba(255,255,255,0.05); border: 2px dashed #7f8fa6; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px; box-sizing: border-box; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+        .ship-side:hover { background: rgba(255,255,255,0.1); }
+        .weight-display { font-size: 24px; font-weight: bold; margin-bottom: 10px; color: #fff; }
+        .cargo-item { background: var(--wood-deck); border: 1px solid #fff; border-radius: 5px; padding: 5px; margin-top: 3px; font-size: 11px; font-weight: bold; cursor: pointer; color: #fff; }
+        .c-iron { background: #7f8fa6; } .c-wood { background: #8e44ad; } .c-wheat { background: #f1c40f; color: #000; }
+        .inventory { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; background: #1a252f; padding: 15px; border-radius: 5px; min-height: 40px; }
+
+        /* DECISION */
+        #scene-decision { background: rgba(0,0,0,0.95); z-index: 30; }
+        .decision-title { font-size: 40px; color: var(--gold); margin-bottom: 40px; text-transform: uppercase; text-shadow: 0 0 20px var(--gold); text-align: center; }
+        .decision-container { display: flex; gap: 40px; }
+        .decision-card { width: 300px; max-width: 40vw; background: var(--navy); border: 2px solid #7f8fa6; border-radius: 10px; padding: 30px; text-align: center; cursor: pointer; transition: 0.4s; }
+        .decision-card:hover { transform: translateY(-15px); box-shadow: 0 15px 30px rgba(0,0,0,0.5); border-color: #fff; }
+        .dc-stay { border-color: #27ae60; } .dc-stay:hover { box-shadow: 0 15px 30px rgba(39, 174, 96, 0.4); border-color: #2ecc71; }
+        .dc-leave { border-color: var(--ocean-blue); } .dc-leave:hover { box-shadow: 0 15px 30px rgba(9, 132, 227, 0.4); border-color: #74b9ff; }
+        .dc-icon { font-size: 80px; margin-bottom: 20px; }
+        .dc-title { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
+        .dc-desc { font-size: 14px; color: #bdc3c7; line-height: 1.5; }
+
+        @media (max-width: 768px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .quest-container { flex-direction: column; width: 95vw; }
+            .npc-panel { border-right: none; border-bottom: 4px dashed #bdc3c7; padding: 15px; }
+            .npc-avatar { width: 70px; height: 70px; font-size: 40px; margin-bottom: 8px; }
+            .npc-chat { font-size: 11px; padding: 8px; }
+            .quest-panel { padding: 15px; }
+            .path-container { flex-direction: column; }
+            .decision-container { flex-direction: column; gap: 15px; }
+            .decision-card { width: 85vw; max-width: 85vw; padding: 15px; }
+            .decision-title { font-size: 24px; margin-bottom: 20px; }
+            .dc-icon { font-size: 50px; margin-bottom: 10px; }
+            .ship-balance-container { height: 100px; }
+            .weight-display { font-size: 16px; }
+            .cargo-item { font-size: 9px; padding: 3px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">⚓</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🧱 0 · 💎 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeBalai()">← Kembali</button>
+
+        <!-- ===== SCENE INTRO ===== -->
+        <div id="scene-intro" class="scene scene-active">
+            <h1 style="color: #fff; font-size: 36px; text-transform: uppercase; text-shadow: 2px 2px 0px #000; text-align: center;">Dermaga Pesisir Ardhaqal</h1>
+            <div class="port-view">
+                <div class="water-wave"></div>
+                <div class="water-wave"></div>
+                <div class="ship-silhouette">⛵</div>
+            </div>
+            <button class="btn-start" onclick="keLobby()">[ MENUJU DERMAGA ]</button>
+        </div>
+
+        <!-- ===== SCENE LOBBY ===== -->
+        <div id="scene-lobby" class="scene scene-hidden">
+            <div class="lobby-board">
+                <div class="npc-dargos">👳‍♂️</div>
+                <h2 style="color: var(--navy); margin-top: 0;">DARGOS - Sang Pedagang</h2>
+                <div class="dialog-box" id="dargos-dialog">
+                    "Ahoy! Kapal besar siap berlayar, tapi kargo kita berantakan. Spiragor kewalahan mengatur alur barang masuk karena terlalu banyak orang lalu-lalang. Enkrald juga pusing menyeimbangkan muatan di lambung kapal. Siapa yang ingin kau bantu lebih dulu?"
+                </div>
+                <div class="path-container" id="dargos-paths">
+                    <div class="path-card" onclick="pilihSpiragor()">
+                        <div class="path-icon">📦</div>
+                        <h3 style="color: var(--ocean-blue); margin-bottom: 5px;">BANTU SPIRAGOR</h3>
+                        <p style="font-size: 12px; color: #7f8fa6;">Pindahkan muatan. Atur alur pengiriman & Jaga fokus di tengah ramai.</p>
+                    </div>
+                    <div class="path-card" onclick="pilihEnkrald()">
+                        <div class="path-icon">⚖️</div>
+                        <h3 style="color: var(--wood-deck); margin-bottom: 5px;">BANTU ENKRALD</h3>
+                        <p style="font-size: 12px; color: #7f8fa6;">Angkut & Distribusi. Jaga aliran keseimbangan beban di lambung kapal.</p>
+                    </div>
+                </div>
+                <button class="btn-action" id="btn-takdir" style="display: none; background: #8e44ad; font-size: 18px;" onclick="bukaKeputusan()">[ TENTUKAN TAKDIRMU ]</button>
+            </div>
+        </div>
+
+        <!-- ===== SCENE SPIRAGOR ===== -->
+        <div id="scene-spiragor" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="background: #e67e22;">⚓</div>
+                    <div class="npc-chat" id="msg-spiragor">
+                        "Dermaga ini terlalu ramai! Fokuskan matamu ke ban berjalan. Ambil HANYA Kargo (📦). Jangan tertipu oleh Tong Kosong, dan abaikan orang-orang yang lewat!"
+                    </div>
+                </div>
+                <div class="quest-panel">
+                    <div class="quest-card">
+                        <div class="q-title">
+                            <span style="color: var(--ocean-blue);">📦 ALUR PENGIRIMAN: Jaga Fokus</span>
+                            <span style="color: var(--danger);" id="spiragor-timer">Waktu: 20s</span>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px;">
+                            <span>Kargo Terkumpul: <span id="spiragor-score" style="color: var(--ocean-blue);">0</span> / 10</span>
+                        </div>
+
+                        <div class="conveyor-area" id="conveyor"></div>
+
+                        <button class="btn-action" id="btn-spiragor" onclick="mulaiSpiragor()">MULAI SORTIR</button>
+                        <div id="spiragor-result" style="text-align: center; font-weight: bold; margin-top: 10px; height: 30px; white-space: pre-line;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE ENKRALD ===== -->
+        <div id="scene-enkrald" class="scene scene-hidden">
+            <div class="quest-container" style="width: 1000px;">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="background: #9b59b6;">🏋️‍♂️</div>
+                    <div class="npc-chat" id="msg-enkrald">
+                        "Detail aliran beban itu penting! Jika lambung kiri dan kanan beda 1 KG saja, kapal ini akan oleng di tengah lautan. Distribusikan semua barang ini dengan presisi."
+                    </div>
+                </div>
+                <div class="quest-panel">
+                    <div class="quest-card" style="margin-bottom: 0;">
+                        <div class="q-title">
+                            <span style="color: var(--ocean-blue);">⚖️ DISTRIBUSI KARGO: Jaga Aliran</span>
+                        </div>
+                        <p style="font-size: 12px; color: #7f8fa6; margin-bottom: 10px;">Target: Angkut semua beban ke kapal. Berat Kiri dan Kanan harus SAMA PERSIS.</p>
+
+                        <div class="cargo-board">
+                            <div class="ship-balance-container" id="ship-hull">
+                                <div class="ship-side" id="side-left" onclick="pilihSisi('left')">
+                                    <div class="weight-display" id="w-left">0 KG</div>
+                                    <div id="items-left"></div>
+                                </div>
+                                <div style="width: 5px; background: #fff; height: 100%;"></div>
+                                <div class="ship-side" id="side-right" onclick="pilihSisi('right')">
+                                    <div class="weight-display" id="w-right">0 KG</div>
+                                    <div id="items-right"></div>
+                                </div>
+                            </div>
+
+                            <h4 style="color: #fff; margin: 10px 0;">INVENTORI (Muatan Belum Masuk):</h4>
+                            <div class="inventory" id="inventory"></div>
+
+                            <button class="btn-action" id="btn-enkrald" style="background: #27ae60; margin-top: 15px;" onclick="cekKeseimbangan()">VALIDASI KESEIMBANGAN</button>
+                            <div id="cargo-msg" style="color: #e74c3c; font-weight: bold; margin-top: 10px; height: 30px; white-space: pre-line;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE DECISION ===== -->
+        <div id="scene-decision" class="scene scene-hidden">
+            <div class="decision-title">TENTUKAN TAKDIRMU DI ARDHAQAL</div>
+
+            <div class="decision-container">
+                <div class="decision-card dc-stay" onclick="pilihTakdir('stay')">
+                    <div class="dc-icon">🏡</div>
+                    <div class="dc-title" style="color: #2ecc71;">MENETAP DI ARDHAQAL</div>
+                    <div class="dc-desc">Kamu telah bekerja keras dan mengenal pulau ini. Terima lencana kewarganegaraan, bangun rumahmu, dan hiduplah berdampingan dengan para pekerja keras Ardhaqal. Perjalananmu berakhir di sini dengan damai.</div>
+                </div>
+
+                <div class="decision-card dc-leave" onclick="pilihTakdir('leave')">
+                    <div class="dc-icon">⛵</div>
+                    <div class="dc-title" style="color: #74b9ff;">BERLAYAR PERGI</div>
+                    <div class="dc-desc">Jiwamu adalah seorang pengembara. Ardhaqal hanyalah satu dari sekian banyak misteri di dunia SAMDHI. Naik ke atas kapal dan berlayarlah menuju benua elemen berikutnya. Dunia masih luas.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL PELABUHAN (ENDING)
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           Logika 2 mini-game + ending 100% dipertahankan.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) { const id = setInterval(fn, ms); trackedIntervals.add(id); return id; }
+        function clearTrackedInterval(id) { if (id) { clearInterval(id); trackedIntervals.delete(id); } }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => { trackedTimeouts.delete(id); if (!isUnloading) fn(); }, ms);
+            trackedTimeouts.add(id); return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id)); trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id)); trackedTimeouts.clear();
+        }
+
+        // ===== STATE =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, pecahanGranit: 0, laharKristal: 0,
+            fosilBerlian: 0, obsidianTajam: 0, intanBumi: 0,
+            forestUnlocked: false, portUnlocked: false, warehouseAudited: false,
+            questStep: 0
+        };
+
+        function syncGlobalInventory(stats) {
+            try {
+                const g = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                g.hp = stats.hp; g.maxHp = stats.maxHp; g.level = stats.level; g.day = stats.day;
+                g.ardhaqalPasirBesi = stats.pasirBesi;
+                g.ardhaqalPecahanGranit = stats.pecahanGranit;
+                g.ardhaqalLaharKristal = stats.laharKristal;
+                g.ardhaqalFosilBerlian = stats.fosilBerlian;
+                g.ardhaqalObsidianTajam = stats.obsidianTajam;
+                g.ardhaqalIntanBumi = stats.intanBumi;
+                g.ardhaqalForestUnlocked = stats.forestUnlocked;
+                g.ardhaqalPortUnlocked = stats.portUnlocked;
+                g.ardhaqalWarehouseAudited = stats.warehouseAudited;
+                g.ardhaqalQuestStep = stats.questStep;
+                localStorage.setItem('playerInventory', JSON.stringify(g));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadData() {
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.ardhaqalPasirBesi !== undefined) playerStats.pasirBesi = parsed.ardhaqalPasirBesi;
+                    if (parsed.ardhaqalPecahanGranit !== undefined) playerStats.pecahanGranit = parsed.ardhaqalPecahanGranit;
+                    if (parsed.ardhaqalLaharKristal !== undefined) playerStats.laharKristal = parsed.ardhaqalLaharKristal;
+                    if (parsed.ardhaqalFosilBerlian !== undefined) playerStats.fosilBerlian = parsed.ardhaqalFosilBerlian;
+                    if (parsed.ardhaqalObsidianTajam !== undefined) playerStats.obsidianTajam = parsed.ardhaqalObsidianTajam;
+                    if (parsed.ardhaqalIntanBumi !== undefined) playerStats.intanBumi = parsed.ardhaqalIntanBumi;
+                    if (parsed.ardhaqalForestUnlocked !== undefined) playerStats.forestUnlocked = parsed.ardhaqalForestUnlocked;
+                    if (parsed.ardhaqalPortUnlocked !== undefined) playerStats.portUnlocked = parsed.ardhaqalPortUnlocked;
+                    if (parsed.ardhaqalWarehouseAudited !== undefined) playerStats.warehouseAudited = parsed.ardhaqalWarehouseAudited;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            refreshHUD();
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.pasirBesi || 0} · 🧱 ${playerStats.pecahanGranit || 0} · 💎 ${playerStats.fosilBerlian || 0}`;
+        }
+
+        // ===== SCENE =====
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            trackTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        function keLobby() { switchScene('scene-intro', 'scene-lobby'); }
+        function pilihSpiragor() { switchScene('scene-lobby', 'scene-spiragor'); }
+        function pilihEnkrald() { switchScene('scene-lobby', 'scene-enkrald'); initCargo(); }
+
+        let spiragorSelesai = false;
+        let enkraldSelesai = false;
+        let endingChosen = false;
+
+        function cekUnlockKeputusan() {
+            if (spiragorSelesai && enkraldSelesai) {
+                document.getElementById('dargos-dialog').innerHTML = "Luar biasa! Persiapan keberangkatan sudah beres berkat bantuanmu. Kini, keputusan ada di tanganmu. Apakah kau akan naik ke kapal ini, atau tetap tinggal di Ardhaqal?";
+                document.getElementById('dargos-paths').style.display = 'none';
+                document.getElementById('btn-takdir').style.display = 'block';
+            }
+        }
+
+        function bukaKeputusan() {
+            switchScene('scene-lobby', 'scene-decision');
+        }
+
+        // ===== MG1: SPIRAGOR =====
+        let spiragorScore = 0;
+        const spiragorTarget = 10;
+        let spiragorTime = 20;
+        let spiragorInterval = null, spawnInterval = null, distractInterval = null;
+        let isSpiragorPlaying = false;
+
+        function mulaiSpiragor() {
+            if (isSpiragorPlaying) return;
+            resetSpiragor();
+            isSpiragorPlaying = true;
+            spiragorScore = 0; spiragorTime = 20;
+
+            const btn = document.getElementById('btn-spiragor');
+            btn.onclick = mulaiSpiragor;
+            btn.style.display = 'none';
+            btn.style.background = 'var(--ocean-blue)';
+
+            document.getElementById('spiragor-score').innerText = spiragorScore;
+            document.getElementById('spiragor-result').innerText = '';
+            document.getElementById('conveyor').innerHTML = '';
+
+            spiragorInterval = trackInterval(() => {
+                if (!isSpiragorPlaying) return;
+                spiragorTime--;
+                document.getElementById('spiragor-timer').innerText = `Waktu: ${spiragorTime}s`;
+                if (spiragorTime <= 0) selesaiSpiragor(false);
+            }, 1000);
+
+            spawnInterval = trackInterval(spawnBeltItem, 800);
+            distractInterval = trackInterval(spawnDistraction, 2000);
+        }
+
+        function resetSpiragor() {
+            clearTrackedInterval(spiragorInterval); clearTrackedInterval(spawnInterval); clearTrackedInterval(distractInterval);
+            spiragorInterval = null; spawnInterval = null; distractInterval = null;
+            isSpiragorPlaying = false;
+        }
+
+        function spawnBeltItem() {
+            if (!isSpiragorPlaying) return;
+            const conv = document.getElementById('conveyor');
+            const item = document.createElement('div');
+            const isCargo = Math.random() > 0.4;
+
+            item.className = 'belt-item';
+            item.innerText = isCargo ? '📦' : '🛢️';
+            item.style.animation = `slide-right ${2 + Math.random() * 2}s linear`;
+
+            item.onclick = () => {
+                if (isCargo) {
+                    spiragorScore++;
+                    document.getElementById('spiragor-score').innerText = spiragorScore;
+                    item.remove();
+                    if (spiragorScore >= spiragorTarget) selesaiSpiragor(true);
+                } else {
+                    spiragorTime = Math.max(0, spiragorTime - 2);
+                    conv.style.borderColor = 'var(--danger)';
+                    trackTimeout(() => conv.style.borderColor = '#7f8fa6', 200);
+                }
+            };
+
+            conv.appendChild(item);
+            trackTimeout(() => { if (item.parentNode) item.remove(); }, 4000);
+        }
+
+        function spawnDistraction() {
+            if (!isSpiragorPlaying) return;
+            const conv = document.getElementById('conveyor');
+            const person = document.createElement('div');
+            const people = ['🚶‍♂️', '🏃‍♀️', '👨‍🦯', '🧍‍♀️'];
+
+            person.className = 'distraction-person';
+            person.innerText = people[Math.floor(Math.random() * people.length)];
+            person.style.animation = `slide-left ${3 + Math.random() * 2}s linear`;
+
+            conv.appendChild(person);
+            trackTimeout(() => { if (person.parentNode) person.remove(); }, 5000);
+        }
+
+        function selesaiSpiragor(menang) {
+            isSpiragorPlaying = false;
+            clearTrackedInterval(spiragorInterval); clearTrackedInterval(spawnInterval); clearTrackedInterval(distractInterval);
+            spiragorInterval = null; spawnInterval = null; distractInterval = null;
+            document.getElementById('conveyor').innerHTML = '';
+
+            const btn = document.getElementById('btn-spiragor');
+            const res = document.getElementById('spiragor-result');
+            btn.style.display = 'block';
+
+            if (menang) {
+                res.style.color = 'var(--ocean-blue)';
+                res.innerText = 'BERHASIL! Alur pengiriman lancar.\nReward: +15 Pasir Besi';
+                document.getElementById('msg-spiragor').innerText = 'Kerja bagus! Matamu sangat tajam meski dermaga sangat kacau. Dargos menunggumu.';
+
+                simpanKeTas('pasirBesi', 15);
+
+                btn.innerText = '📦 SIMPAN & LAPOR KE DARGOS';
+                btn.style.background = '#27ae60';
+                btn.onclick = () => {
+                    spiragorSelesai = true;
+                    cekUnlockKeputusan();
+                    switchScene('scene-spiragor', 'scene-lobby');
+                };
+            } else {
+                res.style.color = 'var(--danger)';
+                res.innerText = 'GAGAL! Waktu habis.';
+                btn.innerText = 'ULANGI SORTIR';
+            }
+        }
+
+        // ===== MG2: ENKRALD =====
+        const kargoData = [
+            { id: 'i1', type: 'Besi', weight: 50, class: 'c-iron' }, { id: 'i2', type: 'Besi', weight: 50, class: 'c-iron' }, { id: 'i3', type: 'Besi', weight: 50, class: 'c-iron' },
+            { id: 'w1', type: 'Kayu', weight: 30, class: 'c-wood' }, { id: 'w2', type: 'Kayu', weight: 30, class: 'c-wood' }, { id: 'w3', type: 'Kayu', weight: 30, class: 'c-wood' }, { id: 'w4', type: 'Kayu', weight: 30, class: 'c-wood' },
+            { id: 'wh1', type: 'Gandum', weight: 5, class: 'c-wheat' }, { id: 'wh2', type: 'Gandum', weight: 5, class: 'c-wheat' }, { id: 'wh3', type: 'Gandum', weight: 5, class: 'c-wheat' },
+            { id: 'wh4', type: 'Gandum', weight: 5, class: 'c-wheat' }, { id: 'wh5', type: 'Gandum', weight: 5, class: 'c-wheat' }, { id: 'wh6', type: 'Gandum', weight: 5, class: 'c-wheat' }
+        ];
+
+        let shipLeft = [];
+        let shipRight = [];
+        let inv = [];
+        let targetSide = 'left';
+
+        function initCargo() {
+            inv = [...kargoData];
+            shipLeft = []; shipRight = [];
+            targetSide = 'left';
+
+            const btn = document.getElementById('btn-enkrald');
+            btn.innerText = 'VALIDASI KESEIMBANGAN';
+            btn.style.background = '#27ae60';
+            btn.onclick = cekKeseimbangan;
+
+            document.getElementById('cargo-msg').innerText = '';
+            pilihSisi('left');
+            renderCargo();
+        }
+
+        function pilihSisi(sisi) {
+            targetSide = sisi;
+            document.getElementById('side-left').style.borderColor = sisi === 'left' ? '#fff' : '#7f8fa6';
+            document.getElementById('side-right').style.borderColor = sisi === 'right' ? '#fff' : '#7f8fa6';
+            document.getElementById('side-left').style.background = sisi === 'left' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.05)';
+            document.getElementById('side-right').style.background = sisi === 'right' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.05)';
+        }
+
+        function pindahDariInv(id) {
+            const index = inv.findIndex(k => k.id === id);
+            if (index < 0) return;
+            const item = inv[index];
+            inv.splice(index, 1);
+            if (targetSide === 'left') shipLeft.push(item); else shipRight.push(item);
+            renderCargo();
+        }
+
+        function pindahAntarLambung(id, dari) {
+            if (dari === 'left') {
+                const index = shipLeft.findIndex(k => k.id === id);
+                if (index < 0) return;
+                const item = shipLeft[index];
+                shipLeft.splice(index, 1);
+                shipRight.push(item);
+            } else {
+                const index = shipRight.findIndex(k => k.id === id);
+                if (index < 0) return;
+                const item = shipRight[index];
+                shipRight.splice(index, 1);
+                shipLeft.push(item);
+            }
+            renderCargo();
+        }
+
+        function renderCargo() {
+            const invDiv = document.getElementById('inventory');
+            const leftDiv = document.getElementById('items-left');
+            const rightDiv = document.getElementById('items-right');
+
+            invDiv.innerHTML = '';
+            inv.forEach(item => { invDiv.innerHTML += `<div class="cargo-item ${item.class}" onclick="pindahDariInv('${item.id}')">${item.type} (${item.weight}kg)</div>`; });
+
+            leftDiv.innerHTML = ''; let weightL = 0;
+            shipLeft.forEach(item => { weightL += item.weight; leftDiv.innerHTML += `<div class="cargo-item ${item.class}" onclick="pindahAntarLambung('${item.id}', 'left')">${item.type} (${item.weight}kg)</div>`; });
+
+            rightDiv.innerHTML = ''; let weightR = 0;
+            shipRight.forEach(item => { weightR += item.weight; rightDiv.innerHTML += `<div class="cargo-item ${item.class}" onclick="pindahAntarLambung('${item.id}', 'right')">${item.type} (${item.weight}kg)</div>`; });
+
+            document.getElementById('w-left').innerText = `${weightL} KG`;
+            document.getElementById('w-right').innerText = `${weightR} KG`;
+
+            const hull = document.getElementById('ship-hull');
+            if (weightL > weightR) hull.style.transform = `rotate(-${Math.min((weightL - weightR) / 5, 15)}deg)`;
+            else if (weightR > weightL) hull.style.transform = `rotate(${Math.min((weightR - weightL) / 5, 15)}deg)`;
+            else hull.style.transform = 'rotate(0deg)';
+        }
+
+        function cekKeseimbangan() {
+            if (inv.length > 0) {
+                document.getElementById('cargo-msg').innerText = '⚠️ MASIH ADA KARGO DI DARAT! Angkut semua kargo.';
+                return;
+            }
+
+            const weightL = shipLeft.reduce((sum, item) => sum + item.weight, 0);
+            const weightR = shipRight.reduce((sum, item) => sum + item.weight, 0);
+
+            if (weightL === weightR) {
+                document.getElementById('cargo-msg').style.color = '#2ecc71';
+                document.getElementById('cargo-msg').innerText = '⚓ KAPAL SEIMBANG SEMPURNA!\nReward: +20 Pecahan Granit, 💎 +2 Obsidian Tajam';
+                document.getElementById('msg-enkrald').innerText = 'Sempurna! Kapal menapak air dengan sangat tenang. Aliran distribusi kargomu presisi. Lapor pada Dargos.';
+
+                simpanKeTas('pecahanGranit', 20);
+                simpanKeTas('obsidianTajam', 2);
+
+                const btn = document.getElementById('btn-enkrald');
+                btn.innerText = '📦 SIMPAN & LAPOR KE DARGOS';
+                btn.style.background = '#8e44ad';
+                btn.onclick = () => {
+                    enkraldSelesai = true;
+                    cekUnlockKeputusan();
+                    switchScene('scene-enkrald', 'scene-lobby');
+                };
+            } else {
+                document.getElementById('cargo-msg').style.color = '#e74c3c';
+                document.getElementById('cargo-msg').innerText = '⚠️ KAPAL MIRING! Beban lambung kiri dan kanan harus sama persis (150 KG).';
+            }
+        }
+
+        // ===== ENDING =====
+        function pilihTakdir(keputusan) {
+            if (endingChosen) return;
+            endingChosen = true;
+
+            if (keputusan === 'stay') {
+                playerStats.portUnlocked = true;
+                saveData();
+                alert('🎖️ SELAMAT! Kamu resmi menjadi warga negara Ardhaqal. Cerita di Benua Tanah berakhir dengan damai. (Akan diarahkan ke Pemukiman Pusat)');
+                fadeAndGo('pemukiman.html');
+            } else {
+                try {
+                    const stats = JSON.parse(localStorage.getItem('ardhaqalVillageSave') || '{}');
+                    stats.ardhaqalCompleted = true;
+                    localStorage.setItem('ardhaqalVillageSave', JSON.stringify(stats));
+                    const g = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                    g.ardhaqalCompleted = true;
+                    localStorage.setItem('playerInventory', JSON.stringify(g));
+                    localStorage.setItem('GlobalProgression_Ardhaqal', 'COMPLETED');
+                } catch (e) {}
+
+                alert('⛵ LAYAR TERKEMBANG! Kamu meninggalkan Ardhaqal untuk melanjutkan petualangan di dunia SAMDHI. (Akan diarahkan ke Map Dunia Utama)');
+                fadeAndGo('../index.html');
+            }
+        }
+
+        function fadeAndGo(url) {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = url; }, 420);
+        }
+
+        function kembaliKeBalai() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+        }
+
+        // ===== INVENTORY =====
+        function simpanKeTas(jenisItem, jumlah) {
+            if (playerStats[jenisItem] === undefined) playerStats[jenisItem] = 0;
+            playerStats[jenisItem] += jumlah;
+            saveData();
+            refreshHUD();
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>

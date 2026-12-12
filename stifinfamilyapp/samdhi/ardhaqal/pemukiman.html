@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ardhaqal - Pemukiman Pusat (Balai Kota) | SAMDHI</title>
+    <style>
+        :root {
+            --clay-dark: #8d6e63; --clay-light: #d7ccc8; --fire-glow: #ff7043;
+            --wood: #5d4037; --wood-light: #8b5e3c; --bg-night: #1c1c1c;
+            --text-light: #f5f5f5; --success: #66bb6a; --warning: #ffa726;
+            --danger: #e74c3c; --heal-blue: #3498db; --rare-gold: #fbc531;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; background: #000;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            color: var(--text-light); overflow: hidden;
+            touch-action: none; user-select: none;
+            height: 100vh;
+        }
+
+        #game-wrapper {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle at center, #3e2723 0%, var(--bg-night) 100%);
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; transition: background 2s ease;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg);
+                transform-origin: left top;
+                width: 100vh;
+                height: 100vw;
+                left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            border-left: 4px solid var(--rare-gold);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #78350f);
+            border: 2px solid var(--rare-gold);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid var(--rare-gold);
+            color: var(--rare-gold); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--rare-gold); color: #000; box-shadow: 0 0 20px var(--rare-gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #0c0a09; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* LAYAR TIDUR */
+        #sleep-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 2s;
+        }
+        .z-text { font-size: 50px; color: #555; animation: float-z 2s infinite ease-in-out alternate; }
+        @keyframes float-z { from { transform: translateY(0) scale(1); } to { transform: translateY(-20px) scale(1.2); } }
+
+        /* SCENE MANAGER */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s ease, transform 0.5s ease; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* HUB */
+        .hub-container {
+            width: 900px; max-width: 95%; height: 600px; max-height: 95%;
+            background: rgba(141, 110, 99, 0.1);
+            border: 10px solid var(--wood); border-radius: 15px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), inset 0 0 50px rgba(255, 112, 67, 0.1);
+            display: flex; position: relative; backdrop-filter: blur(10px);
+            margin-top: 30px;
+        }
+
+        .campfire {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            font-size: 60px; filter: drop-shadow(0 0 20px var(--fire-glow));
+            animation: fire-flicker 0.5s infinite alternate; z-index: 0;
+        }
+        @keyframes fire-flicker {
+            0% { filter: drop-shadow(0 0 20px var(--fire-glow)) brightness(1); transform: translateX(-50%) scale(1); }
+            100% { filter: drop-shadow(0 0 40px #ffeb3b) brightness(1.2); transform: translateX(-50%) scale(1.05); }
+        }
+
+        .status-panel {
+            flex: 1.2; padding: 20px; border-right: 4px dashed rgba(215, 204, 200, 0.3);
+            display: flex; flex-direction: column; z-index: 1; background: rgba(0,0,0,0.4);
+            border-radius: 5px 0 0 5px; overflow-y: auto;
+        }
+        .status-panel::-webkit-scrollbar { display: none; }
+
+        .hub-title { font-size: 18px; font-weight: bold; color: var(--clay-light); border-bottom: 2px solid var(--fire-glow); padding-bottom: 5px; margin-top: 0; text-transform: uppercase; text-align: center;}
+
+        .player-status-box { background: rgba(255,255,255,0.05); border: 2px solid #555; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+        .stat-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+        .hp-container { width: 100%; height: 12px; background: #222; border-radius: 6px; overflow: hidden; border: 1px solid #444; transition: box-shadow 0.3s;}
+        .hp-bar { height: 100%; background: var(--danger); transition: width 0.3s, background 0.3s; width: 100%; box-shadow: 0 0 10px var(--danger);}
+
+        .inv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        .inv-item { background: rgba(255,255,255,0.1); border: 1px solid var(--wood); padding: 8px; border-radius: 8px; text-align: center; display: flex; flex-direction: column; align-items: center;}
+        .inv-icon { font-size: 20px; margin-bottom: 2px; }
+        .inv-val { font-size: 16px; font-weight: bold; color: var(--clay-light); }
+        .inv-label { font-size: 10px; color: #aaa; margin-bottom: 5px; line-height: 1.1; height: 22px;}
+
+        .btn-serap { background: var(--success); color: white; border: 1px solid #fff; padding: 4px; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer; margin-top: auto; width: 100%; transition: 0.2s; font-family: inherit;}
+        .btn-serap:hover { background: #27ae60; transform: scale(1.05);}
+        .btn-serap:disabled { background: #555; border-color: #444; cursor: not-allowed; color: #888; transform: none;}
+
+        .rare-item { border-color: var(--rare-gold); background: rgba(251, 197, 49, 0.1); }
+        .rare-item .inv-val { color: var(--rare-gold); }
+
+        .btn-sleep { background: #192a56; color: white; border: 2px solid #273c75; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.3s; text-transform: uppercase; margin-top: 15px; font-family: inherit;}
+        .btn-sleep:hover { background: #273c75; box-shadow: 0 0 15px #273c75; }
+
+        .btn-map { background: var(--wood); color: white; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px; font-size: 14px; font-family: inherit;}
+        .btn-map:hover { filter: brightness(1.2); }
+
+        .elder-panel { flex: 1.5; padding: 20px; display: flex; flex-direction: column; align-items: center; z-index: 1; justify-content: center;}
+        .elder-avatar { font-size: 60px; background: var(--clay-dark); width: 100px; height: 100px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 5px solid var(--wood); box-shadow: 0 10px 20px rgba(0,0,0,0.5); margin-bottom: 15px;}
+
+        .dialog-box { background: rgba(255,255,255,0.9); color: #000; padding: 15px; border-radius: 10px; border: 4px solid var(--wood); width: 90%; font-size: 14px; line-height: 1.5; min-height: 80px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); font-weight: 500; text-align: center;}
+
+        .btn-action { color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; margin-top: 15px; transition: 0.3s; text-transform: uppercase; width: 80%; text-align: center; font-family: inherit;}
+        .btn-action.primary { background: var(--fire-glow); box-shadow: 0 5px 15px rgba(255, 112, 67, 0.4); }
+        .btn-action.primary:hover { transform: scale(1.05); background: #f4511e; }
+        .btn-action.secondary { background: var(--wood-light); border: 2px solid var(--clay-light); }
+        .btn-action.secondary:hover { background: var(--wood); }
+        .btn-action:disabled { background: #555; box-shadow: none; cursor: not-allowed; color: #888; border-color: #444; transform: none;}
+
+        /* GUDANG SORTIR */
+        .warehouse-board { width: 800px; max-width: 95%; height: 500px; max-height: 95%; background: #2f3640; border: 10px solid var(--wood); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); position: relative;}
+
+        .timer-bar-container { width: 100%; height: 15px; background: #111; border-radius: 10px; overflow: hidden; margin-bottom: 15px; border: 2px solid #555; }
+        .timer-bar { height: 100%; width: 100%; background: var(--success); transition: width 0.1s linear, background 0.3s; }
+
+        .score-display { position: absolute; top: 15px; right: 20px; font-size: 20px; font-weight: bold; color: var(--warning); }
+
+        .item-display-area { flex: 1; display: flex; justify-content: center; align-items: center; width: 100%; background: rgba(0,0,0,0.3); border-radius: 10px; border: 2px dashed #555; margin-bottom: 20px; position: relative; overflow: hidden; transition: background 0.2s;}
+        .falling-item { font-size: 80px; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5)); transition: transform 0.2s; }
+
+        .bins-container { display: flex; gap: 10px; width: 100%; justify-content: center; }
+        .bin-btn { flex: 1; background: var(--wood); border: 3px solid var(--wood-light); border-radius: 8px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; transition: 0.2s; box-shadow: 0 5px 10px rgba(0,0,0,0.5); font-family: inherit;}
+        .bin-btn:hover { background: var(--wood-light); transform: translateY(-3px); }
+        .bin-btn:active { transform: translateY(2px); }
+        .bin-label { font-weight: bold; margin-top: 5px; color: var(--clay-light); text-transform: uppercase; font-size: 12px; text-align: center;}
+
+        .shake { animation: shake 0.3s; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
+
+        /* DEBUG */
+        .debug-bar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 5px; border-radius: 5px; display: flex; gap: 5px; z-index: 100; flex-wrap: wrap; max-width: 90vw; margin-top: 50px;}
+        .debug-btn { font-size: 10px; background: #333; color: white; border: none; cursor: pointer; padding: 5px; border-radius: 3px; font-family: inherit;}
+        .debug-btn:hover { background: #555; }
+
+        @media (max-width: 768px) {
+            .inv-grid { grid-template-columns: repeat(2, 1fr); }
+            .hub-container { flex-direction: column; overflow-y: auto; height: 100%; max-height: none; border: none; border-radius: 0; margin-top: 0; padding-top: 60px;}
+            .status-panel { border-right: none; border-bottom: 4px dashed rgba(215, 204, 200, 0.3); border-radius: 0; }
+            .campfire { display: none; }
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .debug-bar { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+
+        <div id="sleep-screen">
+            <div class="z-text">Z z z . . .</div>
+        </div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🪨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🌾 0 · 🪵 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKePeta()">← Kembali</button>
+
+        <!-- DEBUG (dev only) -->
+        <div class="debug-bar">
+            <span style="font-size:10px; color:#aaa; margin-right:5px;">DEV:</span>
+            <button class="debug-btn" onclick="cheatItem('pasirBesi', 15)">+15 Pasir</button>
+            <button class="debug-btn" onclick="cheatItem('pecahanGranit', 15)">+15 Granit</button>
+            <button class="debug-btn" onclick="cheatItem('laharKristal', 5)">+5 Lahar</button>
+            <button class="debug-btn" onclick="cheatItem('fosilBerlian', 1)" style="background:var(--rare-gold); color:#000;">+1 Berlian</button>
+            <button class="debug-btn" onclick="cheatDamage(30)" style="background:var(--danger);">Hit -30 HP</button>
+            <button class="debug-btn" onclick="clearData()" style="background:#c0392b;">Reset</button>
+        </div>
+
+        <!-- ===== SCENE HUB ===== -->
+        <div id="scene-hub" class="scene scene-active">
+            <div class="hub-container">
+                <div class="campfire">🔥</div>
+
+                <div class="status-panel">
+                    <h2 class="hub-title">Profil & Logistik</h2>
+
+                    <div class="player-status-box">
+                        <div class="stat-row">
+                            <span style="color: var(--danger);">HP: <span id="val-hp">100</span>/<span id="val-maxhp">100</span></span>
+                            <span style="color: var(--warning);">Lv. <span id="val-lvl">1</span></span>
+                        </div>
+                        <div class="hp-container">
+                            <div class="hp-bar" id="hp-bar"></div>
+                        </div>
+                        <div style="text-align: center; color: var(--clay-light); font-size: 11px; margin-top: 8px; font-weight: bold;" id="day-display">HARI KE-1</div>
+                    </div>
+
+                    <div class="inv-grid">
+                        <div class="inv-item">
+                            <div class="inv-icon">🪨</div><div class="inv-val" id="val-pasirBesi">0</div><div class="inv-label">Pasir Besi</div>
+                            <button class="btn-serap" id="btn-serap-pasir" onclick="serapItem('pasirBesi')">SERAP (+15)</button>
+                        </div>
+                        <div class="inv-item">
+                            <div class="inv-icon">🧱</div><div class="inv-val" id="val-pecahanGranit">0</div><div class="inv-label">Pecahan Granit</div>
+                            <button class="btn-serap" id="btn-serap-granit" onclick="serapItem('pecahanGranit')">SERAP (+25)</button>
+                        </div>
+                        <div class="inv-item">
+                            <div class="inv-icon">🔥</div><div class="inv-val" id="val-laharKristal">0</div><div class="inv-label">Lahar Kristal</div>
+                        </div>
+
+                        <div class="inv-item rare-item">
+                            <div class="inv-icon">💎</div><div class="inv-val" id="val-fosilBerlian">0</div><div class="inv-label">Fosil Berlian</div>
+                        </div>
+                        <div class="inv-item rare-item">
+                            <div class="inv-icon">🗡️</div><div class="inv-val" id="val-obsidianTajam">0</div><div class="inv-label">Obsidian Tajam</div>
+                        </div>
+                        <div class="inv-item rare-item">
+                            <div class="inv-icon">🔮</div><div class="inv-val" id="val-intanBumi">0</div><div class="inv-label">Intan Inti Bumi</div>
+                        </div>
+                    </div>
+
+                    <button class="btn-sleep" onclick="istirahat()">🌙 Istirahat & Simpan</button>
+                    <button class="btn-map" onclick="kembaliKePeta()">🗺️ Kembali ke Peta</button>
+                </div>
+
+                <div class="elder-panel">
+                    <div class="elder-avatar">🧙‍♂️</div>
+                    <div class="dialog-box" id="elder-dialog">
+                        "Selamat datang di Balai Kota. Gudang logistik kita sedang berantakan. Sebelum aku mengevaluasi hasil eksplorasimu, buktikan ketelitianmu. Bantu aku menyortir bebatuan ke peti yang benar!"
+                    </div>
+
+                    <button class="btn-action secondary" id="btn-quest-gudang" onclick="bukaGudang()">📦 AUDIT GUDANG</button>
+                    <button class="btn-action primary" id="btn-eval" onclick="evaluasiTetua()" disabled style="display: none;">LAPOR KE TETUA</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE WAREHOUSE ===== -->
+        <div id="scene-warehouse" class="scene scene-hidden">
+            <div class="warehouse-board">
+                <h2 style="margin-top: 0; color: var(--clay-light); border-bottom: 2px solid var(--wood-light); padding-bottom: 5px; width: 100%; text-align: center; font-size: 18px;">TUGAS: SORTIR CEPAT</h2>
+
+                <div class="score-display">Target: <span id="sort-score">0</span> / 15</div>
+
+                <div class="timer-bar-container">
+                    <div class="timer-bar" id="sort-timer"></div>
+                </div>
+
+                <div class="item-display-area" id="item-area">
+                    <div class="falling-item" id="current-item">🪨</div>
+                    <div id="start-overlay" style="position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 5;">
+                        <p style="color: #ccc; margin-bottom: 15px; font-size: 14px; text-align: center; padding: 0 10px;">Sortir 15 material bumi ke peti yang tepat sebelum waktu habis!</p>
+                        <button class="btn-action primary" style="width: 200px;" onclick="mulaiSortir()">MULAI SORTIR</button>
+                    </div>
+                </div>
+
+                <div class="bins-container">
+                    <div class="bin-btn" onclick="cekSortir('pasirBesi')">
+                        <div style="font-size: 24px;">🪨</div>
+                        <div class="bin-label">Pasir Besi</div>
+                    </div>
+                    <div class="bin-btn" onclick="cekSortir('pecahanGranit')">
+                        <div style="font-size: 24px;">🧱</div>
+                        <div class="bin-label">Granit</div>
+                    </div>
+                    <div class="bin-btn" onclick="cekSortir('laharKristal')">
+                        <div style="font-size: 24px;">🔥</div>
+                        <div class="bin-label">Lahar</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL PEMUKIMAN (BALAI KOTA)
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           Logika mini-game 100% dipertahankan dari file mentah.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) {
+            const id = setInterval(fn, ms);
+            trackedIntervals.add(id);
+            return id;
+        }
+        function clearTrackedInterval(id) {
+            if (id) { clearInterval(id); trackedIntervals.delete(id); }
+        }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                trackedTimeouts.delete(id);
+                if (!isUnloading) fn();
+            }, ms);
+            trackedTimeouts.add(id);
+            return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id));
+            trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id));
+            trackedTimeouts.clear();
+        }
+
+        // ===== STATE =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, pecahanGranit: 0, laharKristal: 0,
+            fosilBerlian: 0, obsidianTajam: 0, intanBumi: 0,
+            forestUnlocked: false, portUnlocked: false, warehouseAudited: false,
+            questStep: 0
+        };
+
+        // ===== LOAD / SAVE =====
+        function syncGlobalInventory(stats) {
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                globalInv.hp = stats.hp;
+                globalInv.maxHp = stats.maxHp;
+                globalInv.level = stats.level;
+                globalInv.day = stats.day;
+                globalInv.ardhaqalPasirBesi = stats.pasirBesi;
+                globalInv.ardhaqalPecahanGranit = stats.pecahanGranit;
+                globalInv.ardhaqalLaharKristal = stats.laharKristal;
+                globalInv.ardhaqalFosilBerlian = stats.fosilBerlian;
+                globalInv.ardhaqalObsidianTajam = stats.obsidianTajam;
+                globalInv.ardhaqalIntanBumi = stats.intanBumi;
+                globalInv.ardhaqalForestUnlocked = stats.forestUnlocked;
+                globalInv.ardhaqalPortUnlocked = stats.portUnlocked;
+                globalInv.ardhaqalWarehouseAudited = stats.warehouseAudited;
+                globalInv.ardhaqalQuestStep = stats.questStep;
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadData() {
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    // Normalisasi key global → lokal
+                    if (parsed.ardhaqalPasirBesi !== undefined) playerStats.pasirBesi = parsed.ardhaqalPasirBesi;
+                    if (parsed.ardhaqalPecahanGranit !== undefined) playerStats.pecahanGranit = parsed.ardhaqalPecahanGranit;
+                    if (parsed.ardhaqalLaharKristal !== undefined) playerStats.laharKristal = parsed.ardhaqalLaharKristal;
+                    if (parsed.ardhaqalFosilBerlian !== undefined) playerStats.fosilBerlian = parsed.ardhaqalFosilBerlian;
+                    if (parsed.ardhaqalObsidianTajam !== undefined) playerStats.obsidianTajam = parsed.ardhaqalObsidianTajam;
+                    if (parsed.ardhaqalIntanBumi !== undefined) playerStats.intanBumi = parsed.ardhaqalIntanBumi;
+                    if (parsed.ardhaqalForestUnlocked !== undefined) playerStats.forestUnlocked = parsed.ardhaqalForestUnlocked;
+                    if (parsed.ardhaqalPortUnlocked !== undefined) playerStats.portUnlocked = parsed.ardhaqalPortUnlocked;
+                    if (parsed.ardhaqalWarehouseAudited !== undefined) playerStats.warehouseAudited = parsed.ardhaqalWarehouseAudited;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+
+            if (playerStats.hp === undefined || playerStats.hp < 0) playerStats.hp = 100;
+            if (playerStats.maxHp === undefined) playerStats.maxHp = 100;
+            if (playerStats.level === undefined) playerStats.level = 1;
+
+            if (playerStats.warehouseAudited) setGudangSelesai();
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('day-display').innerText = `HARI KE-${playerStats.day}`;
+            document.getElementById('val-hp').innerText = playerStats.hp;
+            document.getElementById('val-maxhp').innerText = playerStats.maxHp;
+            document.getElementById('val-lvl').innerText = playerStats.level;
+
+            const hpPercent = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            const hpBar = document.getElementById('hp-bar');
+            hpBar.style.width = `${hpPercent}%`;
+
+            if (hpPercent > 60) hpBar.style.background = 'var(--success)';
+            else if (hpPercent > 30) hpBar.style.background = 'var(--warning)';
+            else hpBar.style.background = 'var(--danger)';
+
+            document.getElementById('val-pasirBesi').innerText = playerStats.pasirBesi || 0;
+            document.getElementById('val-pecahanGranit').innerText = playerStats.pecahanGranit || 0;
+            document.getElementById('val-laharKristal').innerText = playerStats.laharKristal || 0;
+            document.getElementById('val-fosilBerlian').innerText = playerStats.fosilBerlian || 0;
+            document.getElementById('val-obsidianTajam').innerText = playerStats.obsidianTajam || 0;
+            document.getElementById('val-intanBumi').innerText = playerStats.intanBumi || 0;
+
+            document.getElementById('btn-serap-pasir').disabled = (playerStats.pasirBesi <= 0);
+            document.getElementById('btn-serap-granit').disabled = (playerStats.pecahanGranit <= 0);
+
+            refreshHUD();
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.pasirBesi || 0} · 🧱 ${playerStats.pecahanGranit || 0} · 💎 ${playerStats.fosilBerlian || 0}`;
+        }
+
+        // ===== SERAP =====
+        function serapItem(type) {
+            if (playerStats[type] <= 0) return;
+            if (playerStats.hp >= playerStats.maxHp) {
+                alert("Energi Bumimu sudah penuh! Tidak perlu menyerap material.");
+                return;
+            }
+
+            playerStats[type]--;
+
+            const healAmount = (type === 'pasirBesi') ? 15 : 25;
+            playerStats.hp += healAmount;
+
+            if (playerStats.hp > playerStats.maxHp) {
+                playerStats.hp = playerStats.maxHp;
+            }
+
+            const hpContainer = document.querySelector('.hp-container');
+            hpContainer.style.boxShadow = '0 0 15px var(--success)';
+            trackTimeout(() => { hpContainer.style.boxShadow = 'none'; }, 300);
+
+            saveData();
+            updateUI();
+        }
+
+        // ===== SCENE MANAGER =====
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            trackTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 500);
+        }
+
+        // ===== MINI GAME GUDANG SORTIR =====
+        const itemDatabase = [
+            { icon: '🪨', type: 'pasirBesi' }, { icon: '⏳', type: 'pasirBesi' },
+            { icon: '🧱', type: 'pecahanGranit' }, { icon: '🪦', type: 'pecahanGranit' },
+            { icon: '🔥', type: 'laharKristal' }, { icon: '🌋', type: 'laharKristal' }
+        ];
+
+        let targetSortir = 15, skorSortir = 0, activeItemType = '';
+        let timerInterval = null, timeLeft = 100;
+
+        function bukaGudang() {
+            resetSortir();
+            document.getElementById('start-overlay').style.display = 'flex';
+            document.getElementById('current-item').innerText = '🪨';
+            document.getElementById('sort-score').innerText = '0';
+            document.getElementById('sort-timer').style.width = '100%';
+            document.getElementById('sort-timer').style.background = 'var(--success)';
+            switchScene('scene-hub', 'scene-warehouse');
+        }
+
+        function resetSortir() {
+            clearTrackedInterval(timerInterval); timerInterval = null;
+            skorSortir = 0; timeLeft = 100;
+        }
+
+        function mulaiSortir() {
+            resetSortir();
+            document.getElementById('start-overlay').style.display = 'none';
+            skorSortir = 0; timeLeft = 100;
+            document.getElementById('sort-score').innerText = skorSortir;
+            document.getElementById('sort-timer').style.width = '100%';
+            document.getElementById('sort-timer').style.background = 'var(--success)';
+
+            munculkanBarang();
+
+            timerInterval = trackInterval(() => {
+                timeLeft -= 0.5;
+                const timerBar = document.getElementById('sort-timer');
+                timerBar.style.width = `${Math.max(0, timeLeft)}%`;
+
+                if (timeLeft <= 30) timerBar.style.background = 'var(--danger)';
+                else if (timeLeft <= 60) timerBar.style.background = 'var(--warning)';
+
+                if (timeLeft <= 0) {
+                    clearTrackedInterval(timerInterval); timerInterval = null;
+                    kalahSortir();
+                }
+            }, 100);
+        }
+
+        function munculkanBarang() {
+            const randomItem = itemDatabase[Math.floor(Math.random() * itemDatabase.length)];
+            activeItemType = randomItem.type;
+            const itemEl = document.getElementById('current-item');
+            itemEl.innerText = randomItem.icon;
+            itemEl.style.transform = 'scale(0)';
+            trackTimeout(() => itemEl.style.transform = 'scale(1)', 50);
+        }
+
+        function cekSortir(tipePeti) {
+            if (timeLeft <= 0 || skorSortir >= targetSortir) return;
+
+            const area = document.getElementById('item-area');
+            if (tipePeti === activeItemType) {
+                skorSortir++;
+                document.getElementById('sort-score').innerText = skorSortir;
+                area.style.background = 'rgba(102, 187, 106, 0.4)';
+                trackTimeout(() => area.style.background = 'rgba(0,0,0,0.3)', 200);
+
+                if (skorSortir >= targetSortir) menangSortir();
+                else munculkanBarang();
+            } else {
+                timeLeft -= 10;
+                area.style.background = 'rgba(231, 76, 60, 0.4)';
+                area.classList.add('shake');
+                trackTimeout(() => {
+                    area.style.background = 'rgba(0,0,0,0.3)';
+                    area.classList.remove('shake');
+                }, 300);
+            }
+        }
+
+        function menangSortir() {
+            clearTrackedInterval(timerInterval); timerInterval = null;
+            document.getElementById('current-item').innerText = '✅';
+            trackTimeout(() => {
+                alert("AUDIT SELESAI! Anda memiliki ketelitian yang tajam. Tetua menunggumu.");
+                playerStats.warehouseAudited = true;
+                saveData();
+                setGudangSelesai();
+                switchScene('scene-warehouse', 'scene-hub');
+            }, 1000);
+        }
+
+        function kalahSortir() {
+            document.getElementById('current-item').innerText = '❌';
+            alert("WAKTU HABIS! Data logistik masih berantakan. Coba lagi.");
+            document.getElementById('start-overlay').style.display = 'flex';
+        }
+
+        function setGudangSelesai() {
+            document.getElementById('btn-quest-gudang').style.display = 'none';
+            document.getElementById('btn-eval').style.display = 'block';
+            document.getElementById('btn-eval').disabled = false;
+            document.getElementById('elder-dialog').innerText = "Gudang sudah rapi. Ketelitianmu dalam mengatur data mineral patut diacungi jempol. Sekarang, mari kita evaluasi sumber daya yang telah kau kumpulkan.";
+        }
+
+        // ===== HUB: ISTIRAHAT & TETUA =====
+        function istirahat() {
+            const sleepScreen = document.getElementById('sleep-screen');
+            sleepScreen.style.pointerEvents = 'all';
+            sleepScreen.style.opacity = '1';
+
+            trackTimeout(() => {
+                playerStats.day += 1;
+                playerStats.hp += 20;
+                if (playerStats.hp > playerStats.maxHp) playerStats.hp = playerStats.maxHp;
+
+                saveData(); updateUI();
+
+                if (playerStats.warehouseAudited) {
+                    document.getElementById('elder-dialog').innerText = "Pagi yang cerah di Ardhaqal! Energi sudah pulih. Lanjutkan tugasmu atau laporkan hasil tambangmu kepadaku.";
+                }
+            }, 2000);
+
+            trackTimeout(() => {
+                sleepScreen.style.opacity = '0';
+                sleepScreen.style.pointerEvents = 'none';
+            }, 4000);
+        }
+
+        function evaluasiTetua() {
+            const dialog = document.getElementById('elder-dialog');
+            const btn = document.getElementById('btn-eval');
+
+            // Tahap 2: Buka Pelabuhan
+            if (playerStats.forestUnlocked && !playerStats.portUnlocked) {
+                if (playerStats.fosilBerlian >= 1 || playerStats.laharKristal >= 5) {
+                    dialog.innerHTML = "Luar biasa! Kau berhasil selamat dari ilusi Hutan dan Panasnya Tungku. Kau telah membuktikan dirimu sepenuhnya.<br><br><strong style='color:#66bb6a;'>[ AKSES PELABUHAN TERBUKA ]</strong><br>Temui Dargos di pesisir jika kau ingin mengambil keputusan akhirmu.";
+                    playerStats.portUnlocked = true;
+                    saveData();
+                    btn.innerText = "PELABUHAN DIBUKA"; btn.disabled = true;
+                } else {
+                    dialog.innerHTML = "Ujian belum selesai. Aku tidak akan mengizinkanmu ke Pelabuhan sebelum kau membawa Lahar Kristal (butuh 5) atau material langka Fosil Berlian (butuh 1). Kembalilah bekerja!";
+                }
+                return;
+            }
+
+            // Tahap 1: Buka Hutan
+            if (!playerStats.forestUnlocked) {
+                if (playerStats.pasirBesi >= 15 || playerStats.pecahanGranit >= 15) {
+                    dialog.innerHTML = "Kerja bagus! Kau telah mengumpulkan cukup material cadas. Ketekunanmu terbukti.<br><br><strong style='color:#66bb6a;'>[ AKSES HUTAN TERBUKA ]</strong><br>Kini kau kuizinkan memasuki perbatasan Hutan Kayu Batu. Berhati-hatilah dengan ilusi di sana.";
+                    playerStats.forestUnlocked = true;
+                    saveData();
+                    btn.innerText = "HUTAN DIBUKA"; btn.disabled = true;
+                } else {
+                    dialog.innerHTML = "Sumber dayamu masih kurang. Bekerjalah lebih keras di Tambang/Pertanian untuk mengumpulkan 15 Pasir Besi atau 15 Pecahan Granit. Ardhaqal tidak menerima orang pemalas!";
+                }
+                return;
+            }
+
+            // Selesai semua
+            if (playerStats.portUnlocked) {
+                dialog.innerHTML = "Semua jalur telah terbuka untukmu. Angin pesisir menunggumu. Keputusan ada di tanganmu sekarang, tetaplah di sini atau berlayar.";
+                btn.innerText = "SEMUA AREA TERBUKA"; btn.disabled = true;
+            }
+        }
+
+        // ===== NAVIGASI =====
+        function kembaliKePeta() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'index.html'; }, 420);
+        }
+
+        // ===== DEV TOOLS =====
+        function cheatItem(item, amount) {
+            if (playerStats[item] === undefined) playerStats[item] = 0;
+            playerStats[item] += amount;
+            saveData(); updateUI();
+        }
+        function cheatDamage(amount) {
+            playerStats.hp -= amount;
+            if (playerStats.hp < 0) playerStats.hp = 0;
+            saveData(); updateUI();
+        }
+        function clearData() {
+            try { localStorage.removeItem('ardhaqalVillageSave'); } catch (e) {}
+            try { localStorage.removeItem('ardhaqalSaveData'); } catch (e) {}
+            try {
+                const globalInv = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                Object.keys(globalInv).forEach(k => {
+                    if (k.startsWith('ardhaqal')) delete globalInv[k];
+                });
+                localStorage.setItem('playerInventory', JSON.stringify(globalInv));
+            } catch (e) {}
+            location.reload();
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>

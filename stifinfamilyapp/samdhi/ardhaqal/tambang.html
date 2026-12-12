@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ardhaqal - Tambang Cadas Besi | SAMDHI</title>
+    <style>
+        :root {
+            --mine-bg: #1e272e; --rock-dark: #2f3640; --rock-light: #718096;
+            --lava-glow: #e15f41; --gold-ore: #f1c40f; --iron-blue: #3498db;
+            --text-light: #ecf0f1; --success-green: #2ecc71;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; background: #000; font-family: 'Segoe UI', Tahoma, sans-serif; color: var(--text-light); overflow: hidden; touch-action: none; user-select: none; height: 100vh; }
+        #game-wrapper { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(circle, #2f3640 0%, var(--mine-bg) 100%); display: flex; justify-content: center; align-items: center; overflow: hidden; transition: background 2s ease; }
+        @media screen and (orientation: portrait) {
+            #game-wrapper { transform: rotate(90deg); transform-origin: left top; width: 100vh; height: 100vw; left: 100%; }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud { position: fixed; top: 12px; left: 12px; z-index: 9500; display: flex; align-items: center; gap: 10px; background: var(--hud-bg); border: 1px solid rgba(245, 158, 11, 0.55); border-left: 4px solid var(--gold-ore); border-radius: 14px; padding: 8px 14px 8px 10px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6); min-width: 210px; color: #f8fafc; }
+        #player-hud .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; background: radial-gradient(circle at 30% 30%, #fbbf24, #78350f); border: 2px solid var(--gold-ore); box-shadow: 0 0 12px rgba(245, 158, 11, 0.6); }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name { font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #fed7aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #player-hud .hud-hp-bar { height: 8px; width: 100%; background: rgba(255,255,255,0.15); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+        #player-hud .hud-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f59e0b, #fbbf24); border-radius: 4px; transition: width 0.3s ease; }
+        #player-hud .hud-hp-text { font-size: 10px; color: #fed7aa; margin-top: 2px; display: flex; justify-content: space-between; gap: 6px; }
+        #player-hud .hud-res { font-size: 10px; color: #fdba74; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back { position: fixed; top: 12px; right: 12px; z-index: 9500; background: rgba(0, 0, 0, 0.75); border: 2px solid var(--gold-ore); color: var(--gold-ore); padding: 9px 16px; border-radius: 30px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: 0.15s; font-family: inherit; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+        #btn-back:hover { background: var(--gold-ore); color: #000; box-shadow: 0 0 20px var(--gold-ore); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay { position: fixed; inset: 0; background: #0c0a09; z-index: 10000; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* GLOBAL BUTTON */
+        .btn-action { background: #34495e; color: white; border: 1px solid var(--rock-light); padding: 10px; width: 100%; border-radius: 3px; font-weight: bold; cursor: pointer; margin-top: 10px; text-transform: uppercase; transition: 0.2s; font-family: inherit; }
+        .btn-action:hover { background: var(--lava-glow); border-color: #fff; }
+        .btn-action:disabled { background: #111; color: #555; cursor: not-allowed; border-color: #333; }
+
+        /* SCENE */
+        .scene { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.8s ease, transform 0.8s ease; }
+        .scene-hidden { opacity: 0; pointer-events: none; z-index: -1; transform: scale(0.95); }
+        .scene-active { opacity: 1; pointer-events: all; z-index: 10; transform: scale(1); }
+
+        /* INTRO */
+        #scene-intro { background: linear-gradient(to bottom, #111 20%, var(--mine-bg) 80%); }
+        .mine-view { width: 600px; max-width: 90%; height: 300px; background: #000; border-radius: 10px; margin-bottom: 30px; position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border: 10px solid #111; }
+        .cave-wall { position: absolute; width: 100%; height: 100%; background: repeating-linear-gradient(45deg, #1e272e, #1e272e 20px, #2f3640 20px, #2f3640 40px); opacity: 0.5; }
+        .giant-rock { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 100px; filter: drop-shadow(0 10px 10px #000); }
+        .warning-sign { position: absolute; top: 10px; left: 10px; font-weight: bold; color: #fff; background: rgba(225, 95, 65, 0.8); padding: 8px; border-radius: 5px; border: 2px solid #fff; font-size: 12px; max-width: 80%; }
+        .btn-start { background: var(--lava-glow); color: white; border: 4px solid #fff; padding: 15px 40px; font-size: 20px; font-weight: bold; border-radius: 5px; cursor: pointer; box-shadow: 0 10px 20px rgba(225, 95, 65, 0.4); transition: 0.3s; text-transform: uppercase; font-family: inherit; }
+        .btn-start:hover { transform: scale(1.1); box-shadow: 0 15px 30px rgba(225, 95, 65, 0.6); }
+
+        /* LOBBY */
+        .lobby-board { width: 700px; max-width: 90%; background: var(--rock-dark); border: 10px solid #111; border-radius: 10px; padding: 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
+        .npc-ragor { font-size: 80px; margin-bottom: 10px; filter: drop-shadow(0 5px 5px #000); }
+        .dialog-box { background: #111; padding: 15px; border-radius: 10px; border: 2px dashed var(--gold-ore); margin-bottom: 20px; font-style: italic; font-size: 14px; }
+        .path-container { display: flex; gap: 15px; }
+        .path-card { flex: 1; background: #1e272e; padding: 15px; border: 2px solid #555; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .path-card:hover { border-color: var(--gold-ore); transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .path-icon { font-size: 30px; margin-bottom: 5px; }
+
+        /* QUEST BOARD */
+        .quest-container { width: 900px; max-width: 95%; background: var(--rock-dark); border: 10px solid #111; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); display: flex; flex-direction: row; transition: box-shadow 0.2s; }
+        .npc-panel { flex: 1; border-right: 4px dashed var(--rock-light); padding: 20px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.3); justify-content: center; }
+        .npc-avatar { font-size: 60px; margin-bottom: 10px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); background: #4a69bd; width: 90px; height: 90px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 5px solid #111; }
+        .npc-chat { background: #111; padding: 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; border: 2px solid var(--rock-light); margin-bottom: 10px; text-align: center; color: #ccc; }
+        .quest-panel { flex: 2; padding: 20px; overflow-y: auto; }
+        .quest-card { background: #1e272e; border: 2px solid var(--rock-light); border-left: 8px solid var(--rock-light); padding: 15px; margin-bottom: 15px; border-radius: 5px; box-shadow: 0 5px 10px rgba(0,0,0,0.3); }
+        .quest-card.active { border-left-color: var(--gold-ore); border-color: var(--gold-ore); }
+        .quest-card.locked { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        .q-title { font-size: 16px; font-weight: bold; margin: 0 0 5px 0; color: #fff; }
+
+        /* MG1 */
+        .power-meter-container { width: 100%; height: 25px; background: #111; border: 2px solid #555; border-radius: 5px; position: relative; margin-top: 10px; overflow: hidden; }
+        .power-gradient { width: 100%; height: 100%; background: linear-gradient(90deg, #2ecc71 0%, #f1c40f 70%, #e74c3c 95%, #8e44ad 100%); }
+        .power-cursor { position: absolute; width: 4px; height: 100%; background: #fff; left: 0; box-shadow: 0 0 10px #fff; }
+
+        /* MG2 */
+        .rhythm-container { width: 100%; height: 30px; background: #111; border: 2px solid #555; border-radius: 5px; position: relative; margin-top: 10px; overflow: hidden; }
+        .rhythm-track { width: 100%; height: 100%; background: #2f3640; position: relative; }
+        .rhythm-target { position: absolute; height: 100%; width: 15%; background: rgba(46, 204, 113, 0.4); border: 2px solid var(--success-green); left: 70%; box-sizing: border-box; }
+        .rhythm-slider { position: absolute; height: 100%; width: 6px; background: #fff; left: 0; box-shadow: 0 0 10px #fff; }
+        .rhythm-dots { display: flex; gap: 8px; margin-top: 10px; justify-content: center; }
+        .dot { width: 12px; height: 12px; background: #555; border-radius: 50%; border: 2px solid #222; }
+        .dot.fill { background: var(--success-green); box-shadow: 0 0 10px var(--success-green); }
+
+        /* FURNACE */
+        #scene-furnace { background: rgba(0,0,0,0.95); }
+        .furnace-board { background: #1e272e; padding: 20px; border-radius: 10px; border: 5px solid var(--lava-glow); box-shadow: 0 0 50px rgba(225, 95, 65, 0.3); text-align: center; max-width: 90%; }
+        .temp-display { font-family: 'Courier New', Courier, monospace; font-size: 40px; font-weight: bold; color: var(--lava-glow); text-shadow: 0 0 20px var(--lava-glow); margin-bottom: 10px; background: #000; padding: 10px 20px; border-radius: 10px; border: 2px solid #333; }
+        .valve-container { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+        .valve { display: flex; flex-direction: column; align-items: center; }
+        .valve-btn { width: 60px; height: 60px; border-radius: 50%; background: #34495e; border: 4px solid #7f8fa6; cursor: pointer; font-size: 24px; display: flex; justify-content: center; align-items: center; transition: transform 0.1s; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        .valve-btn:active { transform: rotate(45deg) scale(0.95); }
+        .v-coal { border-color: var(--lava-glow); color: var(--lava-glow); }
+        .v-air { border-color: #f1c40f; color: #f1c40f; }
+        .v-water { border-color: #3498db; color: #3498db; }
+        .valve-label { margin-top: 8px; font-weight: bold; font-size: 12px; color: #ccc; }
+        .shake { animation: shake 0.3s; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
+
+        @media (max-width: 768px) {
+            .quest-container { flex-direction: column; }
+            .npc-panel { border-right: none; border-bottom: 4px dashed var(--rock-light); padding: 10px; }
+            .npc-avatar { width: 60px; height: 60px; font-size: 30px; margin-bottom: 5px; }
+            .npc-chat { font-size: 11px; padding: 5px; margin-bottom: 5px; }
+            .quest-panel { padding: 10px; }
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .path-container { flex-direction: column; }
+            .temp-display { font-size: 28px; }
+            .valve-btn { width: 50px; height: 50px; font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🪨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🧱 0 · 💎 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKeBalai()">← Kembali</button>
+
+        <!-- ===== SCENE INTRO ===== -->
+        <div id="scene-intro" class="scene scene-active">
+            <h1 style="color: var(--lava-glow); font-size: 28px; text-transform: uppercase; text-shadow: 2px 2px 0px #000; text-align: center; margin-top: 0;">Tambang Cadas Besi</h1>
+            <div class="mine-view">
+                <div class="cave-wall"></div>
+                <div class="giant-rock">🪨</div>
+                <div class="warning-sign">
+                    "Awas! Batu Obsidian raksasa memblokir jalur ke Tungku Peleburan Inti."
+                </div>
+            </div>
+            <button class="btn-start" onclick="keLobby()">[ MASUK KE TAMBANG ]</button>
+        </div>
+
+        <!-- ===== SCENE LOBBY ===== -->
+        <div id="scene-lobby" class="scene scene-hidden">
+            <div class="lobby-board">
+                <div class="npc-ragor">🧔🏽‍♂️</div>
+                <h2 style="color: var(--gold-ore); margin-top: 0; font-size: 20px;">RAGOR - Kepala Penambang</h2>
+                <div class="dialog-box">
+                    "Bagus kau datang, petualang. Jalur ke tungku utama terblokir batuan keras. Mesin pengangkut juga kehilangan ritmenya. Pilih bagian mana yang ingin kau tangani hari ini!"
+                </div>
+                <div class="path-container">
+                    <div class="path-card" onclick="pilihPerkaro()">
+                        <div class="path-icon">💪</div>
+                        <h3 style="color: #e74c3c; margin-bottom: 5px; font-size: 14px;">BANTU PERKARO</h3>
+                        <p style="font-size: 11px; color: #aaa; margin: 0;">Gunakan kekuatan fisik untuk menghancurkan batu dan mengumpulkan Pecahan Granit.</p>
+                    </div>
+                    <div class="path-card" onclick="pilihWarkadon()">
+                        <div class="path-icon">⚙️</div>
+                        <h3 style="color: #3498db; margin-bottom: 5px; font-size: 14px;">BANTU WARKADON</h3>
+                        <p style="font-size: 11px; color: #aaa; margin: 0;">Perbaiki ritme mesin roda gigi agar Pasir Besi bisa ditambang.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE PERKARO ===== -->
+        <div id="scene-perkaro" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="background: #e74c3c;">🪓</div>
+                    <div class="npc-chat" id="msg-perkaro">
+                        "Gunakan momentum kekuatanmu. Ayunkan beliungmu tepat saat tenagamu penuh di zona merah!"
+                    </div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: var(--rock-light); border-bottom: 2px solid #555; padding-bottom: 5px; font-size: 18px;">JALUR KEKASARAN</h2>
+                    <div class="quest-card active" id="q-perkaro-1">
+                        <div class="q-title">🪨 QUEST: Hancurkan Obsidian</div>
+                        <p style="font-size: 12px; color: #aaa; margin-bottom: 10px;">Hentikan meteran di ZONA MERAH (Kekuatan Penuh) untuk daya hancur maksimal!</p>
+                        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; color: var(--gold-ore);">
+                            <span>Batu Hancur: <span id="skor-perkaro" style="color: #fff;">0</span> / 3</span>
+                        </div>
+                        <div class="power-meter-container">
+                            <div class="power-gradient"></div>
+                            <div class="power-cursor" id="cursor-perkaro"></div>
+                        </div>
+                        <button class="btn-action" id="btn-perkaro" onclick="hitBatu()">AYUN BELIUNG!</button>
+                    </div>
+                    <div class="quest-card locked" id="q-perkaro-2">
+                        <div class="q-title">🔥 LANJUT KE TUNGKU</div>
+                        <button class="btn-action" style="background: var(--lava-glow);" onclick="bukaFurnace()">[ LEBUR MATERIAL ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE WARKADON ===== -->
+        <div id="scene-warkadon" class="scene scene-hidden">
+            <div class="quest-container">
+                <div class="npc-panel">
+                    <div class="npc-avatar" style="background: #3498db;">🔧</div>
+                    <div class="npc-chat" id="msg-warkadon">
+                        "Perhatikan ritmenya. Kunci gigi roda tepat saat indikator berada di kotak hijau!"
+                    </div>
+                </div>
+                <div class="quest-panel">
+                    <h2 style="margin-top:0; color: var(--rock-light); border-bottom: 2px solid #555; padding-bottom: 5px; font-size: 18px;">JALUR KETELITIAN</h2>
+                    <div class="quest-card active" id="q-warkadon-1">
+                        <div class="q-title">⚙️ QUEST: Kalibrasi Mesin</div>
+                        <p style="font-size: 12px; color: #aaa; margin-bottom: 10px;">Tekan tombol saat garis putih di ZONA HIJAU untuk mengunci ritme.</p>
+
+                        <div class="rhythm-container">
+                            <div class="rhythm-track">
+                                <div class="rhythm-target" id="warkadon-target"></div>
+                                <div class="rhythm-slider" id="cursor-warkadon"></div>
+                            </div>
+                        </div>
+
+                        <div class="rhythm-dots">
+                            <div class="dot" id="w-dot-1"></div>
+                            <div class="dot" id="w-dot-2"></div>
+                            <div class="dot" id="w-dot-3"></div>
+                        </div>
+
+                        <button class="btn-action" id="btn-warkadon" onclick="kunciRitme()">KUNCI GIGI RODA!</button>
+                    </div>
+                    <div class="quest-card locked" id="q-warkadon-2">
+                        <div class="q-title">🔥 LANJUT KE TUNGKU</div>
+                        <button class="btn-action" style="background: var(--lava-glow);" onclick="bukaFurnace()">[ LEBUR MATERIAL ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SCENE FURNACE ===== -->
+        <div id="scene-furnace" class="scene scene-hidden">
+            <h2 style="color: #fff; text-transform: uppercase; letter-spacing: 2px; font-size: 18px; text-align: center; margin-top: 0;">PANEL KONTROL TUNGKU INTI</h2>
+            <p style="color: #ccc; margin-bottom: 20px; font-size: 14px; text-align: center;">Target Suhu Peleburan: <strong style="color: var(--gold-ore); font-size: 16px;">1000°C</strong><br>
+            <span style="font-size: 11px; color: #e74c3c;">(PERINGATAN: Maksimal beban 1200°C!)</span></p>
+
+            <div class="furnace-board">
+                <div class="temp-display" id="temp-screen">0°C</div>
+                <div class="valve-container">
+                    <div class="valve">
+                        <div class="valve-btn v-coal" onclick="putarKatup(350)">⚙️</div>
+                        <div class="valve-label">+350°C<br><span style="color:#7f8fa6; font-size:10px;">Batu Bara</span></div>
+                    </div>
+                    <div class="valve">
+                        <div class="valve-btn v-air" onclick="putarKatup(150)">⚙️</div>
+                        <div class="valve-label">+150°C<br><span style="color:#7f8fa6; font-size:10px;">Oksigen</span></div>
+                    </div>
+                    <div class="valve">
+                        <div class="valve-btn v-water" onclick="putarKatup(-200)">❄️</div>
+                        <div class="valve-label">-200°C<br><span style="color:#7f8fa6; font-size:10px;">Pendingin</span></div>
+                    </div>
+                </div>
+                <button class="btn-action" style="margin-top: 30px; background: #27ae60; font-size: 14px;" onclick="cekSuhu()">[ KUNCI SUHU & LEBUR ]</button>
+                <div id="furnace-msg" style="color: #e74c3c; font-weight: bold; margin-top: 10px; height: 40px; font-size: 12px; white-space: pre-line;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL TAMBANG
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           Logika 3 mini-game 100% dipertahankan dari file mentah.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) { const id = setInterval(fn, ms); trackedIntervals.add(id); return id; }
+        function clearTrackedInterval(id) { if (id) { clearInterval(id); trackedIntervals.delete(id); } }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => { trackedTimeouts.delete(id); if (!isUnloading) fn(); }, ms);
+            trackedTimeouts.add(id); return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id)); trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id)); trackedTimeouts.clear();
+        }
+
+        // ===== STATE =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, pecahanGranit: 0, laharKristal: 0,
+            fosilBerlian: 0, obsidianTajam: 0, intanBumi: 0,
+            forestUnlocked: false, portUnlocked: false, warehouseAudited: false,
+            questStep: 0
+        };
+
+        function syncGlobalInventory(stats) {
+            try {
+                const g = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                g.hp = stats.hp; g.maxHp = stats.maxHp; g.level = stats.level; g.day = stats.day;
+                g.ardhaqalPasirBesi = stats.pasirBesi;
+                g.ardhaqalPecahanGranit = stats.pecahanGranit;
+                g.ardhaqalLaharKristal = stats.laharKristal;
+                g.ardhaqalFosilBerlian = stats.fosilBerlian;
+                g.ardhaqalObsidianTajam = stats.obsidianTajam;
+                g.ardhaqalIntanBumi = stats.intanBumi;
+                g.ardhaqalForestUnlocked = stats.forestUnlocked;
+                g.ardhaqalPortUnlocked = stats.portUnlocked;
+                g.ardhaqalWarehouseAudited = stats.warehouseAudited;
+                g.ardhaqalQuestStep = stats.questStep;
+                localStorage.setItem('playerInventory', JSON.stringify(g));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadData() {
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.ardhaqalPasirBesi !== undefined) playerStats.pasirBesi = parsed.ardhaqalPasirBesi;
+                    if (parsed.ardhaqalPecahanGranit !== undefined) playerStats.pecahanGranit = parsed.ardhaqalPecahanGranit;
+                    if (parsed.ardhaqalLaharKristal !== undefined) playerStats.laharKristal = parsed.ardhaqalLaharKristal;
+                    if (parsed.ardhaqalFosilBerlian !== undefined) playerStats.fosilBerlian = parsed.ardhaqalFosilBerlian;
+                    if (parsed.ardhaqalObsidianTajam !== undefined) playerStats.obsidianTajam = parsed.ardhaqalObsidianTajam;
+                    if (parsed.ardhaqalIntanBumi !== undefined) playerStats.intanBumi = parsed.ardhaqalIntanBumi;
+                    if (parsed.ardhaqalForestUnlocked !== undefined) playerStats.forestUnlocked = parsed.ardhaqalForestUnlocked;
+                    if (parsed.ardhaqalPortUnlocked !== undefined) playerStats.portUnlocked = parsed.ardhaqalPortUnlocked;
+                    if (parsed.ardhaqalWarehouseAudited !== undefined) playerStats.warehouseAudited = parsed.ardhaqalWarehouseAudited;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            refreshHUD();
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.pasirBesi || 0} · 🧱 ${playerStats.pecahanGranit || 0} · 💎 ${playerStats.fosilBerlian || 0}`;
+        }
+
+        // ===== SCENE =====
+        function switchScene(hideId, showId) {
+            document.getElementById(hideId).classList.remove('scene-active');
+            document.getElementById(hideId).classList.add('scene-hidden');
+            trackTimeout(() => {
+                document.getElementById(showId).classList.remove('scene-hidden');
+                document.getElementById(showId).classList.add('scene-active');
+            }, 600);
+        }
+
+        function keLobby() { switchScene('scene-intro', 'scene-lobby'); }
+
+        // ===== MG1: PERKARO =====
+        let perkaroPos = 0, perkaroDir = 1, perkaroSpeed = 2, perkaroInterval = null, skorPerkaro = 0;
+
+        function pilihPerkaro() {
+            resetPerkaro();
+            switchScene('scene-lobby', 'scene-perkaro');
+            trackTimeout(() => {
+                perkaroInterval = trackInterval(() => {
+                    perkaroPos += perkaroDir * perkaroSpeed;
+                    if (perkaroPos >= 100 || perkaroPos <= 0) perkaroDir *= -1;
+                    document.getElementById('cursor-perkaro').style.left = `${perkaroPos}%`;
+                }, 15);
+            }, 800);
+        }
+
+        function resetPerkaro() {
+            clearTrackedInterval(perkaroInterval); perkaroInterval = null;
+            perkaroPos = 0; perkaroDir = 1; perkaroSpeed = 2; skorPerkaro = 0;
+        }
+
+        function hitBatu() {
+            const container = document.getElementById('scene-perkaro').querySelector('.quest-container');
+            if (perkaroPos >= 80 && perkaroPos <= 95) {
+                skorPerkaro++;
+                document.getElementById('skor-perkaro').innerText = skorPerkaro;
+                container.style.boxShadow = '0 0 50px rgba(46, 204, 113, 0.5)';
+                trackTimeout(() => { container.style.boxShadow = '0 20px 50px rgba(0,0,0,0.8)'; }, 200);
+                perkaroSpeed += 1.5;
+
+                if (skorPerkaro >= 3) {
+                    clearTrackedInterval(perkaroInterval); perkaroInterval = null;
+                    document.getElementById('btn-perkaro').innerText = '✅ JALUR TERBUKA';
+                    document.getElementById('btn-perkaro').disabled = true;
+                    document.getElementById('q-perkaro-1').classList.remove('active');
+                    document.getElementById('q-perkaro-2').classList.remove('locked');
+                    document.getElementById('q-perkaro-2').classList.add('active');
+                    document.getElementById('msg-perkaro').innerText = "Hancur lebur! Tenaga yang luar biasa. (+15 Pecahan Granit). Bawa pecahan batu itu ke Tungku Peleburan sekarang!";
+                    simpanKeTas('pecahanGranit', 15);
+                }
+            } else {
+                container.classList.add('shake');
+                trackTimeout(() => { container.classList.remove('shake'); }, 300);
+            }
+        }
+
+        // ===== MG2: WARKADON =====
+        let warkadonPos = 0, warkadonDir = 1, warkadonSpeed = 1.5, warkadonInterval = null, skorWarkadon = 0;
+        let targetStart = 70, targetEnd = 85;
+
+        function pilihWarkadon() {
+            resetWarkadon();
+            switchScene('scene-lobby', 'scene-warkadon');
+            trackTimeout(() => {
+                warkadonInterval = trackInterval(() => {
+                    warkadonPos += warkadonDir * warkadonSpeed;
+                    if (warkadonPos >= 100 || warkadonPos <= 0) warkadonDir *= -1;
+                    document.getElementById('cursor-warkadon').style.left = `${warkadonPos}%`;
+                }, 15);
+            }, 800);
+        }
+
+        function resetWarkadon() {
+            clearTrackedInterval(warkadonInterval); warkadonInterval = null;
+            warkadonPos = 0; warkadonDir = 1; warkadonSpeed = 1.5; skorWarkadon = 0;
+            targetStart = 70; targetEnd = 85;
+            document.getElementById('warkadon-target').style.left = '70%';
+            ['w-dot-1','w-dot-2','w-dot-3'].forEach(id => document.getElementById(id).classList.remove('fill'));
+        }
+
+        function kunciRitme() {
+            const container = document.getElementById('scene-warkadon').querySelector('.quest-container');
+            if (warkadonPos >= targetStart && warkadonPos <= targetEnd) {
+                skorWarkadon++;
+                document.getElementById(`w-dot-${skorWarkadon}`).classList.add('fill');
+                container.style.boxShadow = '0 0 50px rgba(52, 152, 219, 0.5)';
+                trackTimeout(() => { container.style.boxShadow = '0 20px 50px rgba(0,0,0,0.8)'; }, 200);
+                warkadonSpeed += 1;
+                targetStart = Math.floor(Math.random() * 60) + 10;
+                targetEnd = targetStart + 15;
+                document.getElementById('warkadon-target').style.left = `${targetStart}%`;
+
+                if (skorWarkadon >= 3) {
+                    clearTrackedInterval(warkadonInterval); warkadonInterval = null;
+                    document.getElementById('btn-warkadon').innerText = '✅ RITME TERKUNCI';
+                    document.getElementById('btn-warkadon').disabled = true;
+                    document.getElementById('q-warkadon-1').classList.remove('active');
+                    document.getElementById('q-warkadon-2').classList.remove('locked');
+                    document.getElementById('q-warkadon-2').classList.add('active');
+                    document.getElementById('msg-warkadon').innerText = "Sempurna! Ketelitianmu menjaga mesin ini bekerja maksimal. (+15 Pasir Besi). Bawa material yang terkumpul ke Tungku!";
+                    simpanKeTas('pasirBesi', 15);
+                }
+            } else {
+                container.classList.add('shake');
+                trackTimeout(() => { container.classList.remove('shake'); }, 300);
+            }
+        }
+
+        // ===== MG3: FURNACE =====
+        let currentTemp = 0;
+        const targetTemp = 1000;
+        const maxTemp = 1200;
+
+        function bukaFurnace() {
+            clearTrackedInterval(perkaroInterval); perkaroInterval = null;
+            clearTrackedInterval(warkadonInterval); warkadonInterval = null;
+            currentTemp = 0;
+            document.getElementById('temp-screen').innerText = '0°C';
+            document.getElementById('temp-screen').style.color = 'var(--lava-glow)';
+            document.getElementById('temp-screen').style.textShadow = '0 0 20px var(--lava-glow)';
+            document.getElementById('furnace-msg').innerText = '';
+            document.getElementById('scene-furnace').style.background = 'rgba(0,0,0,0.95)';
+
+            if (document.getElementById('scene-perkaro').classList.contains('scene-active')) {
+                switchScene('scene-perkaro', 'scene-furnace');
+            } else {
+                switchScene('scene-warkadon', 'scene-furnace');
+            }
+        }
+
+        function putarKatup(amount) {
+            currentTemp += amount;
+            if (currentTemp < 0) currentTemp = 0;
+            updateSuhuVisual();
+            if (currentTemp > maxTemp) meledak();
+        }
+
+        function updateSuhuVisual() {
+            const screen = document.getElementById('temp-screen');
+            screen.innerText = `${currentTemp}°C`;
+            if (currentTemp === targetTemp) {
+                screen.style.color = '#2ecc71';
+                screen.style.textShadow = '0 0 20px #2ecc71';
+            } else if (currentTemp > targetTemp) {
+                screen.style.color = '#e74c3c';
+                screen.style.textShadow = '0 0 20px #e74c3c';
+            } else {
+                screen.style.color = 'var(--lava-glow)';
+                screen.style.textShadow = '0 0 20px var(--lava-glow)';
+            }
+            document.getElementById('furnace-msg').innerText = '';
+        }
+
+        function meledak() {
+            const furnace = document.getElementById('scene-furnace');
+            furnace.style.background = '#e74c3c';
+            document.getElementById('furnace-msg').innerText = '💥 OVERLOAD! KATUP PENGAMAN TERBUKA OTOMATIS!';
+            trackTimeout(() => {
+                furnace.style.background = 'rgba(0,0,0,0.95)';
+                currentTemp = 0;
+                updateSuhuVisual();
+            }, 800);
+        }
+
+        function cekSuhu() {
+            if (currentTemp === targetTemp) {
+                const rareDrop = Math.random() <= 0.30;
+                let msgText = '🔥 PELEBURAN SEMPURNA! (+5 Lahar Kristal)';
+                if (rareDrop) msgText += '\n💠 BONUS JACKPOT: +1 Intan Inti Bumi (Bahan Core)!';
+
+                document.getElementById('furnace-msg').style.color = '#2ecc71';
+                document.getElementById('furnace-msg').innerText = msgText;
+
+                simpanKeTas('laharKristal', 5);
+                if (rareDrop) simpanKeTas('intanBumi', 1);
+
+                trackTimeout(() => {
+                    const alertText = rareDrop ? 'QUEST SELESAI! Mendapatkan Lahar Kristal & Intan Inti Bumi.' : 'QUEST SELESAI! Mendapatkan Lahar Kristal.';
+                    alert(alertText);
+                    kembaliKeBalai();
+                }, 2500);
+            } else {
+                document.getElementById('furnace-msg').style.color = '#e74c3c';
+                document.getElementById('furnace-msg').innerText = '⚠️ SUHU TIDAK PAS! Material tidak bisa dilebur.';
+            }
+        }
+
+        // ===== INVENTORY LOCAL =====
+        function simpanKeTas(jenisItem, jumlah) {
+            if (playerStats[jenisItem] === undefined) playerStats[jenisItem] = 0;
+            playerStats[jenisItem] += jumlah;
+            saveData();
+            refreshHUD();
+        }
+
+        // ===== NAVIGASI =====
+        function kembaliKeBalai() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>

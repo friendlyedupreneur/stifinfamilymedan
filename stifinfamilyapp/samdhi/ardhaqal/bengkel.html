@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ardhaqal - Bengkel & Laboratorium | SAMDHI</title>
+    <style>
+        :root {
+            --forge-dark: #2c3e50; --forge-light: #34495e; --fire-orange: #e67e22;
+            --fire-red: #d35400; --metal-grey: #7f8fa6; --metal-light: #dcdde1;
+            --gold: #f1c40f; --danger: #e74c3c; --success: #2ecc71;
+            --wood: #5d4037; --wood-light: #8b5e3c; --magic-purple: #9b59b6;
+            --hud-bg: rgba(15, 23, 42, 0.78);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; background: #000;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            color: #fff; overflow: hidden; touch-action: none; user-select: none;
+            height: 100vh;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle at center, #34495e 0%, #111 100%);
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            border-left: 4px solid var(--gold);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+            min-width: 210px; color: #f8fafc;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #78350f);
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid var(--gold);
+            color: var(--gold); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: inherit;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--gold); color: #000; box-shadow: 0 0 20px var(--gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #0c0a09; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* Ambient */
+        .forge-glow {
+            position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%);
+            width: 60%; height: 200px; background: radial-gradient(ellipse, rgba(230, 126, 34, 0.4) 0%, transparent 70%);
+            animation: pulse-fire 2s infinite alternate; z-index: 0; pointer-events: none;
+        }
+        @keyframes pulse-fire { 0% { opacity: 0.5; transform: translateX(-50%) scale(0.9); } 100% { opacity: 1; transform: translateX(-50%) scale(1.1); } }
+
+        /* Top Bar (resource) */
+        .top-bar {
+            position: absolute; top: 70px; left: 0; width: 100%; padding: 0 20px;
+            display: flex; justify-content: flex-end; align-items: center; z-index: 20; box-sizing: border-box;
+        }
+        .resource-box { display: flex; gap: 15px; background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 20px; border: 2px solid var(--fire-orange); }
+        .res-item { display: flex; align-items: center; gap: 5px; font-weight: bold; font-size: 16px;}
+
+        /* Workshop */
+        .workshop-container {
+            width: 950px; max-width: 95%; height: 550px; max-height: 85%;
+            background: rgba(44, 62, 80, 0.85); border: 8px solid var(--metal-grey);
+            border-radius: 15px; display: flex; z-index: 10;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 0 30px rgba(230, 126, 34, 0.2);
+            backdrop-filter: blur(5px); flex-direction: row;
+            margin-top: 70px;
+        }
+
+        .npc-panel {
+            flex: 1; border-right: 4px dashed var(--forge-light); padding: 20px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.3); text-align: center; max-width: 300px;
+        }
+        .npc-avatar { font-size: 80px; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5)); margin-bottom: 15px; animation: hammer-idle 2s infinite alternate; }
+        @keyframes hammer-idle { 0% { transform: rotate(0deg); } 100% { transform: rotate(10deg); } }
+
+        .dialog-box { background: rgba(0,0,0,0.6); border: 2px solid var(--metal-grey); padding: 15px; border-radius: 10px; font-style: italic; font-size: 13px; color: var(--metal-light); margin-bottom: 15px; line-height: 1.4; transition: color 0.3s; }
+
+        .player-stats { background: rgba(255,255,255,0.05); border: 1px solid #555; width: 100%; padding: 10px; border-radius: 8px; box-sizing: border-box; text-align: left; font-size: 12px;}
+        .stat-line { display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: bold;}
+
+        .craft-panel { flex: 2; display: flex; flex-direction: column; padding: 20px; overflow: hidden; }
+
+        .craft-tabs { display: flex; gap: 10px; border-bottom: 2px solid var(--fire-orange); padding-bottom: 10px; margin-bottom: 15px; }
+        .tab-btn { background: rgba(0,0,0,0.5); color: #aaa; border: 1px solid #555; padding: 10px 15px; font-weight: bold; border-radius: 8px 8px 0 0; cursor: pointer; transition: 0.3s; flex: 1; text-transform: uppercase; letter-spacing: 1px; font-family: inherit;}
+        .tab-btn.active { background: var(--fire-orange); color: #fff; border-color: var(--fire-orange); }
+
+        .tab-content { display: none; flex: 1; overflow-y: auto; padding-right: 10px;}
+        .tab-content.active { display: block; }
+
+        .tab-content::-webkit-scrollbar { width: 6px; }
+        .tab-content::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        .tab-content::-webkit-scrollbar-thumb { background: var(--fire-orange); border-radius: 4px; }
+
+        .recipe-grid { display: flex; flex-direction: column; gap: 10px; }
+        .recipe-card {
+            background: rgba(0,0,0,0.5); border: 2px solid var(--metal-grey); border-left: 6px solid var(--metal-grey);
+            border-radius: 8px; padding: 15px; display: flex; justify-content: space-between; align-items: center; transition: 0.3s;
+        }
+        .recipe-card:hover { background: rgba(0,0,0,0.8); border-color: var(--fire-orange); }
+        .recipe-card.owned { border-left-color: var(--success); opacity: 0.7; }
+
+        .recipe-info { flex: 1; }
+        .r-name { font-size: 16px; font-weight: bold; color: var(--metal-light); margin-bottom: 5px; display: flex; align-items: center; gap: 8px;}
+        .r-effect { font-size: 12px; color: var(--success); margin-bottom: 5px; font-weight: bold;}
+        .r-cost { font-size: 12px; color: #aaa; display: flex; gap: 10px; flex-wrap: wrap;}
+        .cost-item { display: flex; align-items: center; gap: 3px; background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;}
+        .cost-item.red { color: var(--danger); border: 1px solid var(--danger); }
+
+        .btn-craft { background: var(--fire-orange); color: white; border: none; padding: 10px 20px; font-weight: bold; border-radius: 5px; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 12px; font-family: inherit;}
+        .btn-craft:hover { background: var(--fire-red); transform: scale(1.05); box-shadow: 0 0 15px var(--fire-red);}
+        .btn-craft:disabled { background: #555; color: #888; cursor: not-allowed; transform: none; box-shadow: none;}
+        .btn-craft.equipped { background: var(--success); cursor: default;}
+
+        /* Reaktor */
+        .exp-layout { display: flex; gap: 20px; height: 100%; }
+        .exp-inventory { flex: 1; background: rgba(0,0,0,0.4); border: 1px solid #555; border-radius: 10px; padding: 10px; overflow-y: auto; }
+        .exp-reactor { flex: 1.5; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;}
+
+        .inv-item-btn { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--metal-grey); color: #fff; padding: 10px; margin-bottom: 8px; border-radius: 6px; cursor: pointer; text-align: left; display: flex; justify-content: space-between; transition: 0.2s; font-family: inherit;}
+        .inv-item-btn:hover { background: rgba(155, 89, 182, 0.2); border-color: var(--magic-purple); }
+
+        .reactor-core { width: 250px; height: 250px; border-radius: 50%; display: flex; justify-content: center; align-items: center; position: relative; margin: 10px 0 20px 0; }
+        .reactor-svg-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; animation: float-core 4s ease-in-out infinite alternate; pointer-events: none; }
+        .core-ring { stroke-dasharray: 10 5; animation: spin-ring 5s linear infinite; transform-origin: 100px 100px; }
+        .core-ring-rev { stroke-dasharray: 20 10; animation: spin-ring-rev 4s linear infinite; transform-origin: 100px 100px; }
+        @keyframes float-core { 0% { transform: translateY(-5px) scale(0.95); filter: drop-shadow(0 0 10px var(--danger)); } 100% { transform: translateY(5px) scale(1.05); filter: drop-shadow(0 0 30px var(--fire-orange)); } }
+        @keyframes spin-ring { 100% { transform: rotate(360deg); } }
+        @keyframes spin-ring-rev { 100% { transform: rotate(-360deg); } }
+
+        .reactor-core.synthesizing .reactor-svg-bg { animation: reactor-spin 0.4s linear infinite, flash-core 0.2s infinite alternate; }
+        @keyframes reactor-spin { 100% { transform: rotate(360deg) scale(1.1); } }
+        @keyframes flash-core { to { filter: drop-shadow(0 0 60px var(--fire-orange)) brightness(1.5); } }
+
+        .slot-circle {
+            width: 50px; height: 50px; background: #111; border: 2px solid var(--metal-light);
+            border-radius: 50%; position: absolute; display: flex; justify-content: center; align-items: center;
+            font-size: 20px; cursor: pointer; transition: 0.2s; z-index: 2;
+        }
+        .slot-circle:hover { border-color: var(--danger); background: rgba(231,76,60,0.2); transform: scale(1.1); }
+
+        .slot-1 { top: -15px; left: 50%; transform: translateX(-50%); }
+        .slot-2 { bottom: 25px; left: 10px; }
+        .slot-3 { bottom: 25px; right: 10px; }
+
+        .prob-container { z-index: 2; text-align: center; background: rgba(0,0,0,0.7); padding: 8px 15px; border-radius: 10px; border: 1px solid var(--metal-grey); backdrop-filter: blur(2px); }
+
+        .shake-intense { animation: shake-hard 0.1s infinite; }
+        @keyframes shake-hard { 0% { transform: translate(2px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(0px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(2px, 1px) rotate(-1deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(2px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+
+        .spark { position: absolute; width: 5px; height: 5px; background: yellow; border-radius: 50%; pointer-events: none; animation: spark-fly 0.5s ease-out forwards; z-index: 100;}
+        @keyframes spark-fly { 0% { opacity: 1; transform: scale(1) translate(0, 0); } 100% { opacity: 0; transform: scale(0) translate(var(--tx), var(--ty)); } }
+
+        .debug-bar { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 5px; border-radius: 5px; display: flex; gap: 5px; z-index: 100; flex-wrap: wrap; max-width: 300px;}
+        .debug-btn { font-size: 10px; background: #333; color: white; border: none; cursor: pointer; padding: 5px; border-radius: 3px; font-family: inherit;}
+        .debug-btn:hover { background: #555; }
+
+        @media (max-width: 768px) {
+            #player-hud { min-width: 150px; padding: 6px 10px; }
+            #player-hud .avatar { width: 32px; height: 32px; font-size: 16px; }
+            #player-hud .hud-name { font-size: 10px; }
+            #player-hud .hud-res { display: none; }
+            .workshop-container { flex-direction: column; margin-top: 80px; height: 75vh; }
+            .npc-panel { border-right: none; border-bottom: 4px dashed var(--forge-light); padding: 10px; max-width: 100%;}
+            .npc-avatar { font-size: 50px; margin-bottom: 5px;}
+            .dialog-box { font-size: 11px; padding: 10px; margin-bottom: 10px;}
+            .craft-panel { padding: 10px; }
+            .r-name { font-size: 14px; }
+            .reactor-core { transform: scale(0.8); margin: 0; }
+            .debug-bar { display: none; }
+            .exp-layout { flex-direction: column; height: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+        <div class="forge-glow"></div>
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🪨</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🧱 0 · 💎 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kembaliKePeta()">← Kembali</button>
+
+        <div class="top-bar">
+            <div class="resource-box">
+                <div class="res-item">🪨 <span id="hud-iron" style="color:var(--metal-light);">0</span></div>
+                <div class="res-item">🍃 <span id="hud-wood" style="color:var(--success);">0</span></div>
+            </div>
+        </div>
+
+        <div class="debug-bar">
+            <span style="font-size:10px; color:#aaa; width: 100%;">DEV:</span>
+            <button class="debug-btn" onclick="cheatItem('pasirBesi', 15)">+15 Besi</button>
+            <button class="debug-btn" onclick="cheatItem('seratDaunSuci', 10)">+10 Serat</button>
+            <button class="debug-btn" onclick="cheatItem('intanBumi', 2)">+2 Intan</button>
+            <button class="debug-btn" onclick="cheatItem('laharKristal', 1)">+1 Lahar</button>
+            <button class="debug-btn" onclick="cheatItem('obsidianTajam', 5)">+5 Obsidian</button>
+            <button class="debug-btn" onclick="resetEquip()" style="background:var(--danger);">Reset</button>
+        </div>
+
+        <div class="workshop-container" id="workshop">
+            <div class="npc-panel">
+                <div class="npc-avatar" id="kael-avatar">👨‍🏭</div>
+                <h3 style="margin: 0 0 5px 0; color: var(--fire-orange);">KAEL - Master Forge</h3>
+                <div class="dialog-box" id="kael-dialog">
+                    "Selamat datang di Tungkuku! Ingin menempa alat biasa yang pasti jadi, atau kau punya nyali untuk bereksperimen dengan Inti Elemen di Reaktor Alkimia itu?"
+                </div>
+
+                <div class="player-stats">
+                    <div style="color: var(--fire-orange); border-bottom: 1px solid #555; padding-bottom:3px; margin-bottom:5px; font-weight:bold; text-align:center;">STATUS KEKUATAN</div>
+                    <div class="stat-line"><span>🗡️ Senjata:</span> <span id="stat-weapon" style="color:var(--gold);">Tangan Kosong</span></div>
+                    <div class="stat-line"><span>⚔️ ATK (Damage):</span> <span id="stat-atk" style="color:var(--danger);">10</span></div>
+                    <div class="stat-line"><span>🛡️ Zirah:</span> <span id="stat-armor" style="color:var(--gold);">Baju Kain</span></div>
+                    <div class="stat-line"><span>❤️ Max HP:</span> <span id="stat-maxhp" style="color:var(--success);">100</span></div>
+                </div>
+            </div>
+
+            <div class="craft-panel">
+
+                <div class="craft-tabs">
+                    <button class="tab-btn active" onclick="switchTab('crafting', event)">⚒️ PENEMPAAN BIAYA</button>
+                    <button class="tab-btn" onclick="switchTab('eksperimen', event)" style="color: var(--magic-purple);">🧪 SINTESIS INTI (RNG)</button>
+                </div>
+
+                <div id="tab-crafting" class="tab-content active">
+                    <div class="recipe-grid" id="recipe-container"></div>
+                </div>
+
+                <div id="tab-eksperimen" class="tab-content">
+                    <div class="exp-layout">
+                        <div class="exp-inventory">
+                            <h4 style="margin: 0 0 10px 0; border-bottom: 1px solid #555; padding-bottom: 5px; color: var(--gold);">Material Inti & Langka</h4>
+                            <div id="exp-inventory-list"></div>
+                        </div>
+
+                        <div class="exp-reactor">
+                            <h3 style="margin:0; color: var(--danger); letter-spacing: 2px;">REAKTOR FUSI</h3>
+
+                            <div class="reactor-core" id="reactor-ui">
+                                <svg class="reactor-svg-bg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="100" cy="100" r="90" fill="transparent" stroke="var(--danger)" stroke-width="1" opacity="0.4"/>
+                                    <circle cx="100" cy="100" r="75" fill="transparent" stroke="var(--fire-orange)" stroke-width="2" class="core-ring"/>
+                                    <circle cx="100" cy="100" r="55" fill="transparent" stroke="var(--gold)" stroke-width="1.5" class="core-ring-rev"/>
+                                    <polygon points="100,20 145,100 100,180 55,100" fill="var(--fire-orange)" filter="drop-shadow(0 0 15px var(--fire-orange))" opacity="0.8"/>
+                                    <polygon points="100,40 120,100 100,160 80,100" fill="#fff" opacity="0.9"/>
+                                    <circle cx="100" cy="100" r="8" fill="var(--danger)" filter="drop-shadow(0 0 10px var(--danger))" />
+                                    <line x1="100" y1="20" x2="100" y2="0" stroke="var(--metal-light)" stroke-width="2" stroke-dasharray="4"/>
+                                    <line x1="45" y1="135" x2="20" y2="155" stroke="var(--metal-light)" stroke-width="2" stroke-dasharray="4"/>
+                                    <line x1="155" y1="135" x2="180" y2="155" stroke="var(--metal-light)" stroke-width="2" stroke-dasharray="4"/>
+                                </svg>
+
+                                <div class="slot-circle slot-1" id="slot-0" onclick="lepasItem(0)">+</div>
+                                <div class="slot-circle slot-2" id="slot-1" onclick="lepasItem(1)">+</div>
+                                <div class="slot-circle slot-3" id="slot-2" onclick="lepasItem(2)">+</div>
+
+                                <div class="prob-container">
+                                    <span style="font-size: 10px; color: #cbd5e1;">Peluang Sukses</span><br>
+                                    <span id="prob-rate" style="font-size: 24px; font-weight: bold; color: var(--gold);">0%</span>
+                                </div>
+                            </div>
+
+                            <button id="btn-do-synth" class="btn-craft" style="background: var(--danger); width: 80%; font-size: 14px;" disabled onclick="eksekusiEksperimen()">[ LEBUR MATERIAL ]</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL BENGKEL
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           Logika crafting + reaktor RNG 100% dipertahankan.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) { const id = setInterval(fn, ms); trackedIntervals.add(id); return id; }
+        function clearTrackedInterval(id) { if (id) { clearInterval(id); trackedIntervals.delete(id); } }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => { trackedTimeouts.delete(id); if (!isUnloading) fn(); }, ms);
+            trackedTimeouts.add(id); return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id)); trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id)); trackedTimeouts.clear();
+        }
+
+        // ===== DATABASE ITEM =====
+        const dbItems = {
+            'pasirBesi': { nama: 'Pasir Besi', icon: '⏳' },
+            'kelpBiru': { nama: 'Kelp Biru', icon: '🌿' },
+            'seratDaunSuci': { nama: 'Serat Daun Suci', icon: '🍃' },
+            'obsidianTajam': { nama: 'Obsidian Tajam', icon: '🗡️' },
+            'intanBumi': { nama: 'Intan Inti Bumi', icon: '💠' },
+            'laharKristal': { nama: 'Lahar Kristal', icon: '🔥' }
+        };
+
+        // ===== STATE =====
+        let playerStats = {
+            hp: 100, maxHp: 100, level: 1, day: 1,
+            pasirBesi: 0, kelpBiru: 0, seratDaunSuci: 0, obsidianTajam: 0, intanBumi: 0, laharKristal: 0,
+            weapon: 'none', armor: 'none', atk: 10,
+            forestUnlocked: false, portUnlocked: false, warehouseAudited: false, questStep: 0
+        };
+
+        const recipes = [
+            {
+                id: 'pot_minor', name: 'Minor HP Potion', icon: '🧪', type: 'utility',
+                atkBonus: 0, hpBonus: 0, desc: 'Meracik ramuan penyembuh (Memulihkan 30% HP)',
+                req: { kelpBiru: 2, seratDaunSuci: 1 }
+            },
+            {
+                id: 'pedang_obsidian', name: 'Pedang Baja Obsidian', icon: '🗡️', type: 'weapon',
+                atkBonus: 15, hpBonus: 0, desc: 'Meningkatkan Serangan Dasar (+15 ATK)',
+                req: { pasirBesi: 5, obsidianTajam: 3 }
+            },
+            {
+                id: 'zirah_besi', name: 'Zirah Plat Besi', icon: '🛡️', type: 'armor',
+                atkBonus: 0, hpBonus: 50, desc: 'Mempertebal Darah Maksimal (+50 Max HP)',
+                req: { pasirBesi: 10, kelpBiru: 2 }
+            }
+        ];
+
+        // ===== LOAD / SAVE =====
+        function syncGlobalInventory(stats) {
+            try {
+                const g = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                g.hp = stats.hp; g.maxHp = stats.maxHp; g.level = stats.level; g.day = stats.day;
+                g.ardhaqalPasirBesi = stats.pasirBesi;
+                g.ardhaqalKelpBiru = stats.kelpBiru;
+                g.ardhaqalSeratDaunSuci = stats.seratDaunSuci;
+                g.ardhaqalObsidianTajam = stats.obsidianTajam;
+                g.ardhaqalIntanBumi = stats.intanBumi;
+                g.ardhaqalLaharKristal = stats.laharKristal;
+                g.ardhaqalWeapon = stats.weapon;
+                g.ardhaqalArmor = stats.armor;
+                g.ardhaqalAtk = stats.atk;
+                g.ardhaqalForestUnlocked = stats.forestUnlocked;
+                g.ardhaqalPortUnlocked = stats.portUnlocked;
+                g.ardhaqalWarehouseAudited = stats.warehouseAudited;
+                g.ardhaqalQuestStep = stats.questStep;
+                localStorage.setItem('playerInventory', JSON.stringify(g));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadData() {
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.ardhaqalPasirBesi !== undefined) playerStats.pasirBesi = parsed.ardhaqalPasirBesi;
+                    if (parsed.ardhaqalKelpBiru !== undefined) playerStats.kelpBiru = parsed.ardhaqalKelpBiru;
+                    if (parsed.ardhaqalSeratDaunSuci !== undefined) playerStats.seratDaunSuci = parsed.ardhaqalSeratDaunSuci;
+                    if (parsed.ardhaqalObsidianTajam !== undefined) playerStats.obsidianTajam = parsed.ardhaqalObsidianTajam;
+                    if (parsed.ardhaqalIntanBumi !== undefined) playerStats.intanBumi = parsed.ardhaqalIntanBumi;
+                    if (parsed.ardhaqalLaharKristal !== undefined) playerStats.laharKristal = parsed.ardhaqalLaharKristal;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            if (!playerStats.weapon) playerStats.weapon = 'none';
+            if (!playerStats.armor) playerStats.armor = 'none';
+            if (!playerStats.atk) playerStats.atk = 10;
+            if (!playerStats.maxHp) playerStats.maxHp = 100;
+
+            updateUI();
+            refreshHUD();
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.pasirBesi || 0} · 🧱 ${playerStats.obsidianTajam || 0} · 💎 ${playerStats.intanBumi || 0}`;
+        }
+
+        // ===== UI =====
+        function updateUI() {
+            document.getElementById('hud-iron').innerText = playerStats.pasirBesi || 0;
+            document.getElementById('hud-wood').innerText = playerStats.seratDaunSuci || 0;
+
+            document.getElementById('stat-atk').innerText = playerStats.atk;
+            document.getElementById('stat-maxhp').innerText = playerStats.maxHp;
+
+            let weaponName = 'Tangan Kosong';
+            if (playerStats.weapon !== 'none') weaponName = recipes.find(r => r.id === playerStats.weapon)?.name || 'Senjata Legenda';
+            document.getElementById('stat-weapon').innerText = weaponName;
+
+            let armorName = 'Baju Kain';
+            if (playerStats.armor !== 'none') armorName = recipes.find(r => r.id === playerStats.armor)?.name || 'Zirah Legenda';
+            document.getElementById('stat-armor').innerText = armorName;
+
+            renderRecipes();
+            if (document.getElementById('tab-eksperimen').classList.contains('active')) renderEksperimenInventory();
+            refreshHUD();
+        }
+
+        // ===== TAB =====
+        function switchTab(tabId, evt) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            if (evt && evt.target) evt.target.classList.add('active');
+
+            if (tabId === 'eksperimen') {
+                document.getElementById('kael-dialog').innerText = 'Hati-hati! Reaktor fusi itu punya pikirannya sendiri. Salah meletakkan inti elemen, kau akan meledakkan tempat ini!';
+                document.getElementById('kael-dialog').style.color = 'var(--danger)';
+                renderEksperimenInventory();
+            } else {
+                document.getElementById('kael-dialog').innerText = 'Tungku siap! Serahkan materialnya padaku.';
+                document.getElementById('kael-dialog').style.color = 'var(--metal-light)';
+            }
+        }
+
+        // ===== CRAFTING =====
+        function renderRecipes() {
+            const container = document.getElementById('recipe-container');
+            container.innerHTML = '';
+
+            recipes.forEach(r => {
+                const isOwned = (playerStats.weapon === r.id || playerStats.armor === r.id);
+                let canAfford = true;
+                let costHtml = '';
+
+                for (const [reqItem, reqQty] of Object.entries(r.req)) {
+                    const ownedQty = playerStats[reqItem] || 0;
+                    if (ownedQty < reqQty) canAfford = false;
+                    const itemName = dbItems[reqItem] ? dbItems[reqItem].nama : reqItem;
+                    const itemIcon = dbItems[reqItem] ? dbItems[reqItem].icon : '📦';
+                    costHtml += `<div class="cost-item ${ownedQty < reqQty ? 'red' : ''}">${itemIcon} ${reqQty} ${itemName}</div>`;
+                }
+
+                const card = document.createElement('div');
+                card.className = `recipe-card ${isOwned ? 'owned' : ''}`;
+
+                let btnHtml = '';
+                if (isOwned && r.type !== 'utility') {
+                    btnHtml = `<button class="btn-craft equipped" disabled>TERPAKAI</button>`;
+                } else if (!canAfford) {
+                    btnHtml = `<button class="btn-craft" disabled>Bahan Kurang</button>`;
+                } else {
+                    btnHtml = `<button class="btn-craft" onclick="craftItem('${r.id}')">TEMPA SEKARANG</button>`;
+                }
+
+                card.innerHTML = `
+                    <div class="recipe-info">
+                        <div class="r-name">${r.icon} ${r.name}</div>
+                        <div class="r-effect">${r.desc}</div>
+                        <div class="r-cost">
+                            <div class="cost-item" style="background:transparent; padding:0;">Butuh:</div>
+                            ${costHtml}
+                        </div>
+                    </div>
+                    ${btnHtml}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        let isCrafting = false;
+        function craftItem(recipeId) {
+            if (isCrafting) return;
+            const recipe = recipes.find(r => r.id === recipeId);
+            if (!recipe) return;
+
+            for (const [reqItem, reqQty] of Object.entries(recipe.req)) {
+                playerStats[reqItem] -= reqQty;
+            }
+
+            isCrafting = true;
+
+            const workshop = document.getElementById('workshop');
+            const avatar = document.getElementById('kael-avatar');
+            const dialog = document.getElementById('kael-dialog');
+
+            workshop.classList.add('shake-intense');
+            avatar.innerText = '🔨';
+            dialog.innerText = 'TRANG! TRANG! TRANG! Sedang menempa... Panasnya bukan main!';
+            dialog.style.color = 'var(--fire-orange)';
+            createSparks();
+
+            saveData(); updateUI();
+
+            trackTimeout(() => {
+                workshop.classList.remove('shake-intense');
+                avatar.innerText = '👨‍🏭';
+                dialog.innerText = `Selesai! Kau telah meracik ${recipe.name}.`;
+                dialog.style.color = 'var(--success)';
+
+                if (recipe.type === 'weapon') {
+                    playerStats.weapon = recipe.id;
+                    playerStats.atk = 10 + recipe.atkBonus;
+                } else if (recipe.type === 'armor') {
+                    playerStats.armor = recipe.id;
+                    playerStats.maxHp = 100 + recipe.hpBonus;
+                    playerStats.hp += recipe.hpBonus;
+                    if (playerStats.hp > playerStats.maxHp) playerStats.hp = playerStats.maxHp;
+                } else if (recipe.type === 'utility') {
+                    playerStats.hp += Math.floor(playerStats.maxHp * 0.3);
+                    if (playerStats.hp > playerStats.maxHp) playerStats.hp = playerStats.maxHp;
+                }
+
+                saveData(); updateUI(); isCrafting = false;
+            }, 2000);
+        }
+
+        // ===== REAKTOR =====
+        let reactorSlots = [null, null, null];
+
+        function renderEksperimenInventory() {
+            const list = document.getElementById('exp-inventory-list');
+            list.innerHTML = '';
+
+            const allowedItems = ['intanBumi', 'laharKristal', 'obsidianTajam'];
+            let hasItem = false;
+
+            allowedItems.forEach(itemId => {
+                const qty = playerStats[itemId] || 0;
+                const inReactorCount = reactorSlots.filter(s => s && s.id === itemId).length;
+                const availableQty = qty - inReactorCount;
+
+                if (availableQty > 0) {
+                    hasItem = true;
+                    const item = dbItems[itemId];
+                    const btn = document.createElement('button');
+                    btn.className = 'inv-item-btn';
+                    btn.innerHTML = `<span>${item.icon} ${item.nama}</span> <span>x${availableQty}</span>`;
+                    btn.onclick = () => pilihItemEksperimen(itemId, item.icon);
+                    list.appendChild(btn);
+                }
+            });
+
+            if (!hasItem) {
+                list.innerHTML = `<div style="color:#7f8fa6; font-size:12px; font-style:italic; padding: 10px;">Tidak ada Material Langka/Inti di tasmu.</div>`;
+            }
+        }
+
+        function pilihItemEksperimen(id, icon) {
+            const emptyIndex = reactorSlots.findIndex(slot => slot === null);
+            if (emptyIndex !== -1) {
+                const slotEl = document.getElementById(`slot-${emptyIndex}`);
+                slotEl.style.transform = 'scale(0.8)';
+                trackTimeout(() => slotEl.style.transform = 'scale(1)', 150);
+
+                reactorSlots[emptyIndex] = { id, icon };
+                updateReactorUI();
+                renderEksperimenInventory();
+            } else {
+                alert('Slot reaktor penuh! Lepaskan satu item terlebih dahulu.');
+            }
+        }
+
+        function lepasItem(index) {
+            if (reactorSlots[index] !== null) {
+                reactorSlots[index] = null;
+                updateReactorUI();
+                renderEksperimenInventory();
+            }
+        }
+
+        function updateReactorUI() {
+            let filledCount = 0;
+            for (let i = 0; i < 3; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                if (reactorSlots[i]) {
+                    slot.innerText = reactorSlots[i].icon;
+                    slot.style.borderColor = 'var(--gold)';
+                    slot.style.background = 'rgba(241, 196, 15, 0.2)';
+                    filledCount++;
+                } else {
+                    slot.innerText = '+';
+                    slot.style.borderColor = 'var(--metal-light)';
+                    slot.style.background = '#111';
+                }
+            }
+
+            const btn = document.getElementById('btn-do-synth');
+            const probText = document.getElementById('prob-rate');
+
+            if (filledCount === 3) {
+                btn.disabled = false;
+                const hasIntan = reactorSlots.some(s => s.id === 'intanBumi');
+                const hasLahar = reactorSlots.some(s => s.id === 'laharKristal');
+                const hasObsidian = reactorSlots.some(s => s.id === 'obsidianTajam');
+
+                if (hasIntan && hasLahar && hasObsidian) {
+                    probText.innerText = '60%'; probText.style.color = 'var(--success)';
+                } else {
+                    probText.innerText = '0% (FATAL)'; probText.style.color = 'var(--danger)';
+                }
+            } else {
+                btn.disabled = true;
+                probText.innerText = '0%'; probText.style.color = 'var(--gold)';
+            }
+        }
+
+        function eksekusiEksperimen() {
+            if (reactorSlots.includes(null)) return;
+
+            reactorSlots.forEach(slot => { playerStats[slot.id] -= 1; });
+            saveData();
+
+            const reactor = document.getElementById('reactor-ui');
+            const dialog = document.getElementById('kael-dialog');
+
+            reactor.classList.add('synthesizing');
+            document.getElementById('btn-do-synth').disabled = true;
+
+            dialog.innerText = 'AWAS! JAUH-JAUH! SVG Reaktor mulai beresonansi dan tidak stabil!!';
+            dialog.style.color = 'var(--danger)';
+
+            trackTimeout(() => {
+                reactor.classList.remove('synthesizing');
+
+                const hasIntan = reactorSlots.some(s => s.id === 'intanBumi');
+                const hasLahar = reactorSlots.some(s => s.id === 'laharKristal');
+                const hasObsidian = reactorSlots.some(s => s.id === 'obsidianTajam');
+
+                if (hasIntan && hasLahar && hasObsidian) {
+                    if (Math.random() <= 0.6) {
+                        dialog.innerText = 'Luar biasa... Reaksi kristalnya sempurna! Kau menciptakan [Inti Sintrah]!!';
+                        dialog.style.color = 'var(--magic-purple)';
+                        playerStats['intiSintrah'] = (playerStats['intiSintrah'] || 0) + 1;
+                        alert('🎉 JACKPOT! FUSI BERHASIL!\nAnda mendapatkan [1x Inti Sintrah]');
+                    } else {
+                        dialog.innerText = 'Uhuk! Uhuk! Sialan, reaksinya gagal. Bahannya hangus menjadi debu.';
+                        dialog.style.color = 'var(--metal-grey)';
+                        alert('💥 GAGAL! Fusi tidak stabil.\nMaterial hangus menjadi abu.');
+                    }
+                } else {
+                    dialog.innerText = 'BOOOM!! Kau memasukkan material ngawur! Kristal reaktor memuntahkan apinya!';
+                    dialog.style.color = 'var(--danger)';
+                    alert('⚠️ FATAL ERROR! Resep tidak valid.\nREAKTOR MELEDAK! Anda kehilangan semua bahan.');
+                }
+
+                saveData();
+                reactorSlots = [null, null, null];
+                updateReactorUI();
+                renderEksperimenInventory();
+                updateUI();
+            }, 3000);
+        }
+
+        // ===== SPARKS =====
+        function createSparks() {
+            const avatar = document.getElementById('kael-avatar');
+            const rect = avatar.getBoundingClientRect();
+
+            const sparkInterval = trackInterval(() => {
+                for (let i = 0; i < 3; i++) {
+                    const spark = document.createElement('div');
+                    spark.className = 'spark';
+                    spark.style.left = `${rect.left + (rect.width / 2)}px`;
+                    spark.style.top = `${rect.top + (rect.height / 2)}px`;
+
+                    const tx = (Math.random() - 0.5) * 200;
+                    const ty = (Math.random() - 0.5) * 200 - 100;
+                    spark.style.setProperty('--tx', `${tx}px`);
+                    spark.style.setProperty('--ty', `${ty}px`);
+
+                    document.body.appendChild(spark);
+                    trackTimeout(() => { if (spark.parentNode) spark.remove(); }, 500);
+                }
+            }, 100);
+
+            trackTimeout(() => clearTrackedInterval(sparkInterval), 1800);
+        }
+
+        // ===== NAVIGASI & UTIL =====
+        function kembaliKePeta() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+        }
+
+        function cheatItem(item, amount) {
+            playerStats[item] = (playerStats[item] || 0) + amount;
+            saveData(); updateUI();
+            document.getElementById('kael-dialog').innerText = `Cheat Aktif: +${amount} ${dbItems[item] ? dbItems[item].nama : item}`;
+        }
+
+        function resetEquip() {
+            playerStats.weapon = 'none'; playerStats.atk = 10;
+            playerStats.armor = 'none'; playerStats.maxHp = 100;
+            if (playerStats.hp > 100) playerStats.hp = 100;
+            saveData(); updateUI();
+            document.getElementById('kael-dialog').innerText = 'Equipment telah di-reset. Ada yang ingin kau tempa lagi?';
+        }
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => { isUnloading = true; clearAllTimers(); });
+        window.addEventListener('pagehide', () => { isUnloading = true; clearAllTimers(); });
+
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>

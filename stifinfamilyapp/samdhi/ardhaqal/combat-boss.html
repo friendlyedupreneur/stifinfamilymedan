@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ardhaqal - Final Boss (Ardhaqal Tree) | SAMDHI</title>
+    <style>
+        :root {
+            --bg-night: #111; --danger: #e74c3c; --success: #2ecc71;
+            --gold: #f1c40f; --magic-purple: #8e44ad;
+            --wood: #5d4037; --wood-light: #8b5e3c;
+            --hud-bg: rgba(15, 23, 42, 0.82);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: #0a0a0a;
+            color: #fff;
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            overflow: hidden;
+            touch-action: none;
+            height: 100vh;
+        }
+
+        #game-wrapper {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: radial-gradient(circle at center, #2c1810 0%, #000 100%);
+            overflow: hidden;
+        }
+
+        @media screen and (orientation: portrait) {
+            #game-wrapper {
+                transform: rotate(90deg); transform-origin: left top;
+                width: 100vh; height: 100vw; left: 100%;
+            }
+        }
+
+        /* ===== HUD PEMAIN (KIRI ATAS) ===== */
+        #player-hud {
+            position: fixed; top: 12px; left: 12px; z-index: 9500;
+            display: flex; align-items: center; gap: 10px;
+            background: var(--hud-bg);
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            border-left: 4px solid var(--gold);
+            border-radius: 14px; padding: 8px 14px 8px 10px;
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+            min-width: 210px; color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+        }
+        #player-hud .avatar {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #78350f);
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        #player-hud .hud-info { flex: 1; min-width: 0; }
+        #player-hud .hud-name {
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #fed7aa;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-hud .hud-hp-bar {
+            height: 8px; width: 100%; background: rgba(255,255,255,0.15);
+            border-radius: 4px; margin-top: 4px; overflow: hidden;
+        }
+        #player-hud .hud-hp-fill {
+            height: 100%; width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            border-radius: 4px; transition: width 0.3s ease;
+        }
+        #player-hud .hud-hp-text {
+            font-size: 10px; color: #fed7aa; margin-top: 2px;
+            display: flex; justify-content: space-between; gap: 6px;
+        }
+        #player-hud .hud-res {
+            font-size: 10px; color: #fdba74; margin-top: 3px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== TOMBOL KEMBALI (KANAN ATAS) ===== */
+        #btn-back {
+            position: fixed; top: 12px; right: 12px; z-index: 9500;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid var(--gold);
+            color: var(--gold); padding: 9px 16px; border-radius: 30px;
+            font-size: 12px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: 0.15s; font-family: 'Segoe UI', Tahoma, sans-serif;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+        }
+        #btn-back:hover { background: var(--gold); color: #000; box-shadow: 0 0 20px var(--gold); }
+        #btn-back:active { transform: scale(0.94); }
+
+        /* ===== FADE OVERLAY ===== */
+        #fade-overlay {
+            position: fixed; inset: 0; background: #000; z-index: 10000;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        #fade-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* CANVAS */
+        canvas {
+            background-color: #000;
+            border: 4px solid #fff;
+            box-shadow: 0 0 20px var(--magic-purple);
+            image-rendering: pixelated;
+            max-width: 90vw;
+            max-height: 60vh;
+            margin-top: 60px;
+        }
+
+        /* TITLE */
+        .boss-title {
+            font-size: 16px;
+            color: var(--gold);
+            text-shadow: 2px 2px var(--danger);
+            margin: 10px 0 5px;
+            letter-spacing: 1px;
+        }
+
+        .boss-subtitle {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 11px;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        /* WEAPON CONTROLS */
+        .controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 10px 15px;
+            margin: 0;
+            cursor: pointer;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            transition: 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #btnNormal { background-color: #7f8fa6; color: #fff; }
+        #btnFire { background-color: #d35400; color: #fff; }
+        button.active { border-color: var(--gold); box-shadow: 0 0 15px var(--gold); transform: scale(1.05); }
+        button:hover:not(.active) { filter: brightness(1.2); }
+
+        .instructions {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 10px;
+            margin-top: 10px;
+            line-height: 1.6;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+            padding: 0 15px;
+        }
+
+        /* TOUCH CONTROLS */
+        .touch-controls {
+            position: absolute;
+            bottom: 20px; left: 0; right: 0;
+            display: none;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+        }
+        .touch-group { display: flex; gap: 10px; align-items: flex-end; }
+        .touch-btn {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.15);
+            border: 2px solid rgba(255,255,255,0.4);
+            color: #fff; font-size: 22px;
+            display: flex; justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+            font-weight: bold;
+            user-select: none;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .touch-btn:active { background: rgba(255,255,255,0.35); transform: scale(0.92); }
+        .touch-btn.attack {
+            width: 75px; height: 75px;
+            background: rgba(231, 76, 60, 0.35);
+            border-color: rgba(231, 76, 60, 0.7);
+            font-size: 26px;
+        }
+        .touch-btn.jump {
+            background: rgba(52, 152, 219, 0.3);
+            border-color: rgba(52, 152, 219, 0.6);
+        }
+        @media (max-width: 1024px) {
+            .touch-controls { display: flex; }
+            .instructions { display: none; }
+            .controls { margin-top: 5px; }
+            button { font-size: 10px; padding: 8px 12px; }
+            .boss-title { font-size: 12px; }
+            .boss-subtitle { font-size: 9px; }
+        }
+
+        /* DEV */
+        .debug-bar {
+            position: absolute; bottom: 10px; left: 10px;
+            background: rgba(0,0,0,0.7); padding: 5px; border-radius: 5px;
+            display: flex; gap: 5px; z-index: 100; flex-wrap: wrap;
+        }
+        .debug-btn {
+            font-size: 10px; background: #333; color: white;
+            border: none; cursor: pointer; padding: 5px;
+            border-radius: 3px; font-family: 'Segoe UI', sans-serif;
+        }
+        .debug-btn:hover { background: #555; }
+        @media (max-width: 1024px) { .debug-bar { display: none; } }
+    </style>
+</head>
+<body>
+
+    <div id="fade-overlay"></div>
+
+    <div id="game-wrapper">
+
+        <!-- HUD PEMAIN -->
+        <div id="player-hud">
+            <div class="avatar">🌳</div>
+            <div class="hud-info">
+                <div class="hud-name" id="hud-name">Pengembara Ardhaqal</div>
+                <div class="hud-hp-bar"><div class="hud-hp-fill" id="hud-hp-fill"></div></div>
+                <div class="hud-hp-text">
+                    <span id="hud-hp-text">HP 100/100</span>
+                    <span id="hud-lvl">Lv.1</span>
+                </div>
+                <div class="hud-res" id="hud-res">⛏️ 0 · 🧱 0 · 💎 0</div>
+            </div>
+        </div>
+
+        <!-- TOMBOL KEMBALI -->
+        <button id="btn-back" onclick="kabur()">← Kembali</button>
+
+        <div class="boss-title">ARDHAQAL TREE — FINAL BOSS</div>
+        <div class="boss-subtitle">Inti Bumi telah ternoda. Tebas akarnya.</div>
+
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+        <div class="controls">
+            <button id="btnNormal" class="active" onclick="setWeapon('normal')">[1] Pedang Biasa</button>
+            <button id="btnFire" onclick="setWeapon('fire')">[2] Pedang Api Hadidra</button>
+        </div>
+
+        <div class="instructions">
+            GERAK: W A S D / Panah &nbsp;|&nbsp; SERANG: Spasi &nbsp;|&nbsp; GANTI SENJATA: Angka 1 / 2
+        </div>
+
+        <!-- TOUCH CONTROLS -->
+        <div class="touch-controls">
+            <div class="touch-group">
+                <div class="touch-btn" id="tc-left">◀</div>
+                <div class="touch-btn" id="tc-right">▶</div>
+            </div>
+            <div class="touch-group">
+                <div class="touch-btn jump" id="tc-jump">▲</div>
+                <div class="touch-btn attack" id="tc-attack">⚔️</div>
+            </div>
+        </div>
+
+        <div class="debug-bar">
+            <span style="font-size:10px; color:#aaa; width: 100%;">DEV:</span>
+            <button class="debug-btn" onclick="cheatWin()">Auto Win</button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SAMDHI - ARDHAQAL FINAL BOSS (Ardhaqal Tree)
+           Elemen: Bumi | Fungsi: Sensing Introvert (Si)
+           Logika canvas 2D + tentacle + weapon switching 100% dipertahankan.
+           ========================================================= */
+
+        // ===== TIMER TRACKING =====
+        const trackedIntervals = new Set();
+        const trackedTimeouts = new Set();
+        let isUnloading = false;
+
+        function trackInterval(fn, ms) { const id = setInterval(fn, ms); trackedIntervals.add(id); return id; }
+        function clearTrackedInterval(id) { if (id) { clearInterval(id); trackedIntervals.delete(id); } }
+        function trackTimeout(fn, ms) {
+            const id = setTimeout(() => { trackedTimeouts.delete(id); if (!isUnloading) fn(); }, ms);
+            trackedTimeouts.add(id); return id;
+        }
+        function clearAllTimers() {
+            trackedIntervals.forEach(id => clearInterval(id)); trackedIntervals.clear();
+            trackedTimeouts.forEach(id => clearTimeout(id)); trackedTimeouts.clear();
+        }
+
+        // ===== STATE PEMAIN =====
+        let playerStats = {
+            day: 1, hp: 100, maxHp: 100, level: 1,
+            pasirBesi: 0, pecahanGranit: 0, laharKristal: 0,
+            fosilBerlian: 0, obsidianTajam: 0, intanBumi: 0,
+            weapon: 'none', armor: 'none', atk: 10,
+            forestUnlocked: false, portUnlocked: false, warehouseAudited: false, questStep: 0,
+            ardhaqalBossDefeated: false
+        };
+
+        function syncGlobalInventory(stats) {
+            try {
+                const g = JSON.parse(localStorage.getItem('playerInventory') || '{}');
+                g.hp = stats.hp; g.maxHp = stats.maxHp; g.level = stats.level; g.day = stats.day;
+                g.ardhaqalPasirBesi = stats.pasirBesi;
+                g.ardhaqalPecahanGranit = stats.pecahanGranit;
+                g.ardhaqalLaharKristal = stats.laharKristal;
+                g.ardhaqalFosilBerlian = stats.fosilBerlian;
+                g.ardhaqalObsidianTajam = stats.obsidianTajam;
+                g.ardhaqalIntanBumi = stats.intanBumi;
+                g.ardhaqalWeapon = stats.weapon;
+                g.ardhaqalAtk = stats.atk;
+                g.ardhaqalForestUnlocked = stats.forestUnlocked;
+                g.ardhaqalPortUnlocked = stats.portUnlocked;
+                g.ardhaqalWarehouseAudited = stats.warehouseAudited;
+                g.ardhaqalQuestStep = stats.questStep;
+                g.ardhaqalBossDefeated = stats.ardhaqalBossDefeated;
+                localStorage.setItem('playerInventory', JSON.stringify(g));
+            } catch (e) { console.warn('playerInventory sync gagal:', e); }
+        }
+
+        function saveData() {
+            syncGlobalInventory(playerStats);
+            try { localStorage.setItem('ardhaqalVillageSave', JSON.stringify(playerStats)); } catch (e) {}
+            try { localStorage.setItem('ardhaqalSaveData', JSON.stringify(playerStats)); } catch (e) {}
+        }
+
+        function loadData() {
+            let raw = localStorage.getItem('ardhaqalVillageSave')
+                   || localStorage.getItem('playerInventory')
+                   || localStorage.getItem('ardhaqalSaveData');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    playerStats = { ...playerStats, ...parsed };
+                    if (parsed.ardhaqalPasirBesi !== undefined) playerStats.pasirBesi = parsed.ardhaqalPasirBesi;
+                    if (parsed.ardhaqalPecahanGranit !== undefined) playerStats.pecahanGranit = parsed.ardhaqalPecahanGranit;
+                    if (parsed.ardhaqalLaharKristal !== undefined) playerStats.laharKristal = parsed.ardhaqalLaharKristal;
+                    if (parsed.ardhaqalFosilBerlian !== undefined) playerStats.fosilBerlian = parsed.ardhaqalFosilBerlian;
+                    if (parsed.ardhaqalObsidianTajam !== undefined) playerStats.obsidianTajam = parsed.ardhaqalObsidianTajam;
+                    if (parsed.ardhaqalIntanBumi !== undefined) playerStats.intanBumi = parsed.ardhaqalIntanBumi;
+                    if (parsed.ardhaqalBossDefeated !== undefined) playerStats.ardhaqalBossDefeated = parsed.ardhaqalBossDefeated;
+                } catch (e) { console.warn('Save corrupt.', e); }
+            }
+            if (playerStats.hp === undefined || playerStats.hp <= 0) playerStats.hp = playerStats.maxHp || 100;
+            if (!playerStats.atk) playerStats.atk = 10;
+            refreshHUD();
+        }
+
+        function refreshHUD() {
+            const pct = Math.max(0, Math.min(100, (playerStats.hp / playerStats.maxHp) * 100));
+            document.getElementById('hud-hp-fill').style.width = pct + '%';
+            document.getElementById('hud-hp-text').innerText = `HP ${playerStats.hp}/${playerStats.maxHp}`;
+            document.getElementById('hud-lvl').innerText = 'Lv.' + playerStats.level;
+            document.getElementById('hud-res').innerText =
+                `⛏️ ${playerStats.pasirBesi || 0} · 🧱 ${playerStats.obsidianTajam || 0} · 💎 ${playerStats.intanBumi || 0}`;
+        }
+
+        // ===== NAVIGASI =====
+        function kabur() {
+            saveData();
+            document.getElementById('fade-overlay').classList.add('active');
+            trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+        }
+
+        // ===== CANVAS =====
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const GRAVITY = 0.6;
+        const FLOOR_Y = 320;
+        const BOSS_HP_TOTAL = 30; // jumlah tentacle yang harus dihancurkan (permutation)
+        let tentaclesDefeated = 0;
+        let gameOver = false;
+        let gameWon = false;
+
+        // Senjata
+        let currentWeapon = 'normal';
+
+        function setWeapon(type) {
+            currentWeapon = type;
+            document.getElementById('btnNormal').classList.remove('active');
+            document.getElementById('btnFire').classList.remove('active');
+            if (type === 'normal') document.getElementById('btnNormal').classList.add('active');
+            if (type === 'fire') document.getElementById('btnFire').classList.add('active');
+        }
+
+        // Input Keyboard
+        const keys = {
+            arrowleft: false, arrowright: false, arrowup: false,
+            a: false, d: false, w: false, space: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') keys.arrowleft = true;
+            if (k === 'arrowright' || k === 'd') keys.arrowright = true;
+            if (k === 'arrowup' || k === 'w') keys.arrowup = true;
+            if (k === ' ' || k === 'spacebar') { keys.space = true; e.preventDefault(); }
+            if (e.key === '1') setWeapon('normal');
+            if (e.key === '2') setWeapon('fire');
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') keys.arrowleft = false;
+            if (k === 'arrowright' || k === 'd') keys.arrowright = false;
+            if (k === 'arrowup' || k === 'w') keys.arrowup = false;
+            if (k === ' ' || k === 'spacebar') keys.space = false;
+        });
+
+        // Touch Controls
+        const bindTouch = (id, key) => {
+            const el = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); keys[key] = true; };
+            const end = (e) => { e.preventDefault(); keys[key] = false; };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('touchcancel', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('mouseleave', end);
+        };
+        bindTouch('tc-left', 'arrowleft');
+        bindTouch('tc-right', 'arrowright');
+        bindTouch('tc-jump', 'arrowup');
+        bindTouch('tc-attack', 'space');
+
+        // ===== PEMAIN =====
+        const player = {
+            x: 100, y: FLOOR_Y - 40, width: 30, height: 40,
+            vx: 0, vy: 0, speed: 4, jumpPower: -12,
+            isGrounded: false, isAttacking: false, attackTimer: 0,
+            invulnerable: 0,
+
+            update() {
+                if (gameOver || gameWon) return;
+
+                if (keys.arrowleft) this.vx = -this.speed;
+                else if (keys.arrowright) this.vx = this.speed;
+                else this.vx = 0;
+
+                if (keys.arrowup && this.isGrounded) {
+                    this.vy = this.jumpPower;
+                    this.isGrounded = false;
+                }
+
+                if (keys.space && this.attackTimer === 0) {
+                    this.isAttacking = true;
+                    this.attackTimer = 15;
+                }
+
+                if (this.attackTimer > 0) this.attackTimer--;
+                else this.isAttacking = false;
+
+                this.vy += GRAVITY;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.y + this.height >= FLOOR_Y) {
+                    this.y = FLOOR_Y - this.height;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                }
+
+                if (this.x < 0) this.x = 0;
+                if (this.x > 600) this.x = 600;
+                if (this.invulnerable > 0) this.invulnerable--;
+            },
+
+            draw() {
+                if (this.invulnerable > 0 && Math.floor(this.invulnerable / 5) % 2 === 0) return;
+
+                // Body
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                // Head
+                ctx.fillStyle = '#f1c40f';
+                ctx.fillRect(this.x + 5, this.y - 10, 20, 15);
+
+                // Sword
+                if (this.isAttacking) {
+                    ctx.fillStyle = currentWeapon === 'fire' ? '#e67e22' : '#bdc3c7';
+                    const swordWidth = 50;
+                    const swordHeight = 10;
+                    ctx.fillRect(this.x + this.width, this.y + 15, swordWidth, swordHeight);
+
+                    if (currentWeapon === 'fire') {
+                        ctx.fillStyle = '#f1c40f';
+                        ctx.fillRect(this.x + this.width + 10, this.y + 10, 30, 20);
+                    }
+                }
+            }
+        };
+
+        // ===== TENTACLE =====
+        class RootTentacle {
+            constructor() {
+                this.baseSpeed = 3;
+                this.reset();
+            }
+
+            reset(isReincarnation = false) {
+                this.x = 750;
+                this.y = FLOOR_Y - 30 - Math.random() * 150;
+                this.width = 60;
+                this.height = 15;
+                if (isReincarnation) this.baseSpeed += 2;
+                else this.baseSpeed = 3 + Math.random() * 2;
+                this.isActive = true;
+            }
+
+            update() {
+                if (!this.isActive || gameOver || gameWon) return;
+
+                this.x -= this.baseSpeed;
+
+                if (this.x < -100) this.reset();
+
+                // Collision dengan serangan
+                if (player.isAttacking) {
+                    const swordX = player.x + player.width;
+                    const swordY = player.y + 15;
+                    const swordW = 50;
+                    const swordH = 10;
+
+                    if (swordX < this.x + this.width &&
+                        swordX + swordW > this.x &&
+                        swordY < this.y + this.height &&
+                        swordY + swordH > this.y) {
+
+                        if (currentWeapon === 'fire') {
+                            this.isActive = false;
+                            tentaclesDefeated++;
+                            trackTimeout(() => { if (!gameOver && !gameWon) this.reset(false); }, 3000);
+                        } else {
+                            this.x = 750;
+                            this.reset(true);
+                        }
+                    }
+                }
+
+                // Collision dengan player (damage)
+                if (player.invulnerable <= 0 && this.isActive) {
+                    if (player.x < this.x + 20 &&
+                        player.x + player.width > this.x - 20 &&
+                        player.y < this.y + this.height &&
+                        player.y + player.height > this.y) {
+                        playerStats.hp -= 10;
+                        player.invulnerable = 60;
+                        refreshHUD();
+                        saveData();
+                        if (playerStats.hp <= 0) {
+                            playerStats.hp = 0;
+                            triggerGameOver(false);
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                if (!this.isActive) return;
+
+                ctx.fillStyle = '#8e44ad';
+                ctx.fillRect(this.x, this.y, 800 - this.x, this.height);
+
+                ctx.fillStyle = '#c0392b';
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x - 20, this.y + this.height / 2);
+                ctx.lineTo(this.x, this.y + this.height);
+                ctx.fill();
+            }
+        }
+
+        const tentacles = [new RootTentacle(), new RootTentacle(), new RootTentacle()];
+
+        // ===== RENDER =====
+        function drawFloor() {
+            ctx.fillStyle = '#555';
+            ctx.fillRect(0, FLOOR_Y, canvas.width, canvas.height - FLOOR_Y);
+
+            ctx.fillStyle = '#7f8c8d';
+            for (let i = 0; i < canvas.width; i += 30) {
+                ctx.fillRect(i, FLOOR_Y, 28, 15);
+                ctx.fillRect(i - 15, FLOOR_Y + 17, 28, 15);
+                ctx.fillRect(i, FLOOR_Y + 34, 28, 15);
+            }
+        }
+
+        function drawBoss() {
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(650, 50, 150, FLOOR_Y - 50);
+
+            ctx.fillStyle = '#8e44ad';
+            ctx.beginPath();
+            ctx.arc(725, 150, 40, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(680, 130, 15, 15);
+            ctx.fillRect(730, 130, 15, 15);
+
+            // Progress bar di atas boss (jumlah tentacle dihancurkan)
+            const pct = Math.min(1, tentaclesDefeated / BOSS_HP_TOTAL);
+            ctx.fillStyle = '#333';
+            ctx.fillRect(650, 30, 150, 10);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(650, 30, 150 * pct, 10);
+            ctx.strokeStyle = '#fff';
+            ctx.strokeRect(650, 30, 150, 10);
+        }
+
+        // ===== GAME LOOP =====
+        let rafId = null;
+
+        function gameLoop() {
+            if (isUnloading) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawFloor();
+            drawBoss();
+
+            player.update();
+            player.draw();
+
+            tentacles.forEach(t => {
+                t.update();
+                t.draw();
+            });
+
+            // Victory check
+            if (!gameWon && !gameOver && tentaclesDefeated >= BOSS_HP_TOTAL) {
+                triggerGameOver(true);
+            }
+
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        // ===== END GAME =====
+        function triggerGameOver(isWin) {
+            if (isWin) {
+                gameWon = true;
+                playerStats.ardhaqalBossDefeated = true;
+                playerStats.intanBumi = (playerStats.intanBumi || 0) + 3;
+                playerStats.obsidianTajam = (playerStats.obsidianTajam || 0) + 5;
+                playerStats.laharKristal = (playerStats.laharKristal || 0) + 5;
+                saveData();
+                trackTimeout(() => {
+                    alert('🌳 ARDHAQAL TREE TUMBANG!\nInti Bumi telah dimurnikan.\n\n🎁 HADIAH:\n💎 +3 Intan Inti Bumi\n🗡️ +5 Obsidian Tajam\n🔥 +5 Lahar Kristal\n\nAkses Dermaga Akhir kini terbuka.');
+                    document.getElementById('fade-overlay').classList.add('active');
+                    trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+                }, 300);
+            } else {
+                gameOver = true;
+                playerStats.hp = 20;
+                saveData();
+                trackTimeout(() => {
+                    alert('💀 KAU TUMBANG!\nPasukan patroli menyelamatkanmu dan membawamu kembali ke Balai Kota.\n\nHP dipulihkan ke 20.');
+                    document.getElementById('fade-overlay').classList.add('active');
+                    trackTimeout(() => { window.location.href = 'pemukiman.html'; }, 420);
+                }, 300);
+            }
+        }
+
+        // ===== DEV =====
+        function cheatWin() {
+            tentaclesDefeated = BOSS_HP_TOTAL;
+        }
+
+        // ===== INIT =====
+        window.addEventListener('load', () => {
+            loadData();
+            if (playerStats.ardhaqalBossDefeated) {
+                // Kalau sudah pernah menang, boleh tetap main lagi (opsional)
+            }
+            rafId = requestAnimationFrame(gameLoop);
+        });
+
+        // ===== CLEANUP =====
+        window.addEventListener('beforeunload', () => {
+            isUnloading = true;
+            clearAllTimers();
+            if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        });
+        window.addEventListener('pagehide', () => {
+            isUnloading = true;
+            clearAllTimers();
+            if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        });
+    </script>
+</body>
+</html>
